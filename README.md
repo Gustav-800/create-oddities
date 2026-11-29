@@ -11,6 +11,7 @@
 [![NeoForge](https://img.shields.io/badge/NeoForge-21.1.228%2B-f16436.svg)](https://neoforged.net/)
 [![Create](https://img.shields.io/badge/Create-6.0.10%2B-c89b5a.svg)](https://modrinth.com/mod/create)
 [![CurseForge](https://img.shields.io/badge/CurseForge-Create%20Oddities-f16436)](https://www.curseforge.com/minecraft/mc-mods/create-oddities)
+[![Build](https://github.com/Gustav-800/create-oddities/actions/workflows/build.yml/badge.svg)](https://github.com/Gustav-800/create-oddities/actions/workflows/build.yml)
 
 **下载 / Download:** [GitHub Releases](https://github.com/Gustav-800/create-oddities/releases) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/create-oddities)
 
@@ -102,7 +103,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 
 ## 本地构建 / Building
 
-0.2.0 使用项目根目录的 `build.ps1` 构建（需要指向包含 Create / Aeronautics 的 `mods` 目录）。详细命令见 [docs/BUILDING.md](docs/BUILDING.md)。
+从 0.2.2 起 Gradle 是正式构建方式；`build.ps1` 保留为本机离线备用。版本只在 `gradle.properties` 的 `mod_version` 中维护。详细说明见 [docs/BUILDING.md](docs/BUILDING.md)。
 
 ## 模块生命周期 / Module lifecycle
 
@@ -151,7 +152,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 
 ## 构建 / Building
 
-### Gradle
+### Gradle（正式构建）
 
 ```bash
 ./gradlew build
@@ -159,14 +160,17 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 .\gradlew.bat build
 ```
 
-### PowerShell（本机验证过的备用方式）
+构建会运行单元测试，并生成 `build/libs/create-oddities-<version>.jar`。
+
+### PowerShell（离线备用）
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 `
-  -MinecraftDir 'C:\path\to\.minecraft'
+  -MinecraftDir 'C:\path\to\.minecraft' `
+  -ModsDir 'C:\path\to\.minecraft\mods'
 ```
 
-Gradle 构建需要能访问 `maven.neoforged.net`；如果网络不通，用 PowerShell 脚本针对本机已安装的 NeoForge 进行编译。
+Gradle 需要访问 Create Maven、NeoForge Maven 和 Modrinth；网络不通时使用 PowerShell 脚本和本机已安装的 jar。
 
 ## 链接 / Links
 

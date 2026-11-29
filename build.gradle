@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.148'
 }
 
-version = '0.2.1'
+version = providers.gradleProperty('mod_version').get()
 group = 'dev.createoddities'
 
 base {
@@ -14,12 +14,21 @@ java {
     withSourcesJar()
 }
 
+repositories {
+    mavenCentral()
+    maven { url = uri('https://maven.createmod.net') } // Create, Ponder, Flywheel
+    maven { url = uri('https://maven.ithundxr.dev/snapshots') } // Registrate
+}
+
 neoForge {
-    version = '21.1.262'
+    version = providers.gradleProperty('neoforge_version').get()
 
     runs {
         client {
             client()
+        }
+        server {
+            server()
         }
     }
 
@@ -30,9 +39,79 @@ neoForge {
     }
 }
 
+def aeronauticsVersion = providers.gradleProperty('aeronautics_version').get()
+def aeronauticsUrl = providers.gradleProperty('aeronautics_url').get()
+def aeronauticsDepsDir = layout.buildDirectory.dir('deps/aeronautics')
+
+tasks.register('downloadAeronautics') {
+    description = 'Download the Create: Aeronautics bundle and extract compile-only nested jars.'
+    outputs.dir(aeronauticsDepsDir)
+
+    doLast {
+        def outputDir = aeronauticsDepsDir.get().asFile
+        outputDir.mkdirs()
+
+        def bundle = new File(outputDir, "create-aeronautics-bundled-${aeronauticsVersion}.jar")
+        if (!bundle.isFile()) {
+            logger.lifecycle("Downloading Create: Aeronautics ${aeronauticsVersion} for compile-only classes")
+            new URL(aeronauticsUrl).withInputStream { input ->
+                bundle.withOutputStream { output -> output << input }
+            }
+        }
+
+        new java.util.zip.ZipFile(bundle).withCloseable { zip ->
+            zip.entries().each { entry ->
+                if (entry.name.startsWith('META-INF/jarjar/') && entry.name.endsWith('.jar')) {
+                    def target = new File(outputDir, entry.name.substring('META-INF/jarjar/'.length()))
+                    if (!target.isFile()) {
+                        zip.getInputStream(entry).withCloseable { input ->
+                            target.withOutputStream { output -> output << input }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation("com.simibubi.create:create-${providers.gradleProperty('minecraft_version').get()}:${providers.gradleProperty('create_version').get()}:slim") {
+        transitive = false
+    }
+    implementation("net.createmod.ponder:ponder-neoforge:${providers.gradleProperty('ponder_version').get()}+mc${providers.gradleProperty('minecraft_version').get()}")
+    compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${providers.gradleProperty('minecraft_version').get()}:${providers.gradleProperty('flywheel_version').get()}")
+    runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-${providers.gradleProperty('minecraft_version').get()}:${providers.gradleProperty('flywheel_version').get()}")
+    implementation("com.tterrag.registrate:Registrate:${providers.gradleProperty('registrate_version').get()}")
+
+    // Aeronautics bundles Simulated and Offroad as nested jars. They are
+    // compile-only inputs and are never bundled into our release jar.
+    compileOnly fileTree(dir: aeronauticsDepsDir.get().asFile, include: ['*.jar'])
+
+    // ModDevGradle puts Minecraft/NeoForge on the main classpath only.
+    // Tests need the same classes to exercise NBT and BlockPos helpers.
+    testImplementation sourceSets.main.output
+    testImplementation files(configurations.compileClasspath)
+    testRuntimeOnly files(configurations.runtimeClasspath)
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 21
+    dependsOn tasks.named('downloadAeronautics')
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    dependsOn tasks.named('downloadAeronautics')
+}
+
+tasks.withType(Jar).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
 }
 
 jar {

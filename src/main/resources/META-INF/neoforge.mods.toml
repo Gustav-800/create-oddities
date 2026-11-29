@@ -4,7 +4,7 @@ license = "MIT"
 
 [[mods]]
 modId = "create_oddities"
-version = "0.2.1"
+version = "${file.jarVersion}"
 displayName = "Create Oddities"
 authors = "Gustav800"
 logoFile = "icon.png"

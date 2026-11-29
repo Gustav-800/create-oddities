@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$MinecraftDir,
     [string]$ModsDir = "",
-    [string]$JavaHome = "$env:APPDATA\.minecraft\runtime\java-runtime-delta"
+    [string]$JavaHome = "$env:APPDATA\.minecraft\runtime\java-runtime-delta",
+    [switch]$NoDist
 )
 
 $ErrorActionPreference = 'Stop'
@@ -9,7 +10,10 @@ $root = $PSScriptRoot
 $buildDir = Join-Path $root 'build'
 $classesDir = Join-Path $buildDir 'classes'
 $libsDir = Join-Path $buildDir 'libs'
-$jarName = 'create-oddities-0.2.1.jar'
+$gradleProps = ConvertFrom-StringData (Get-Content (Join-Path $root 'gradle.properties') -Raw)
+$modVersion = $gradleProps['mod_version']
+if ([string]::IsNullOrWhiteSpace($modVersion)) { throw 'mod_version missing from gradle.properties' }
+$jarName = "create-oddities-$modVersion.jar"
 $jarPath = Join-Path $libsDir $jarName
 
 $javac = Join-Path $JavaHome 'bin\javac.exe'
@@ -84,16 +88,18 @@ $manifest = Join-Path $buildDir 'MANIFEST.MF'
 @(
     'Manifest-Version: 1.0',
     'Implementation-Title: Create Oddities',
-    'Implementation-Version: 0.2.1'
+    "Implementation-Version: $modVersion"
 ) | Set-Content -Path $manifest -Encoding ASCII
 
 if (Test-Path $jarPath) { Remove-Item $jarPath -Force }
 & $jarTool --create --file $jarPath --manifest $manifest --date=2026-01-01T00:00:00Z -C $classesDir .
 if ($LASTEXITCODE -ne 0) { throw "jar failed with exit code $LASTEXITCODE" }
 
-$distDir = Join-Path $root 'dist'
-New-Item -ItemType Directory -Force -Path $distDir | Out-Null
-Copy-Item $jarPath (Join-Path $distDir $jarName) -Force
+if (-not $NoDist) {
+    $distDir = Join-Path $root 'dist'
+    New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+    Copy-Item $jarPath (Join-Path $distDir $jarName) -Force
+}
 
 $hash = (Get-FileHash $jarPath -Algorithm SHA256).Hash
 Write-Host "Built: $jarPath"
