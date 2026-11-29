@@ -9,6 +9,7 @@ public final class OdditiesServerConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue SPEED_DISPLAY_ENABLED;
     public static final ModConfigSpec.EnumValue<SpeedUnit> SPEED_UNIT;
+    public static final ModConfigSpec.BooleanValue FENCE_ENCASED_SHAFT_ENABLED;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -32,6 +33,17 @@ public final class OdditiesServerConfig {
                 )
                 .defineEnum("default_unit", SpeedUnit.METERS_PER_SECOND);
         builder.pop();
+
+        builder.push("fence_encased_shaft");
+        FENCE_ENCASED_SHAFT_ENABLED = builder
+                .comment(
+                        "Allow right-clicking vanilla fences/bars or Create metal bars with a shaft to create an encased shaft.",
+                        "允许手持传动杆右键原版栅栏/栏杆或机械动力的金属栏杆，生成包壳传动杆。",
+                        "The technical block does not appear in the creative inventory.",
+                        "该技术方块不会出现在创造模式物品栏中。"
+                )
+                .define("enabled", true);
+        builder.pop();
         builder.pop();
 
         SPEC = builder.build();
@@ -42,6 +54,14 @@ public final class OdditiesServerConfig {
             return SPEED_UNIT.get();
         } catch (RuntimeException ignored) {
             return SpeedUnit.METERS_PER_SECOND;
+        }
+    }
+
+    public static boolean isFenceEncasedShaftEnabled() {
+        try {
+            return FENCE_ENCASED_SHAFT_ENABLED.get();
+        } catch (RuntimeException ignored) {
+            return false;
         }
     }
 

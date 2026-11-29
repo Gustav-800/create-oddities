@@ -1,0 +1,38 @@
+package dev.createoddities.content.fence;
+
+import dev.createoddities.CreateOddities;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+/**
+ * Registry entries for the optional fence/railing encased shaft.
+ *
+ * <p>The block intentionally has no BlockItem. It is created by converting a
+ * fence or bars with a Create shaft and drops its parts when broken.</p>
+ */
+public final class OdditiesBlocks {
+    public static final DeferredRegister.Blocks BLOCKS =
+            DeferredRegister.createBlocks(CreateOddities.MODID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, CreateOddities.MODID);
+
+    public static final DeferredHolder<Block, FenceEncasedShaftBlock> FENCE_ENCASED_SHAFT =
+            BLOCKS.register("fence_encased_shaft", FenceEncasedShaftBlock::new);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FenceEncasedShaftBlockEntity>>
+            FENCE_ENCASED_SHAFT_BE = BLOCK_ENTITIES.register("fence_encased_shaft",
+            () -> BlockEntityType.Builder.of(FenceEncasedShaftBlockEntity::new,
+                    FENCE_ENCASED_SHAFT.get()).build(null));
+
+    private OdditiesBlocks() {
+    }
+
+    public static void register(IEventBus modBus) {
+        BLOCKS.register(modBus);
+        BLOCK_ENTITIES.register(modBus);
+    }
+}

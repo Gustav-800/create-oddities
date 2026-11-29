@@ -7,7 +7,7 @@
 版本只在 `gradle.properties` 的 `mod_version` 中维护：
 
 ```properties
-mod_version=0.2.1
+mod_version=0.2.2
 ```
 
 `build.gradle`、`build.ps1` 和 `neoforge.mods.toml` 都从它读取或通过 jar manifest 的 `Implementation-Version` 解析。

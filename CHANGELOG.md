@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.2 — 开发中
+
+### Added
+
+- Encased-shaft-in-fence technical block: right-click a vanilla fence/bars or Create metal bars with a Create shaft to combine them.
+- The block keeps the original fence/bars appearance, connection model and waterlogged state; it has no BlockItem and does not appear in the creative inventory.
+- Supported blocks: all vanilla fences/bars and Create andesite/brass/copper bars.
+- Common/server config `modules.fence_encased_shaft.enabled`.
+
+### Changed
+
+- Updated the mod icon and added an uncropped MC百科 cover.
+- Gradle is now the canonical build; `build.gradle` resolves Create/Ponder/Flywheel/Registrate and uses Aeronautics only as compile-only input.
+- Version is maintained in `gradle.properties`; the TOML version resolves from the jar manifest.
+- Deterministic jar output for both Gradle and `build.ps1`.
+- Added unit tests, packaging checks, GitHub Actions build and tag release workflows.
+
+### Notes
+
+- 0.2.2 is still an early-development 0.x build.
+- The technical block is created by conversion only; breaking or wrenching it returns the original fence/bars and the shaft.
+- R1 (rail angles) remains scheduled separately.
+
 ## 0.2.1 — 2026-11-28
 
 ### Added

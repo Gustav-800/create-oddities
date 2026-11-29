@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x,waterlogged=false": {
+      "model": "create_oddities:block/fence_encased_shaft"
+    },
+    "axis=x,waterlogged=true": {
+      "model": "create_oddities:block/fence_encased_shaft"
+    },
+    "axis=z,waterlogged=false": {
+      "model": "create_oddities:block/fence_encased_shaft"
+    },
+    "axis=z,waterlogged=true": {
+      "model": "create_oddities:block/fence_encased_shaft"
+    }
+  }
+}

@@ -41,14 +41,16 @@ neoForge {
 
 def aeronauticsVersion = providers.gradleProperty('aeronautics_version').get()
 def aeronauticsUrl = providers.gradleProperty('aeronautics_url').get()
-def aeronauticsDepsDir = layout.buildDirectory.dir('deps/aeronautics')
+// Keep this outside build/ so ./gradlew clean does not force a 33 MB
+// Aeronautics download on every build. .gradle/ is already ignored.
+def aeronauticsDepsDir = layout.projectDirectory.dir('.gradle/aeronautics')
 
 tasks.register('downloadAeronautics') {
     description = 'Download the Create: Aeronautics bundle and extract compile-only nested jars.'
     outputs.dir(aeronauticsDepsDir)
 
     doLast {
-        def outputDir = aeronauticsDepsDir.get().asFile
+        def outputDir = aeronauticsDepsDir.asFile
         outputDir.mkdirs()
 
         def bundle = new File(outputDir, "create-aeronautics-bundled-${aeronauticsVersion}.jar")
@@ -85,7 +87,7 @@ dependencies {
 
     // Aeronautics bundles Simulated and Offroad as nested jars. They are
     // compile-only inputs and are never bundled into our release jar.
-    compileOnly fileTree(dir: aeronauticsDepsDir.get().asFile, include: ['*.jar'])
+    compileOnly fileTree(dir: aeronauticsDepsDir.asFile, include: ['*.jar'])
 
     // ModDevGradle puts Minecraft/NeoForge on the main classpath only.
     // Tests need the same classes to exercise NBT and BlockPos helpers.

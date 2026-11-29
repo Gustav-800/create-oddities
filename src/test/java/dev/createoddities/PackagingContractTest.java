@@ -40,6 +40,20 @@ class PackagingContractTest {
     }
 
     @Test
+    void fenceEncasedShaftResourcesExist() {
+        assertTrue(Files.isRegularFile(ROOT.resolve(
+                "build/classes/java/main/dev/createoddities/content/fence/FenceEncasedShaftBlock.class")));
+        assertTrue(Files.isRegularFile(ROOT.resolve(
+                "src/main/resources/assets/create_oddities/blockstates/fence_encased_shaft.json")));
+        assertTrue(Files.isRegularFile(ROOT.resolve(
+                "src/main/resources/assets/create_oddities/models/block/fence_encased_shaft.json")));
+        assertTrue(Files.isRegularFile(ROOT.resolve(
+                "src/main/resources/data/minecraft/tags/block/fences.json")));
+        assertTrue(Files.isRegularFile(ROOT.resolve(
+                "src/main/resources/data/minecraft/tags/block/walls.json")));
+    }
+
+    @Test
     void declaredMixinClassesExist() throws IOException {
         for (String config : new String[]{
                 "create_oddities.mixins.json",

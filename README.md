@@ -32,7 +32,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | 版本 | 状态 | 内容 |
 | --- | --- | --- |
 | **1.0.0** | 已发布（旧名 *Create: Every Key a Gem* / *机械动力：字字珠玑*） | 打字机按键保护。客户端模组，需要 Simulated |
-| **0.2.2** | 规划中 | 传动杆包壳栅栏/栏杆、图标/封面、构建与测试基础设施 |
+| **0.2.2** | 开发中 | 传动杆包壳栅栏/栏杆、图标/封面、构建与测试基础设施 |
 | **0.2.1** | 已发布（GitHub Release；CurseForge Beta） | C1 CCA 线缆蓝图、确定性构建、COMMON 配置收尾 |
 | **0.2.0** | 已发布（GitHub Release；CurseForge Beta） | 模块加载器、双端配置、打字机迁移、速度传感器单位选择；CBCAT 使用其自带开关 |
 | **0.1.2** | 已发布（GitHub + CurseForge） | 68 个可绑定键之外全部放行；F3 组合键可用；Esc 退出；F11 全屏；仅 Create 前置，Simulated 可选 |
@@ -66,6 +66,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | --- | --- | --- | --- |
 | **Typewriter Keyguard** | ✅ 1.0.0（旧名）/ 0.2.0 当前 / 客户端 | Create + 可选 Simulated | 打字机激活时接管键盘；68 个可绑定键之外放行，F3 组合键可用，Esc 退出，F11 全屏；`modules.typewriter_keyguard.enabled` |
 | **Cable Blueprint Fix** | 🟢 0.2.1 | Create + 可选 Create: Crafts & Additions | 让 CCA 电线在 Create 蓝图打印后保留，并支持旋转/镜像；开关为 COMMON 配置 `modules.cable_blueprint.enabled` |
+| **Fence Encased Shaft** | 🟡 0.2.2 | Create | 手持传动杆右键原版栅栏/栏杆或 Create 金属栏杆，生成可传动的包壳方块；无物品，拆下返还两部分 |
 | **Soft Kinetics** | 🟡 研究 | Create | 把应力网络的硬过载改为连续降速；早期实验见 [create-mechanical-principles](https://github.com/Gustav-800/create-mechanical-principles) |
 | **Speed Display** | 🟢 0.2.0 / 双端 | Create + 可选 Aeronautics | 每个速度传感器可在侧面切换 m/s、km/h、节；最大速度设置上限分别为 50 / 180 / 100；显示链接和护目镜同步 |
 | **Create 调整** | ⬜ 计划 | Create；个别功能联动附属 | 铁轨朝向、传动杆穿栅栏、伪装方块、蓝图预览、动力臂 |
@@ -111,17 +112,18 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 
 ## 配置 / Configuration
 
-0.2.1 使用三个 NeoForge 配置：
+当前使用三个 NeoForge 配置：
 
 - `config/create_oddities-client.toml`：打字机模块
 - `config/create_oddities-common.toml`：CCA 线缆蓝图模块（`modules.cable_blueprint.enabled`）
-- `config/create_oddities-server.toml`：速度传感器单位模块
+- `config/create_oddities-server.toml`：速度传感器单位和包壳传动杆模块
 
 | 配置项 | 默认 | 说明 |
 | --- | --- | --- |
 | `modules.typewriter_keyguard.enabled` | `true` | 打字机按键保护 |
 | `modules.speed_display.enabled` | `true` | 服务端启用速度传感器单位选择 |
 | `modules.speed_display.default_unit` | `METERS_PER_SECOND` | 新放置传感器的默认单位；可选 `KILOMETERS_PER_HOUR`、`KNOTS` |
+| `modules.fence_encased_shaft.enabled` | `true` | 允许传动杆与栅栏/栏杆包壳 |
 
 每个传感器的单位保存在方块实体 NBT 中，由侧面选择行为同步；全局配置只提供默认值。配置在游戏启动时加载，模块缺失对应附属时自动禁用。
 

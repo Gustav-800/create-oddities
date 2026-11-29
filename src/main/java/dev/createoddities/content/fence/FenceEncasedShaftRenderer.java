@@ -1,0 +1,36 @@
+package dev.createoddities.content.fence;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
+import net.createmod.catnip.render.SuperByteBuffer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.model.data.ModelData;
+
+/**
+ * Draws the stored fence/railing state and then the rotating shaft at the same
+ * position. The block itself is invisible; the renderer owns both models.
+ */
+public final class FenceEncasedShaftRenderer
+        extends KineticBlockEntityRenderer<FenceEncasedShaftBlockEntity> {
+
+    public FenceEncasedShaftRenderer(BlockEntityRendererProvider.Context context) {
+        super(context);
+    }
+
+    @Override
+    protected void renderSafe(FenceEncasedShaftBlockEntity be, float partialTicks, PoseStack ms,
+                              MultiBufferSource buffer, int light, int overlay) {
+        BlockState appearance = be.getAppearance();
+        Minecraft.getInstance().getBlockRenderer()
+                .renderSingleBlock(appearance, ms, buffer, light, overlay, ModelData.EMPTY, RenderType.cutout());
+
+        BlockState shaft = shaft(getRotationAxisOf(be));
+        RenderType type = getRenderType(be, shaft);
+        SuperByteBuffer model = getRotatedModel(be, shaft);
+        renderRotatingBuffer(be, model, ms, buffer.getBuffer(type), light);
+    }
+}

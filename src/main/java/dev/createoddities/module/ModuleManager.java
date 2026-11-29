@@ -1,6 +1,7 @@
 package dev.createoddities.module;
 
 import dev.createoddities.module.cable.CableBlueprintModule;
+import dev.createoddities.module.fence.FenceEncasedShaftModule;
 import dev.createoddities.module.typewriter.TypewriterModule;
 import java.util.List;
 import org.slf4j.Logger;
@@ -17,7 +18,8 @@ public final class ModuleManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final List<OddityModule> MODULES = List.of(
             new TypewriterModule(),
-            new CableBlueprintModule()
+            new CableBlueprintModule(),
+            new FenceEncasedShaftModule()
     );
 
     private ModuleManager() {
