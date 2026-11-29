@@ -1,7 +1,6 @@
 package dev.createoddities.module.cable;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -25,9 +24,7 @@ class WireNodeTransformTest {
         CompoundTag parent = nodes(new BlockPos(2, 0, 0));
         WireNodeTransform.rotateInPlace(parent, Mirror.NONE, Rotation.CLOCKWISE_90);
 
-        BlockPos node = node(parent, 0);
-        assertNotEquals(new BlockPos(2, 0, 0), node);
-        assertEquals(0, node.getY());
+        assertEquals(new BlockPos(0, 0, 2), node(parent, 0));
     }
 
     @Test
@@ -35,9 +32,15 @@ class WireNodeTransformTest {
         CompoundTag parent = nodes(new BlockPos(2, 0, 3));
         WireNodeTransform.rotateInPlace(parent, Mirror.LEFT_RIGHT, Rotation.NONE);
 
-        BlockPos node = node(parent, 0);
-        assertNotEquals(new BlockPos(2, 0, 3), node);
-        assertEquals(0, node.getY());
+        assertEquals(new BlockPos(2, 0, -3), node(parent, 0));
+    }
+
+    @Test
+    void frontBackAndClockwiseComposeInOrder() {
+        CompoundTag parent = nodes(new BlockPos(2, 0, 0));
+        WireNodeTransform.rotateInPlace(parent, Mirror.FRONT_BACK, Rotation.CLOCKWISE_90);
+
+        assertEquals(new BlockPos(0, 0, -2), node(parent, 0));
     }
 
     @Test
