@@ -52,7 +52,7 @@ public final class FenceEncasedShaftBlock extends HorizontalAxisKineticBlock
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(HORIZONTAL_AXIS, WATERLOGGED);
+        builder.add(WATERLOGGED);
         super.createBlockStateDefinition(builder);
     }
 
