@@ -14,19 +14,20 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Converts a fence/railing into the technical encased-shaft block when the
  * player right-clicks it with a Create shaft.
  */
 public final class FenceEncasedShaftHandler {
+    private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
+
     private FenceEncasedShaftHandler() {
     }
 
     public static void onRightClick(PlayerInteractEvent.RightClickBlock event) {
-        if (!OdditiesServerConfig.isFenceEncasedShaftEnabled()) {
-            return;
-        }
         Player player = event.getEntity();
         ItemStack stack = event.getItemStack();
         if (event.getHand() != InteractionHand.MAIN_HAND
@@ -36,11 +37,16 @@ public final class FenceEncasedShaftHandler {
             return;
         }
         Level level = event.getLevel();
+        if (!level.isClientSide && !OdditiesServerConfig.isFenceEncasedShaftEnabled()) {
+            return;
+        }
         BlockPos pos = event.getPos();
         BlockState state = level.getBlockState(pos);
         if (!FenceEncasedShaftBlock.isSupportedRail(state)) {
             return;
         }
+        LOGGER.info("Fence encased shaft conversion attempt: side={}, pos={}, state={}",
+                level.isClientSide ? "client" : "server", pos, state);
 
         Direction.Axis axis = event.getFace() != null && event.getFace().getAxis().isHorizontal()
                 ? event.getFace().getAxis()

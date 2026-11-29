@@ -6,6 +6,7 @@ import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.content.fence.FenceEncasedShaftHandler;
 import dev.createoddities.content.fence.OdditiesBlocks;
 import dev.createoddities.module.ModuleManager;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -27,7 +28,8 @@ public final class CreateOddities {
 
     public CreateOddities(ModContainer modContainer, IEventBus modEventBus) {
         OdditiesBlocks.register(modEventBus);
-        NeoForge.EVENT_BUS.addListener(FenceEncasedShaftHandler::onRightClick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true,
+                FenceEncasedShaftHandler::onRightClick);
         modContainer.registerConfig(ModConfig.Type.COMMON, OdditiesCommonConfig.SPEC);
         modContainer.registerConfig(ModConfig.Type.SERVER, OdditiesServerConfig.SPEC);
         if (FMLEnvironment.dist.isClient()) {
