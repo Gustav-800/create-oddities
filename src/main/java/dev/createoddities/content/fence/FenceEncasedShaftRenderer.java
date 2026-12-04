@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
@@ -26,7 +27,10 @@ public final class FenceEncasedShaftRenderer
                               MultiBufferSource buffer, int light, int overlay) {
         BlockState appearance = be.getAppearance();
         Minecraft.getInstance().getBlockRenderer()
-                .renderSingleBlock(appearance, ms, buffer, light, overlay, ModelData.EMPTY, RenderType.cutout());
+                .renderBatched(appearance, be.getBlockPos(), be.getLevel(), ms,
+                        buffer.getBuffer(RenderType.cutoutMipped()), false,
+                        RandomSource.create(be.getBlockPos().asLong()),
+                        ModelData.EMPTY, RenderType.cutoutMipped());
 
         BlockState shaft = shaft(getRotationAxisOf(be));
         RenderType type = getRenderType(be, shaft);

@@ -55,6 +55,8 @@ public final class FenceEncasedShaftBlockEntity extends KineticBlockEntity
             BlockState neighbour = level.getBlockState(neighbourPos);
             next = next.updateShape(direction, neighbour, level, worldPosition, neighbourPos);
         }
+        next = FenceEncasedShaftBlock.clearAxisConnections(next, getBlockState().getValue(
+                FenceEncasedShaftBlock.HORIZONTAL_AXIS));
         if (!next.equals(appearance)) {
             appearance = next;
             setChanged();

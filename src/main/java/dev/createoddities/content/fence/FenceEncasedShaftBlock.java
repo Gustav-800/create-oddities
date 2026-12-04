@@ -148,6 +148,25 @@ public final class FenceEncasedShaftBlock extends HorizontalAxisKineticBlock
         Block.popResource(level, pos, new ItemStack(AllBlocks.SHAFT.asItem()));
     }
 
+    /**
+     * Fence/bars connection booleans run through the shaft. Hide those two
+     * arms so the shaft does not look like a fence post.
+     */
+    public static BlockState clearAxisConnections(BlockState state, Direction.Axis axis) {
+        if (axis == Direction.Axis.X) {
+            state = clear(state, BlockStateProperties.EAST);
+            state = clear(state, BlockStateProperties.WEST);
+        } else if (axis == Direction.Axis.Z) {
+            state = clear(state, BlockStateProperties.NORTH);
+            state = clear(state, BlockStateProperties.SOUTH);
+        }
+        return state;
+    }
+
+    private static BlockState clear(BlockState state, net.minecraft.world.level.block.state.properties.BooleanProperty property) {
+        return state.hasProperty(property) ? state.setValue(property, false) : state;
+    }
+
     public static BlockState appearance(BlockGetter level, BlockPos pos) {
         BlockEntity blockEntity = level.getBlockEntity(pos);
         if (blockEntity instanceof FenceEncasedShaftBlockEntity encased) {

@@ -96,6 +96,7 @@ public final class FenceEncasedShaftHandler {
         if (waterlogged && appearance.hasProperty(BlockStateProperties.WATERLOGGED)) {
             appearance = appearance.setValue(BlockStateProperties.WATERLOGGED, true);
         }
+        appearance = FenceEncasedShaftBlock.clearAxisConnections(appearance, axis);
 
         level.setBlock(pos, replacement, Block.UPDATE_ALL);
         BlockEntity blockEntity = level.getBlockEntity(pos);
