@@ -157,6 +157,24 @@ public class FenceEncasedShaftBlock extends HorizontalAxisKineticBlock
      * Fence/bars connection booleans run through the shaft. Hide those two
      * arms so the shaft does not look like a fence post.
      */
+    public static BlockState hideShaftSides(BlockState state, BlockGetter level, BlockPos pos) {
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockState neighbour = level.getBlockState(pos.relative(direction));
+            if (neighbour.getBlock() instanceof FenceEncasedShaftBlock
+                    && neighbour.hasProperty(HORIZONTAL_AXIS)
+                    && direction.getAxis() == neighbour.getValue(HORIZONTAL_AXIS)) {
+                state = clear(state, switch (direction) {
+                    case NORTH -> BlockStateProperties.NORTH;
+                    case EAST -> BlockStateProperties.EAST;
+                    case SOUTH -> BlockStateProperties.SOUTH;
+                    case WEST -> BlockStateProperties.WEST;
+                    default -> null;
+                });
+            }
+        }
+        return state;
+    }
+
     public static BlockState clearAxisConnections(BlockState state, Direction.Axis axis) {
         if (axis == Direction.Axis.X) {
             state = clear(state, BlockStateProperties.EAST);
@@ -169,7 +187,7 @@ public class FenceEncasedShaftBlock extends HorizontalAxisKineticBlock
     }
 
     private static BlockState clear(BlockState state, net.minecraft.world.level.block.state.properties.BooleanProperty property) {
-        return state.hasProperty(property) ? state.setValue(property, false) : state;
+        return property != null && state.hasProperty(property) ? state.setValue(property, false) : state;
     }
 
     public static BlockState appearance(BlockGetter level, BlockPos pos) {
