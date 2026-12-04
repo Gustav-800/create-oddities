@@ -20,7 +20,7 @@
 ### Notes
 
 - 0.2.2 is still an early-development 0.x build.
-- The technical block is created by conversion only; breaking or wrenching it returns the original fence/bars and the shaft.
+- The technical block is created by conversion only. Breaking it returns the original fence/bars and the shaft; wrenching removes only the shaft and leaves the fence/bars in place.
 - R1 (rail angles) remains scheduled separately.
 
 ## 0.2.1 — 2026-11-28

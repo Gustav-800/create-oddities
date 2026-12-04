@@ -127,12 +127,17 @@ public final class FenceEncasedShaftBlock extends HorizontalAxisKineticBlock
         BlockPos pos = context.getClickedPos();
         if (!level.isClientSide) {
             withBlockEntityDo(level, pos, encased -> {
+                BlockState appearance = encased.getAppearance();
+                level.setBlock(pos, appearance, Block.UPDATE_ALL);
+
                 Player player = context.getPlayer();
-                if (player == null || !player.isCreative()) {
-                    dropParts(level, pos, encased.getAppearance());
+                ItemStack shaft = new ItemStack(AllBlocks.SHAFT.asItem());
+                if (player == null) {
+                    Block.popResource(level, pos, shaft);
+                } else if (!player.isCreative()) {
+                    player.getInventory().placeItemBackInInventory(shaft);
                 }
             });
-            level.removeBlock(pos, false);
         }
         return InteractionResult.SUCCESS;
     }
