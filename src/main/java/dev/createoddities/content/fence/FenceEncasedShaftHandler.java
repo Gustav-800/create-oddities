@@ -90,7 +90,10 @@ public final class FenceEncasedShaftHandler {
             return;
         }
 
-        BlockState replacement = OdditiesBlocks.FENCE_ENCASED_SHAFT.get().defaultBlockState()
+        Block encasedBlock = appearance.getBlock() instanceof IronBarsBlock
+                ? OdditiesBlocks.BAR_ENCASED_SHAFT.get()
+                : OdditiesBlocks.FENCE_ENCASED_SHAFT.get();
+        BlockState replacement = encasedBlock.defaultBlockState()
                 .setValue(FenceEncasedShaftBlock.HORIZONTAL_AXIS, axis)
                 .setValue(FenceEncasedShaftBlock.WATERLOGGED, waterlogged);
         if (waterlogged && appearance.hasProperty(BlockStateProperties.WATERLOGGED)) {

@@ -36,7 +36,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * A technical block that renders a stored fence/railing and a kinetic shaft at
  * the same position. It has no BlockItem and cannot be obtained directly.
  */
-public final class FenceEncasedShaftBlock extends HorizontalAxisKineticBlock
+public class FenceEncasedShaftBlock extends HorizontalAxisKineticBlock
         implements IBE<FenceEncasedShaftBlockEntity>, SimpleWaterloggedBlock, IWrenchable {
     public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 

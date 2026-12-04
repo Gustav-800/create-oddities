@@ -22,11 +22,13 @@ public final class OdditiesBlocks {
 
     public static final DeferredHolder<Block, FenceEncasedShaftBlock> FENCE_ENCASED_SHAFT =
             BLOCKS.register("fence_encased_shaft", FenceEncasedShaftBlock::new);
+    public static final DeferredHolder<Block, BarEncasedShaftBlock> BAR_ENCASED_SHAFT =
+            BLOCKS.register("bar_encased_shaft", BarEncasedShaftBlock::new);
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FenceEncasedShaftBlockEntity>>
             FENCE_ENCASED_SHAFT_BE = BLOCK_ENTITIES.register("fence_encased_shaft",
             () -> BlockEntityType.Builder.of(FenceEncasedShaftBlockEntity::new,
-                    FENCE_ENCASED_SHAFT.get()).build(null));
+                    FENCE_ENCASED_SHAFT.get(), BAR_ENCASED_SHAFT.get()).build(null));
 
     private OdditiesBlocks() {
     }

@@ -13,5 +13,6 @@
   "create_oddities.unit.meters_per_second": "m/s",
   "create_oddities.unit.kilometers_per_hour": "km/h",
   "create_oddities.unit.knots": "kn",
-  "block.create_oddities.fence_encased_shaft": "Encased Shaft in Fence"
+  "block.create_oddities.fence_encased_shaft": "Shaft Encased in Fence",
+  "block.create_oddities.bar_encased_shaft": "Shaft Encased in Bars"
 }

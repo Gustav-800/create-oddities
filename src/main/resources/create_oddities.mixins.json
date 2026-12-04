@@ -3,6 +3,10 @@
   "minVersion": "0.8",
   "package": "dev.createoddities.mixin",
   "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "FenceConnectionMixin",
+    "IronBarsConnectionMixin"
+  ],
   "client": [
     "KeyboardHandlerMixin"
   ],
