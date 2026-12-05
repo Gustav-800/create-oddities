@@ -1,11 +1,12 @@
 # Changelog
 
-## 0.2.2 — 开发中
+## 0.2.2 — 2026-12-05
 
 ### Added
 
 - Encased-shaft-in-fence technical block: right-click a vanilla fence/bars or Create metal bars with a Create shaft to combine them.
 - The block keeps the original fence/bars appearance, connection model and waterlogged state; it has no BlockItem and does not appear in the creative inventory.
+- A compact 8x8x8 authored bearing sleeve hides the fence/shaft intersection; axis ends and side faces use separate UV regions.
 - Supported blocks: all vanilla fences/bars and Create andesite/brass/copper bars.
 - Common/server config `modules.fence_encased_shaft.enabled`.
 
@@ -21,6 +22,7 @@
 
 - 0.2.2 is still an early-development 0.x build.
 - The technical block is created by conversion only. Breaking it returns the original fence/bars and the shaft; wrenching removes only the shaft and leaves the fence/bars in place.
+- Left-click returns both parts; a wrench removes only the shaft and keeps the fence/bars in place.
 - R1 (rail angles) remains scheduled separately.
 
 ## 0.2.1 — 2026-11-28

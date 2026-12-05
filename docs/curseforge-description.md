@@ -4,7 +4,18 @@ A modular companion for Create: small fixes, careful tweaks, and the occasional 
 
 Create Oddities is an early-development addon collection for Create and its addons. Each feature is a separate module; optional integrations only activate when the relevant addon is installed.
 
-## 0.2.1 — CCA blueprint support
+## 0.2.2 — Encased shaft in fences and bars
+
+0.2.2 adds an encased-shaft technical block:
+
+- Right-click a vanilla fence/bars with a Create shaft, or a horizontal shaft with a fence/bars item.
+- The original fence/bars and shaft share one block; breaking returns both, wrenching removes only the shaft.
+- The block keeps the fence/bars appearance, connections and waterlogged state.
+- Vanilla fences/bars and Create andesite/brass/copper bars are supported.
+- No item is registered; the block is conversion-only and does not appear in the creative inventory.
+- Updated icon and MC百科 cover; Gradle/CI build pipeline and tests.
+
+0.2.1 CCA blueprint support remains available:
 
 0.2.1 adds Create: Crafts & Additions wire support to Create blueprints:
 
@@ -43,6 +54,7 @@ Only Create is required. Optional modules disable themselves when their addon is
 - `config/create_oddities-server.toml`
   - `modules.speed_display.enabled`
   - `modules.speed_display.default_unit`
+  - `modules.fence_encased_shaft.enabled`
 
 The cable module uses COMMON config so the deployed-blueprint preview and the printed result use the same switch.
 

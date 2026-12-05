@@ -67,13 +67,13 @@ build/libs/create-oddities-<version>-sources.jar
 
 Gradle 和 `build.ps1` 都关闭了可变时间戳，并对 jar 条目排序；相同源码、相同依赖的重复构建应得到相同 SHA-256。
 
-0.2.1 的已发布 jar 仍由旧脚本构建，SHA-256 保持：
+0.2.2 的已发布 jar SHA-256：
 
 ```
-0580DDD1262C174D90CEE501DA10A283445B951A7A61CC696EAA3953645553DD
+9768C708B338F5A84FD7A6240BB3B563AEEADF0A42401889D999A287C9B2C60A
 ```
 
-从下一个版本开始，发布记录使用 Gradle 产物。
+0.2.2 起发布记录使用 Gradle 产物。
 
 ## CI
 
