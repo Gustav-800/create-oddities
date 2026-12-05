@@ -23,56 +23,43 @@ src/main/resources/assets/create_oddities/models/block/shaft_flange.json
 
 ## 2. 两张纹理
 
-需要两张 `8×8` 纹理：
+当前只需要一张 `16×16` 纹理：
 
 ```
-shaft_flange        四个侧面
-shaft_flange_axis   东/西两个端面
+shaft_flange        整张 16×16 纹理
 ```
 
-模型中已经设置好：
+模型 UV 已由作者分好：
 
-| 面 | 纹理 |
-| --- | --- |
-| 北 | `#side` |
-| 南 | `#side` |
-| 顶 | `#side` |
-| 底 | `#side` |
-| 东 | `#axis` |
-| 西 | `#axis` |
+- 北、南使用纹理右半区 `8,0..16,8`
+- 东、西、顶、底使用左半区 `0,0..8,8`
 
-当前 `shaft_flange` 已有灰色占位图；`shaft_flange_axis` 需要新建。
+全部指向同一张 `shaft_flange` 纹理。
 
 不要求画得复杂，纯色或简单边框都可以。
 
-## 3. 在 Blockbench 中创建端面纹理
+## 3. 绘制一张纹理
 
-1. 打开导出的模型
-2. 左侧 **纹理**
-3. **创建纹理**
-4. 名称：`shaft_flange_axis`
-5. 尺寸：`8×8`
-6. 用填充工具画一个与侧面不同的颜色
-7. 关闭纹理编辑器
+在 Blockbench 左侧 **纹理** 里选中 `shaft_flange`，尺寸保持 `16×16`。
 
-## 4. 检查 UV
+只需要画这一张：
 
-进入 **UV** 编辑，逐个点六个面：
+- 左半区给东/西/顶/底
+- 右半区给北/南
+- 两半可以画不同图案，也可以先都填灰色
 
-- 北/南/顶/底：应指向 `shaft_flange`
-- 东/西：应指向 `shaft_flange_axis`
+## 4. 检查
 
-如果粉紫色，说明该面没有纹理。
+进入 **UV** 编辑，六个面都应指向 `shaft_flange`，不应出现粉紫色。
 
-模型的 UV 已经是 `0..8`，所以两张纹理都必须是 8×8；不要再用 16×16。
+不需要再创建 `shaft_flange_axis`。
 
 ## 5. 导出
 
-保存两张纹理：
+保存这一张纹理：
 
 ```
 shaft_flange.png
-shaft_flange_axis.png
 ```
 
 导出模型：
