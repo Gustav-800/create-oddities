@@ -1,8 +1,9 @@
 {
   "credit": "Made with Blockbench",
   "textures": {
-    "0": "minecraft:block/iron_block",
-    "particle": "minecraft:block/iron_block"
+    "side": "create_oddities:block/shaft_flange",
+    "axis": "create_oddities:block/shaft_flange_axis",
+    "particle": "create_oddities:block/shaft_flange"
   },
   "elements": [
     {
@@ -33,7 +34,7 @@
             16,
             16
           ],
-          "texture": "#0"
+          "texture": "#side"
         },
         "east": {
           "uv": [
@@ -42,7 +43,7 @@
             16,
             16
           ],
-          "texture": "#0"
+          "texture": "#axis"
         },
         "south": {
           "uv": [
@@ -51,7 +52,7 @@
             16,
             16
           ],
-          "texture": "#0"
+          "texture": "#side"
         },
         "west": {
           "uv": [
@@ -60,7 +61,7 @@
             16,
             16
           ],
-          "texture": "#0"
+          "texture": "#axis"
         },
         "up": {
           "uv": [
@@ -69,7 +70,7 @@
             16,
             16
           ],
-          "texture": "#0"
+          "texture": "#side"
         },
         "down": {
           "uv": [
@@ -78,7 +79,7 @@
             16,
             16
           ],
-          "texture": "#0"
+          "texture": "#side"
         }
       }
     }

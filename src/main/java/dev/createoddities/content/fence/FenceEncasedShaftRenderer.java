@@ -1,6 +1,7 @@
 package dev.createoddities.content.fence;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
 import net.createmod.catnip.render.SuperByteBuffer;
 import net.minecraft.client.Minecraft;
@@ -39,9 +40,16 @@ public final class FenceEncasedShaftRenderer
         if (flange != Minecraft.getInstance().getModelManager().getMissingModel()) {
             BlockState state = be.getBlockState();
             ModelBlockRenderer renderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
+            ms.pushPose();
+            if (state.getValue(FenceEncasedShaftBlock.HORIZONTAL_AXIS) == net.minecraft.core.Direction.Axis.Z) {
+                ms.translate(0.5, 0, 0.5);
+                ms.mulPose(Axis.YP.rotationDegrees(90));
+                ms.translate(-0.5, 0, -0.5);
+            }
             renderer.tesselateBlock(be.getLevel(), flange, state, be.getBlockPos(), ms,
                     buffer.getBuffer(RenderType.solid()), false, RandomSource.create(42L),
                     state.getSeed(be.getBlockPos()), overlay, ModelData.EMPTY, RenderType.solid());
+            ms.popPose();
         }
 
         BlockState shaft = shaft(getRotationAxisOf(be));
