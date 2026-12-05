@@ -23,7 +23,7 @@ src/main/resources/assets/create_oddities/models/block/shaft_flange.json
 
 ## 2. 两张纹理
 
-需要两张 `16×16` 纹理：
+需要两张 `8×8` 纹理：
 
 ```
 shaft_flange        四个侧面
@@ -51,7 +51,7 @@ shaft_flange_axis   东/西两个端面
 2. 左侧 **纹理**
 3. **创建纹理**
 4. 名称：`shaft_flange_axis`
-5. 尺寸：`16×16`
+5. 尺寸：`8×8`
 6. 用填充工具画一个与侧面不同的颜色
 7. 关闭纹理编辑器
 
@@ -63,6 +63,8 @@ shaft_flange_axis   东/西两个端面
 - 东/西：应指向 `shaft_flange_axis`
 
 如果粉紫色，说明该面没有纹理。
+
+模型的 UV 已经是 `0..8`，所以两张纹理都必须是 8×8；不要再用 16×16。
 
 ## 5. 导出
 
