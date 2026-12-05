@@ -5,8 +5,10 @@ import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
 import net.createmod.catnip.render.SuperByteBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.block.ModelBlockRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
@@ -31,6 +33,16 @@ public final class FenceEncasedShaftRenderer
                         buffer.getBuffer(RenderType.cutoutMipped()), false,
                         RandomSource.create(be.getBlockPos().asLong()),
                         ModelData.EMPTY, RenderType.cutoutMipped());
+
+        BakedModel flange = Minecraft.getInstance().getBlockRenderer()
+                .getBlockModel(be.getBlockState());
+        if (flange != Minecraft.getInstance().getModelManager().getMissingModel()) {
+            BlockState state = be.getBlockState();
+            ModelBlockRenderer renderer = Minecraft.getInstance().getBlockRenderer().getModelRenderer();
+            renderer.tesselateBlock(be.getLevel(), flange, state, be.getBlockPos(), ms,
+                    buffer.getBuffer(RenderType.solid()), false, RandomSource.create(42L),
+                    state.getSeed(be.getBlockPos()), overlay, ModelData.EMPTY, RenderType.solid());
+        }
 
         BlockState shaft = shaft(getRotationAxisOf(be));
         RenderType type = getRenderType(be, shaft);
