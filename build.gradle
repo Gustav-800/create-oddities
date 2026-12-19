@@ -26,8 +26,6 @@ neoForge {
     runs {
         client {
             client()
-            jvmArgument('-XX:+IgnoreUnrecognizedVMOptions')
-            jvmArgument('-XX:+AllowEnhancedClassRedefinition')
         }
         server {
             server()
