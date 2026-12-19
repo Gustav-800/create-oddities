@@ -12,7 +12,7 @@
 | CurseForge 项目 ID | `1820521` |
 | CurseForge slug | `create-oddities` |
 | GitHub 仓库 | `create-oddities` |
-| 当前版本 | `0.3.0`（Beta 候选；发布前） |
+| 当前版本 | `0.3.0`（GitHub Release；CurseForge 待上传） |
 | 许可证 | MIT |
 | 作者 | Gustav800 |
 
@@ -59,6 +59,7 @@
 | GitHub Release v0.1.2 | `https://github.com/Gustav-800/create-oddities/releases/tag/v0.1.2` |
 | GitHub Release v0.2.0 | `https://github.com/Gustav-800/create-oddities/releases/tag/v0.2.0` |
 | GitHub Release v0.2.2 | `https://github.com/Gustav-800/create-oddities/releases/tag/v0.2.2` |
+| GitHub Release v0.3.0 | `https://github.com/Gustav-800/create-oddities/releases/tag/v0.3.0` |
 | GitHub Release v0.2.1 | `https://github.com/Gustav-800/create-oddities/releases/tag/v0.2.1` |
 | GitHub Release SHA-256（0.1.1） | `9E7786F32B79FE42843851513D5A7FD2FEEE3ECB039973AA58BE144F541A21C9` |
 | GitHub Release SHA-256（0.1.2） | `5B8AF168F6FB0DCD7BF22146C1E3E0ADD0155ED919144321449EB0F6786DD770` |
@@ -89,7 +90,7 @@ GitHub 使用普通 Release；CurseForge 的 0.x 文件使用 Beta，表示早�
 | 版本 | 状态 |
 | --- | --- |
 | `1.0.0` | 旧名 *Create: Every Key a Gem* / *字字珠玑* 的 legacy 发布 |
-| `0.3.0` | Beta 候选；八方向 2:1 长列车轨道、批量放置、列车/站点/弯道兼容、掉落/工具标签 |
+| `0.3.0` | GitHub Release 已发布；CurseForge 待上传；八方向 2:1 长列车轨道、批量放置、列车/站点/弯道兼容、掉落/工具标签；SHA-256 `859AD3846C6D3DA5924615570452D22D0FC6B4D676741F288A309A85BC41660E` |
 | `0.1.1` | Create Oddities 0.1.1；CurseForge / GitHub 已发布 |
 | `0.1.2` | GitHub 与 CurseForge 已发布；放行 68 个可绑定键之外的全部按键，并修正 F3 组合键 |
 | `0.2.2` | GitHub Release 已发布；CurseForge Beta 已上传；包壳传动杆、通用轴承护套、图标/封面、Gradle/CI |
