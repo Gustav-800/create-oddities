@@ -1,9 +1,7 @@
 package dev.createoddities.content.track;
 
-import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.trains.track.TrackBlock;
 import com.simibubi.create.content.trains.track.TrackMaterial;
-import com.simibubi.create.content.trains.track.TrackPlacement;
 import com.simibubi.create.content.trains.track.TrackShape;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -86,15 +84,7 @@ public final class LongTrainTrackBlock extends TrackBlock {
             return null;
         }
 
-        Vec3 desired = null;
-        TrackPlacement.ConnectingFrom connectingFrom = context.getItemInHand()
-                .get(AllDataComponents.TRACK_CONNECTING_FROM);
-        if (connectingFrom != null) {
-            desired = connectingFrom.axis();
-        } else if (context.getPlayer() != null) {
-            desired = context.getPlayer().getLookAngle();
-        }
-
+        Vec3 desired = context.getPlayer() == null ? null : context.getPlayer().getLookAngle();
         int direction = desired == null ? 0 : directionIndex(desired);
         // PD is only a placeholder that selects the long-track blockstate.
         // The real axis is returned by getTrackAxes().
