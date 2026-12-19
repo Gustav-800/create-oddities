@@ -3,9 +3,11 @@ package dev.createoddities.content.fence;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.trains.track.TrackBlockItem;
 import com.simibubi.create.content.trains.track.TrackMaterial;
+import com.simibubi.create.content.trains.track.TrackMaterialFactory;
 import dev.createoddities.CreateOddities;
 import dev.createoddities.content.track.LongTrainTrackBlock;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -42,11 +44,27 @@ public final class OdditiesBlocks {
             BLOCKS.register("long_train_track",
                     () -> new LongTrainTrackBlock(
                             BlockBehaviour.Properties.ofFullCopy(AllBlocks.TRACK.get()),
-                            TrackMaterial.ANDESITE));
+                            LongTrainMaterial.MATERIAL));
 
     public static final DeferredHolder<Item, TrackBlockItem> LONG_TRAIN_TRACK_ITEM =
             ITEMS.register("long_train_track",
                     () -> new TrackBlockItem(LONG_TRAIN_TRACK.get(), new Item.Properties()));
+
+    /**
+     * Kept in a nested holder so the material's lazy block supplier can refer
+     * back to the DeferredHolder without an illegal forward reference.
+     */
+    private static final class LongTrainMaterial {
+        private static final TrackMaterial MATERIAL = TrackMaterialFactory.make(
+                        ResourceLocation.fromNamespaceAndPath(CreateOddities.MODID, "long_train_track"))
+                .lang("Long Train Track")
+                .block(() -> () -> LONG_TRAIN_TRACK.get())
+                .particle(ResourceLocation.fromNamespaceAndPath("create",
+                        "block/palettes/stone_types/polished/andesite_cut_polished"))
+                .defaultModels()
+                .noRecipeGen()
+                .build();
+    }
 
     private OdditiesBlocks() {
     }

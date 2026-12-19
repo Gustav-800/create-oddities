@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "FenceConnectionMixin",
-    "IronBarsConnectionMixin"
+    "IronBarsConnectionMixin",
+    "LongTrainTrackPlacementMixin"
   ],
   "client": [
     "KeyboardHandlerMixin",
