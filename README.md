@@ -147,7 +147,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 3. 把 `create-every-key-a-gem-1.0.0.jar` 放进 `mods/`
 4. 完全重启游戏
 
-### 0.3.0（Beta 候选）
+### 0.3.0（Beta）
 
 1. 先移除旧版 `create-oddities-0.1.x.jar` / `0.2.x.jar`
 2. 需要 Create 6.0.10+；Aeronautics、CCA 可选
