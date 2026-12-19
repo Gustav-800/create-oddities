@@ -1,9 +1,17 @@
 package dev.createoddities.content.track;
 
+import com.simibubi.create.AllPartialModels;
+import com.simibubi.create.content.trains.track.BezierTrackPointLocation;
 import com.simibubi.create.content.trains.track.TrackBlock;
+import com.simibubi.create.content.trains.track.TrackBlockEntity;
 import com.simibubi.create.content.trains.track.TrackMaterial;
+import com.simibubi.create.content.trains.track.TrackRenderer;
 import com.simibubi.create.content.trains.track.TrackShape;
+import com.simibubi.create.content.trains.track.TrackTargetingBehaviour.RenderedTrackOverlayType;
+import dev.engine_room.flywheel.lib.model.baked.PartialModel;
+import dev.engine_room.flywheel.lib.transform.Affine;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction.AxisDirection;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -16,6 +24,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -125,6 +135,40 @@ public final class LongTrainTrackBlock extends TrackBlock {
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos,
                                         CollisionContext context) {
         return COLLISION_SHAPES[state.getValue(LONG_DIRECTION)];
+    }
+
+    @Override
+    @OnlyIn(Dist.CLIENT)
+    public <Self extends Affine<Self>> PartialModel prepareTrackOverlay(Affine<Self> affine, BlockGetter world,
+                                                                        BlockPos pos, BlockState state,
+                                                                        BezierTrackPointLocation bezierPoint,
+                                                                        AxisDirection direction,
+                                                                        RenderedTrackOverlayType type) {
+        // Create's default overlay reads TrackShape.getAxes(), which is the
+        // ordinary 45-degree diagonal for our PD placeholder. Use the real 2:1
+        // direction instead.
+        if (bezierPoint != null
+                || (world.getBlockEntity(pos) instanceof TrackBlockEntity trackBE && trackBE.isTilted())) {
+            return super.prepareTrackOverlay(affine, world, pos, state, bezierPoint, direction, type);
+        }
+
+        Vec3 axis = directionOf(state);
+        Vec3 diff = axis.scale(direction.getStep())
+                .normalize();
+        Vec3 normal = getUpNormal(world, pos, state);
+        Vec3 angles = TrackRenderer.getModelAngles(normal, diff);
+
+        affine.center()
+                .rotateY((float) angles.y)
+                .rotateX((float) angles.x)
+                .uncenter();
+
+        return switch (type) {
+            case DUAL_SIGNAL -> AllPartialModels.TRACK_SIGNAL_DUAL_OVERLAY;
+            case OBSERVER -> AllPartialModels.TRACK_OBSERVER_OVERLAY;
+            case SIGNAL -> AllPartialModels.TRACK_SIGNAL_OVERLAY;
+            case STATION -> AllPartialModels.TRACK_STATION_OVERLAY;
+        };
     }
 
     @Override
