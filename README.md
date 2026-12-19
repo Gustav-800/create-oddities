@@ -32,7 +32,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | 版本 | 状态 | 内容 |
 | --- | --- | --- |
 | **1.0.0** | 已发布（旧名 *Create: Every Key a Gem* / *机械动力：字字珠玑*） | 打字机按键保护。客户端模组，需要 Simulated |
-| **0.3.0** | Beta（GitHub Release；CurseForge 待上传） | 八方向 2:1 长列车轨道、批量放置、弯道/列车/站点兼容、掉落与工具标签 |
+| **0.3.0** | Beta（GitHub Release；CurseForge Beta，文件 ID 10448312） | 八方向 2:1 长列车轨道、批量放置、弯道/列车/站点兼容、掉落与工具标签 |
 | **0.2.2** | Beta（GitHub Release；CurseForge Beta） | 传动杆包壳栅栏/栏杆、图标/封面、构建与测试基础设施 |
 | **0.2.1** | 已发布（GitHub Release；CurseForge Beta） | C1 CCA 线缆蓝图、确定性构建、COMMON 配置收尾 |
 | **0.2.0** | 已发布（GitHub Release；CurseForge Beta） | 模块加载器、双端配置、打字机迁移、速度传感器单位选择；CBCAT 使用其自带开关 |
@@ -40,7 +40,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | **0.1.1** | 已发布 | 修复 F11 键码；Esc/F3/F11 放行；内部 id `create_oddities`、仅 Create 前置、Simulated 可选 |
 | **0.1.0** | 早期开发版 | 首个 Create Oddities 构建：更名、内部 id 迁移、依赖调整 |
 
-> **重要**：1.0.0 的 jar 仍然是旧名字、旧依赖（需要 Simulated）。它不是完整的 Create Oddities。0.1.1 与 0.1.2 均已发布；0.2.0、0.2.1 和 0.2.2 已在 GitHub 发布，并已上传 CurseForge。0.3.0 已发布 GitHub Release；CurseForge 版本待上传。
+> **重要**：1.0.0 的 jar 仍然是旧名字、旧依赖（需要 Simulated）。它不是完整的 Create Oddities。0.1.1 与 0.1.2 均已发布；0.2.0、0.2.1 和 0.2.2 已在 GitHub 发布，并已上传 CurseForge。0.3.0 已发布 GitHub Release，并已上传 CurseForge Beta（文件 ID `10448312`）。
 >
 > 0.1.x 起内部 mod id 改为 `create_oddities`。它和 1.0.0 的 `every_key_a_gem` 会被加载器视为两个不同模组；升级时必须先移除旧 jar，不能同时安装。
 

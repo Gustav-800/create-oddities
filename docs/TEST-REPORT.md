@@ -9,6 +9,7 @@
 | SHA-256 | `A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9` |
 | Built with | GitHub Actions release workflow (`./gradlew clean build`, Linux LF checkout); Java 21 |
 | Status | Build, unit tests and contract tests passed; in-game checks completed and confirmed |
+| CurseForge | Beta upload accepted; file ID `10448312` |
 
 > The release asset above is the GitHub Actions LF-checkout build. A local Windows CRLF checkout produced a different jar hash (`859AD384...`) with identical entries/content aside from line endings.
 

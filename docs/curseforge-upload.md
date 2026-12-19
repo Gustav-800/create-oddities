@@ -1,6 +1,6 @@
-﻿# CurseForge 发布操作手册
+# CurseForge 发布操作手册
 
-> **历史版本说明**：本文以下步骤最初按 0.1.2 编写；当前待发布版本为 **0.3.0**。上传时把 jar、版本号、显示名和 Changelog 替换为 `create-oddities-0.3.0.jar` / `0.3.0` / `CHANGELOG.md` 的 0.3.0 段；Release type 仍选 Beta。
+> **历史版本说明**：本文以下步骤最初按 0.1.2 编写；0.3.0 已通过旧版作者 Upload API 上传，文件 ID `10448312`（`https://www.curseforge.com/minecraft/mc-mods/create-oddities/files/10448312`）。本手册保留为人工后备流程。
 
 按顺序做，不要跳步。CurseForge 的页面文字可能是英文，下面括号里是中文含义。
 

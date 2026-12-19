@@ -82,5 +82,5 @@ A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9
 - `.github/workflows/build.yml`：push / pull request 运行构建和测试，并上传 jar
 - `.github/workflows/release.yml`：推送 `v*` 标签后构建、校验版本并创建 GitHub Release
 
-CurseForge 上传仍需人工执行。
+CurseForge 上传可使用作者 Upload API 令牌（`.secrets/curseforge-api-key.txt`，旧版 `X-Api-Token` 接口）；不要把它当成 CurseForge for Studios 的 `x-api-key`。0.3.0 已通过该接口上传，文件 ID `10448312`。
 
