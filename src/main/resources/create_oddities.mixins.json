@@ -6,7 +6,8 @@
   "mixins": [
     "FenceConnectionMixin",
     "IronBarsConnectionMixin",
-    "LongTrainTrackPlacementMixin"
+    "LongTrainTrackPlacementMixin",
+    "TrackNodeLocationMixin"
   ],
   "client": [
     "KeyboardHandlerMixin",
