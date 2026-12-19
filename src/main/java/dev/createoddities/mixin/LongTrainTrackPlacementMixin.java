@@ -1,5 +1,6 @@
 package dev.createoddities.mixin;
 
+import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackPlacement;
 import com.simibubi.create.content.trains.track.TrackPlacement.PlacementInfo;
 import dev.createoddities.content.track.LongTrainTrackBlock;
@@ -51,6 +52,38 @@ public abstract class LongTrainTrackPlacementMixin {
             createoddities$end1ExtentField.setInt(info, createoddities$end1ExtentField.getInt(info) + 1);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Unable to adjust long train track placement extent", e);
+        }
+    }
+
+    /**
+     * Create charges curves by curve length, as if one track item covered one
+     * block. A long track item covers sqrt(5) blocks, so scale that cost by the
+     * long-track axis length after Create has added it. This runs after both
+     * the simulation and final placeTracks calls; the final call has already
+     * consumed items, so adjusting its returned count is harmless.
+     */
+    @Inject(method = "placeTracks", at = @At("RETURN"), remap = false)
+    private static void createoddities$adjustLongCurveCost(
+            Level level, PlacementInfo info, BlockState state1, BlockState state2,
+            BlockPos targetPos1, BlockPos targetPos2, boolean simulate,
+            CallbackInfoReturnable<PlacementInfo> cir) {
+        if (!(info.trackMaterial.getBlock() instanceof LongTrainTrackBlock)) {
+            return;
+        }
+        try {
+            if (createoddities$curveField == null) {
+                createoddities$curveField = PlacementInfo.class.getDeclaredField("curve");
+                createoddities$curveField.setAccessible(true);
+            }
+            Object curveObject = createoddities$curveField.get(info);
+            if (!(curveObject instanceof BezierConnection curve)) {
+                return;
+            }
+            int oldCost = (curve.getSegmentCount() + 1) / 2;
+            int newCost = (int) Math.ceil(curve.getLength() / LongTrainTrackBlock.AXIS_LENGTH);
+            info.requiredTracks += newCost - oldCost;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Unable to adjust long curve track cost", e);
         }
     }
 }
