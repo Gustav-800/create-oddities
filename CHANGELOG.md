@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.3.0 — 2026-12-20
+
+### Added
+
+- Long Train Track (`create_oddities:long_train_track`): a 2:1 track with `√5` length, four sleepers, custom block/item and a 2 Create tracks → 1 Long Train Track recipe.
+- Eight directed orientations with matching OBJ models, collision shapes, selection shapes and custom 26.565° selection outline.
+- Straight batch placement through Create's normal track selection flow; target orientation follows the player's look.
+- Curve/slope connections with ordinary Create tracks, train traversal (including Loconautics physical trains), station targeting and wrench relocation.
+- Loot table for the long track; tagged `minecraft:mineable/pickaxe` and `create:block/tracks` related tags.
+- Unit contract tests for long-track models, blockstate, recipe, loot, tags and mixins.
+
+### Fixed
+
+- Long-track endpoints are now discoverable by Create's `TrackNodeLocation` graph walker via a 3×3 neighbor expansion.
+- Long-track curve placement item cost is scaled by `√5`; ordinary track costs are unchanged.
+- Station overlay orientation now uses the long track's real 2:1 axis instead of the `PD` placeholder's 45° axis.
+- Survival wrench removal and pickaxe drops work; direct mining still obeys Create's tool requirement.
+
+### Notes
+
+- Long tracks are still static blocks, not arbitrary-angle Bezier anchors; the eight directions cover the same four 2:1 axis lines in both directions.
+- Like ordinary diagonal Create tracks, stations cannot disassemble or assemble trains on a long track.
+- The long-track OBJ geometry is a heavily modified derivative of Create's train-track geometry; Create textures are referenced at runtime and are not copied into the jar.
+- Known cosmetic limitation: the curve-to-long-track sleeper phase is not fully matched to Create's curve tie sampling.
+
 ## 0.2.2 — 2026-12-05
 
 ### Added

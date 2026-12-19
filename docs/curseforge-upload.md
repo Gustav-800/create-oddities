@@ -1,23 +1,25 @@
 # CurseForge 发布操作手册
 
+> **历史版本说明**：本文以下步骤最初按 0.1.2 编写；当前待发布版本为 **0.3.0**。上传时把 jar、版本号、显示名和 Changelog 替换为 `create-oddities-0.3.0.jar` / `0.3.0` / `CHANGELOG.md` 的 0.3.0 段；Release type 仍选 Beta。
+
 按顺序做，不要跳步。CurseForge 的页面文字可能是英文，下面括号里是中文含义。
 
 ## 0. 准备材料
 
 | 材料 | 文件 |
 | --- | --- |
-| jar | `D:\常用\MC模组开发\create-oddities\build\libs\create-oddities-0.1.2.jar` |
+| jar | `D:\常用\MC模组开发\create-oddities\build\libs\create-oddities-0.3.0.jar` |
 | 项目头像 | `src\main\resources\icon.png`（512×512） |
 | 项目简介 | `docs\curseforge-description.md` |
 | 源码 | `https://github.com/Gustav-800/create-oddities` |
 | 问题反馈 | `https://github.com/Gustav-800/create-oddities/issues` |
 | 许可 | MIT |
 
-先确认 jar 是最新的 0.1.2：
+先确认 jar 是最新的 0.3.0：
 
 ```
-大小：122,290 字节
-SHA-256：5B8AF168F6FB0DCD7BF22146C1E3E0ADD0155ED919144321449EB0F6786DD770
+大小：142,332 字节
+SHA-256：859AD3846C6D3DA5924615570452D22D0FC6B4D676741F288A309A85BC41660E
 ```
 
 ---
@@ -79,35 +81,34 @@ CurseForge 的编辑器是富文本：
 
 ---
 
-## 3. 上传 0.1.2 文件
+## 3. 上传 0.3.0 文件
 
 进入项目 Dashboard → **Files** → **Upload File**（上传文件）。
 
 | 字段 | 填写 |
 | --- | --- |
-| File | `build\libs\create-oddities-0.1.2.jar` |
-| Display name | `Create Oddities 0.1.2`（显示名不带 `.jar` 后缀） |
+| File | `build\libs\create-oddities-0.3.0.jar` |
+| Display name | `Create Oddities 0.3.0`（显示名不带 `.jar` 后缀） |
 | Release type | `Beta`（0.x 早期开发阶段） |
 | Game version | `1.21.1` |
 | Mod loader | `NeoForge` |
 | Environment | `Client` |
-| File name | 保持 `create-oddities-0.1.2.jar` |
+| File name | 保持 `create-oddities-0.3.0.jar` |
 
 ### Changelog
 
-复制 `CHANGELOG.md` 的 0.1.2 段：
+复制 `CHANGELOG.md` 的 0.3.0 段：
 
 ```
-0.1.2 — 2026-11-22
+0.3.0 — 2026-12-20
 
-Fixed
-- non-bindable keys are now passed through while the typewriter is active, restoring screenshots, fullscreen and the other function-key actions.
-- F3 debug combos now work: while F3 is held, the second key is passed through instead of being captured by the typewriter.
-- Esc exits the typewriter; F11 toggles fullscreen.
+Added
+- Long Train Track: eight-direction 2:1 track, batch placement, curve/train/station compatibility.
+- Survival tool/drop support and long-track contract tests.
 
-Changed
-- Updated neoforge.mods.toml description for the 0.1.2 behavior.
-- Updated README, issue template and metadata for the current dependency policy: only Create is required; Create: Aeronautics / Simulated is optional.
+Notes
+- Station assembly remains disabled on long tracks.
+- Create textures are referenced at runtime, not copied.
 ```
 
 ### Dependencies（依赖关系）
@@ -119,7 +120,7 @@ Changed
 | Create | **Required**（必需） |
 | Create: Aeronautics | **Optional**（可选） |
 
-不要添加其他附属为必需；当前 0.1.2 只硬依赖 Create。
+不要添加其他附属为必需；当前 0.3.0 只硬依赖 Create。
 
 ### 保存并提交
 
@@ -148,7 +149,7 @@ https://www.curseforge.com/minecraft/mc-mods/create-oddities
 1. 把 CurseForge 链接补进 README 的 Links 区
 2. 把 CurseForge 项目 ID 补进 `docs/metadata.md`（可选）
 3. MC百科条目里增加 CurseForge 下载链接（你自己改）
-4. 如果你愿意，再发一个 GitHub Release `v0.1.2`，附件用同一个 jar
+4. 如果你愿意，再发一个 GitHub Release `v0.3.0`，附件用同一个 jar
 
 ---
 
@@ -196,7 +197,9 @@ icon.png
 | Project name | Create Oddities |
 | Slug | `create-oddities` |
 | Project ID | 创建后填写 |
-| Latest file | `create-oddities-0.1.2.jar` |
+| Latest file | `create-oddities-0.3.0.jar` |
 | Game version | 1.21.1 |
 | Loader | NeoForge |
 | License | MIT |
+
+

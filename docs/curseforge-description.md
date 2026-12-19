@@ -2,34 +2,29 @@
 
 A modular companion for Create: small fixes, careful tweaks, and the occasional new machine.
 
-Create Oddities is an early-development addon collection for Create and its addons. Each feature is a separate module; optional integrations only activate when the relevant addon is installed.
+Create Oddities is an early-development addon collection for Create and its addons. Most fixes and tweaks are separate modules; optional integrations only activate when the relevant addon is installed. Long Train Track is always-registered content and has no config switch.
 
-## 0.2.2 — Encased shaft in fences and bars
+## 0.3.0 — Long Train Track
 
-0.2.2 adds an encased-shaft technical block:
+0.3.0 adds an eight-direction 2:1 Long Train Track:
 
-- Right-click a vanilla fence/bars with a Create shaft, or a horizontal shaft with a fence/bars item.
-- The original fence/bars and shaft share one block; breaking returns both, wrenching removes only the shaft.
-- The block keeps the fence/bars appearance, connections and waterlogged state.
-- Vanilla fences/bars and Create andesite/brass/copper bars are supported.
-- No item is registered; the block is conversion-only and does not appear in the creative inventory.
-- Updated icon and MC百科 cover; Gradle/CI build pipeline and tests.
+- Length `√5` blocks, angle about `26.565°`, four sleepers.
+- Crafted from two Create train tracks into one long train track.
+- Works with Create's normal track selection and straight batch placement.
+- Connects to ordinary tracks through curves and slopes in both directions.
+- Create trains, Loconautics physical trains, stations and wrench relocation work with long tracks.
+- Stations on long tracks cannot assemble or disassemble trains, matching ordinary diagonal tracks.
+- Wrench removal puts the track directly into the inventory; pickaxe mining works with the proper tool.
+- Eight directed axes with matching models, collision/selection shapes and station overlays.
 
-0.2.1 CCA blueprint support remains available:
+The long-track geometry is a heavily modified derivative of Create's train-track geometry; Create textures are referenced at runtime and are not bundled.
 
-0.2.1 adds Create: Crafts & Additions wire support to Create blueprints:
+## Previous features
 
-- CCA wire nodes are preserved when a blueprint is printed.
-- Wire endpoints rotate and mirror with the blueprint.
-- The deployed-blueprint hologram uses the same transform, so the preview and printed result match.
-- CCA is optional; when absent, the module and its mixins are skipped.
-- Existing typewriter keyguard and velocity-sensor unit features are unchanged.
-
-0.2.0 features remain available:
-
-- Typewriter keyguard: keys bound to the wireless typewriter no longer trigger other mods' shortcuts. Keys outside the 68 bindable keys pass through; Esc exits; F11 toggles fullscreen; F3 combos work.
-- Velocity sensor units: each sensor can be switched on its side between `m/s`, `km/h` and `kn`; the setting syncs to the max-speed value box, display links and goggles.
-- Unit-specific max-speed limits: `50 m/s`, `180 km/h`, `100 kn`, with six equal milestones.
+- **0.2.2**: Encased-shaft technical block for vanilla fences/bars and Create metal bars; no item, conversion-only. Updated icon/cover and Gradle/CI build pipeline.
+- **0.2.1**: Create: Crafts & Additions wire nodes are preserved in blueprints, including rotation/mirroring. Optional CCA dependency.
+- **0.2.0**: Module/config framework; Wireless typewriter keyguard; per-sensor velocity unit selector (`m/s`, `km/h`, `kn`) with unit-specific max-speed limits.
+- **0.1.x**: Typewriter keyguard fixes and the `create_oddities` mod id migration.
 
 ## Requirements
 
@@ -56,14 +51,14 @@ Only Create is required. Optional modules disable themselves when their addon is
   - `modules.speed_display.default_unit`
   - `modules.fence_encased_shaft.enabled`
 
-The cable module uses COMMON config so the deployed-blueprint preview and the printed result use the same switch.
+Long Train Track has no config switch. The cable module uses COMMON config so the deployed-blueprint preview and the printed result use the same switch.
 
 ## Notes
 
-- 0.2.x is an early-development release.
+- 0.3.x is an early-development release.
 - Existing sensors keep their own stored unit; changing the server default does not rewrite them.
 - Because the vanilla max-speed value is an integer, 100 kn (51.44 m/s) uses 51 m/s for the redstone full-scale threshold.
-- The shaft/fence encasing module is planned for 0.3.0 as a technical block without an item.
+- Station assembly is intentionally unavailable on diagonal and 2:1 tracks.
 
 ## Links
 

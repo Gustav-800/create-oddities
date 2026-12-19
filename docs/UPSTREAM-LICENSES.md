@@ -30,6 +30,8 @@
 - 影响：可以阅读、修改代码并保留 MIT 声明；不能直接复用纹理、模型、声音。功能 1/5/8/13 以及 D1/D2 的 Create 侧实现可基于源码。
 - 许可原文：https://github.com/Creators-of-Create/Create/blob/HEAD/LICENSE.md
 
+> **0.3.0 长列车轨道说明**：`long_train_track_*.obj` 是在 Create `x_ortho` 轨道几何基础上大幅修改的衍生模型；Create 纹理没有复制进 jar，仅运行时引用 `create:block/standard_track*`。模型已重新组织、缩放并扩展为八方向。
+
 ### Create: Aeronautics / Simulated
 
 - 仓库：https://github.com/Creators-of-Aeronautics/Simulated-Project

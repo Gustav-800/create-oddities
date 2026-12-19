@@ -1,5 +1,37 @@
 # Test report / 测试记录
 
+## 0.3.0 build
+
+| | |
+| --- | --- |
+| Artifact | `create-oddities-0.3.0.jar` |
+| Size | 142,332 bytes |
+| SHA-256 | `859AD3846C6D3DA5924615570452D22D0FC6B4D676741F288A309A85BC41660E` |
+| Built with | Gradle `clean build` in ASCII path; Java 21 |
+| Status | Build, unit tests and contract tests passed; in-game checks completed for the earlier long-track revisions; final pickaxe-tag and station-overlay changes need one last confirmation |
+
+### Automated
+
+- Existing unit tests: packaging contract, speed unit, wire node transform
+- New `LongTrainTrackContractTest`: 8 model files, blockstate models, recipe, loot table, pickaxe tag, translations, declared mixin classes
+
+### Manual checks completed in game
+
+- Eight direction placement and model/collision/outline alignment
+- Straight batch placement and normal curve placement
+- Curve connections between normal tracks and long tracks in both directions
+- Create train traversal; Loconautics physical train traversal
+- Station selection on a long track; station overlay orientation (orientation fix needs final in-game confirmation)
+- Wrench relocation onto a long track
+- Wrench removal returning the item to the inventory
+- Pickaxe mining drop and mining speed (pickaxe tag fix needs final in-game confirmation)
+- Station assembly remains unavailable, matching diagonal tracks
+
+### Known limitations
+
+- Curve-to-long-track sleeper phase is not fully matched to Create's curve sampling.
+- Long tracks are fixed 2:1 static blocks, not arbitrary-angle Bezier anchors.
+
 ## 0.1.2 build
 
 | | |

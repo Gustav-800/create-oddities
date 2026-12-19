@@ -7,7 +7,7 @@
 版本只在 `gradle.properties` 的 `mod_version` 中维护：
 
 ```properties
-mod_version=0.2.2
+mod_version=0.3.0
 ```
 
 `build.gradle`、`build.ps1` 和 `neoforge.mods.toml` 都从它读取或通过 jar manifest 的 `Implementation-Version` 解析。
@@ -67,13 +67,13 @@ build/libs/create-oddities-<version>-sources.jar
 
 Gradle 和 `build.ps1` 都关闭了可变时间戳，并对 jar 条目排序；相同源码、相同依赖的重复构建应得到相同 SHA-256。
 
-0.2.2 的已发布 jar SHA-256：
+0.3.0 的本地最终构建 SHA-256：
 
 ```
-9768C708B338F5A84FD7A6240BB3B563AEEADF0A42401889D999A287C9B2C60A
+859AD3846C6D3DA5924615570452D22D0FC6B4D676741F288A309A85BC41660E
 ```
 
-0.2.2 起发布记录使用 Gradle 产物。
+0.3.0 起发布记录使用 Gradle 产物。0.2.2 的已发布 jar SHA-256 为 `9768C708B338F5A84FD7A6240BB3B563AEEADF0A42401889D999A287C9B2C60A`。
 
 ## CI
 
