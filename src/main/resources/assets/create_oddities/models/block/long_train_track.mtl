@@ -1,5 +1,6 @@
-newmtl m_0
+# Made in Blockbench 5.2.4
+newmtl m_3568fb50-d912-bbbb-6a64-fff0847b1ba3
 map_Kd #0
-
-newmtl m_1
+newmtl m_d2a00e58-4a36-d37d-4d0a-3506e71b8a06
 map_Kd #1
+newmtl none
