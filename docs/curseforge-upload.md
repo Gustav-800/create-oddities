@@ -1,4 +1,4 @@
-# CurseForge 发布操作手册
+﻿# CurseForge 发布操作手册
 
 > **历史版本说明**：本文以下步骤最初按 0.1.2 编写；当前待发布版本为 **0.3.0**。上传时把 jar、版本号、显示名和 Changelog 替换为 `create-oddities-0.3.0.jar` / `0.3.0` / `CHANGELOG.md` 的 0.3.0 段；Release type 仍选 Beta。
 
@@ -18,8 +18,8 @@
 先确认 jar 是最新的 0.3.0：
 
 ```
-大小：142,332 字节
-SHA-256：859AD3846C6D3DA5924615570452D22D0FC6B4D676741F288A309A85BC41660E
+大小：142,102 字节
+SHA-256：A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9
 ```
 
 ---
@@ -201,5 +201,6 @@ icon.png
 | Game version | 1.21.1 |
 | Loader | NeoForge |
 | License | MIT |
+
 
 

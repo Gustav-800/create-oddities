@@ -1,4 +1,4 @@
-# Create Oddities 0.3.0 — Long Train Track
+﻿# Create Oddities 0.3.0 — Long Train Track
 
 This beta adds the 2:1 Long Train Track and finishes its Create railway integration.
 
@@ -26,4 +26,5 @@ Minecraft 1.21.1, NeoForge 21.1.228+, Create 6.0.10+. Create: Aeronautics / Simu
 
 ## SHA-256
 
-`859AD3846C6D3DA5924615570452D22D0FC6B4D676741F288A309A85BC41660E`
+`A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9`
+

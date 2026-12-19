@@ -67,13 +67,15 @@ build/libs/create-oddities-<version>-sources.jar
 
 Gradle 和 `build.ps1` 都关闭了可变时间戳，并对 jar 条目排序；相同源码、相同依赖的重复构建应得到相同 SHA-256。
 
-0.3.0 的本地最终构建 SHA-256：
+0.3.0 的 GitHub Actions 发布包 SHA-256：
 
 ```
-859AD3846C6D3DA5924615570452D22D0FC6B4D676741F288A309A85BC41660E
+A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9
 ```
 
-0.3.0 起发布记录使用 Gradle 产物。0.2.2 的已发布 jar SHA-256 为 `9768C708B338F5A84FD7A6240BB3B563AEEADF0A42401889D999A287C9B2C60A`。
+> 当前仓库的文本资源在 Windows 工作区可能被检成 CRLF；本地构建得到的行尾字节可能与 Linux CI 不同，从而产生不同哈希。发布记录以 GitHub Actions 的 LF 检出产物为准。若要跨平台比对本地构建哈希，需要统一使用 LF 检出。
+>
+> 0.3.0 起发布记录使用 Gradle 产物。0.2.2 的已发布 jar SHA-256 为 `9768C708B338F5A84FD7A6240BB3B563AEEADF0A42401889D999A287C9B2C60A`。
 
 ## CI
 
@@ -81,3 +83,4 @@ Gradle 和 `build.ps1` 都关闭了可变时间戳，并对 jar 条目排序；�
 - `.github/workflows/release.yml`：推送 `v*` 标签后构建、校验版本并创建 GitHub Release
 
 CurseForge 上传仍需人工执行。
+

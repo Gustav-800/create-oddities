@@ -1,4 +1,4 @@
-# 发布元数据 / Release metadata
+﻿# 发布元数据 / Release metadata
 
 最后更新：2026-12-20
 
@@ -65,7 +65,7 @@
 | GitHub Release SHA-256（0.1.2） | `5B8AF168F6FB0DCD7BF22146C1E3E0ADD0155ED919144321449EB0F6786DD770` |
 | GitHub Release SHA-256（0.2.0） | `41757D282DC97505252C32B65E04E39B4DB5E8BFB61A9EBA52481F343D34A2C3` |
 | SHA-256（0.2.1） | `0580DDD1262C174D90CEE501DA10A283445B951A7A61CC696EAA3953645553DD` |
-| SHA-256（0.3.0 本地构建） | `859AD3846C6D3DA5924615570452D22D0FC6B4D676741F288A309A85BC41660E` |
+| SHA-256（0.3.0 本地构建） | `A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9` |
 | SHA-256（0.2.2） | `9768C708B338F5A84FD7A6240BB3B563AEEADF0A42401889D999A287C9B2C60A` |
 | GitHub Release SHA-256（0.2.2） | `9768C708B338F5A84FD7A6240BB3B563AEEADF0A42401889D999A287C9B2C60A` |
 | CurseForge 文件 ID（0.2.2） | `10061426` |
@@ -90,9 +90,10 @@ GitHub 使用普通 Release；CurseForge 的 0.x 文件使用 Beta，表示早�
 | 版本 | 状态 |
 | --- | --- |
 | `1.0.0` | 旧名 *Create: Every Key a Gem* / *字字珠玑* 的 legacy 发布 |
-| `0.3.0` | GitHub Release 已发布；CurseForge 待上传；八方向 2:1 长列车轨道、批量放置、列车/站点/弯道兼容、掉落/工具标签；SHA-256 `859AD3846C6D3DA5924615570452D22D0FC6B4D676741F288A309A85BC41660E` |
+| `0.3.0` | GitHub Release 已发布；CurseForge 待上传；八方向 2:1 长列车轨道、批量放置、列车/站点/弯道兼容、掉落/工具标签；SHA-256 `A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9` |
 | `0.1.1` | Create Oddities 0.1.1；CurseForge / GitHub 已发布 |
 | `0.1.2` | GitHub 与 CurseForge 已发布；放行 68 个可绑定键之外的全部按键，并修正 F3 组合键 |
 | `0.2.2` | GitHub Release 已发布；CurseForge Beta 已上传；包壳传动杆、通用轴承护套、图标/封面、Gradle/CI |
 | `0.2.1` | GitHub Release 已发布；CurseForge Beta 已上传（ID 9867816）；CCA 线缆蓝图、确定性构建 |
 | `0.2.0` | GitHub Release 已发布；CurseForge Beta 已上传（文件 ID 9854452）；模块框架、双端配置、速度传感器单位与最大速度上限；SHA-256 `41757D282DC97505252C32B65E04E39B4DB5E8BFB61A9EBA52481F343D34A2C3` |
+

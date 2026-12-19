@@ -5,10 +5,12 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.0.jar` |
-| Size | 142,332 bytes |
-| SHA-256 | `859AD3846C6D3DA5924615570452D22D0FC6B4D676741F288A309A85BC41660E` |
-| Built with | Gradle `clean build` in ASCII path; Java 21 |
+| Size | 142,102 bytes |
+| SHA-256 | `A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9` |
+| Built with | GitHub Actions release workflow (`./gradlew clean build`, Linux LF checkout); Java 21 |
 | Status | Build, unit tests and contract tests passed; in-game checks completed and confirmed |
+
+> The release asset above is the GitHub Actions LF-checkout build. A local Windows CRLF checkout produced a different jar hash (`859AD384...`) with identical entries/content aside from line endings.
 
 ### Automated
 
@@ -149,3 +151,4 @@ scripted world. Please verify once after installing:
 2. Press a mapped key that normally opens another mod's GUI.
 3. Confirm the typewriter signal fires and the other GUI does not open.
 4. Press `Esc` and confirm the typewriter exits normally.
+
