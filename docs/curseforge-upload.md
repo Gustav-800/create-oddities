@@ -2,9 +2,36 @@
 
 > **历史版本说明**：本文以下步骤最初按 0.1.2 编写；0.3.0 已通过旧版作者 Upload API 上传，文件 ID `10448312`（`https://www.curseforge.com/minecraft/mc-mods/create-oddities/files/10448312`）。本手册保留为人工后备流程。
 >
-> **0.3.0 备注**：使用 Upload API 时，`metadata.gameVersionNames` 需要同时包含 `"Client"`、`"Server"`、`"1.21.1"`、`"NeoForge"` 和 `"Java 21"`。0.3.0 上传时漏了 Java 21，已由作者在网页补上。Upload API 不能修改项目级 Description；更新项目介绍需使用网页后台，或具备对应权限的 CurseForge Core API 凭据，文本见 `docs/curseforge-description.md`。
+> **0.3.0 备注**：使用 Upload API 时，`metadata.gameVersionNames` 需要同时包含 `"Client"`、`"Server"`、`"1.21.1"`、`"NeoForge"` 和 `"Java 21"`。0.3.0 上传时漏了 Java 21，已由作者在网页补上。Upload API 不能修改项目级 Description；Core API 目前也只有一个 `GET /v1/mods/{modId}/description` 读取端点，没有更新端点，因此项目介绍需要在 CurseForge 网页后台手动更新（文本见 `docs/curseforge-description.md`）。CurseForge for Studios 的 UGC API 属于游戏集成接口，不适用于本 Minecraft 项目。
 
 按顺序做，不要跳步。CurseForge 的页面文字可能是英文，下面括号里是中文含义。
+
+## Core API Key 与两种令牌
+
+作者上传令牌和 Core API key 不是同一种东西：
+
+| 用途 | 获取位置 | 请求头 | 格式 |
+| --- | --- | --- | --- |
+| 上传/更新文件（旧版 Upload API） | `authors.curseforge.com/#/settings/api-tokens` | `X-Api-Token` | 36 字符 UUID |
+| 读取项目/文件信息（Core API） | `console.curseforge.com` | `x-api-key` | 通常以 `$2a$10$` 开头 |
+
+Core API key 生成步骤：
+
+1. 打开 <https://console.curseforge.com/> 并登录。
+2. 首次使用按页面提示接受开发者条款；若没有组织，创建一个 Organization（API key 属于组织）。
+3. 打开 <https://console.curseforge.com/#/api-keys>。
+4. 点击创建 API Key，命名并复制生成的值；它通常以 `$2a$10$` 开头。
+5. 保存到本地 `.secrets/curseforge-core-api-key.txt`（该目录已被忽略），不要提交。
+6. PowerShell 中必须用单引号或 `$` 转义，例如 `$env:CURSEFORGE_API_KEY = '$2a$10$...'`，否则 `$` 会被当成变量展开。
+
+测试读取：
+
+```powershell
+$key = (Get-Content '.secrets\curseforge-core-api-key.txt' -Raw).Trim()
+Invoke-RestMethod -Uri 'https://api.curseforge.com/v1/mods/1820521/description' -Headers @{ 'x-api-key' = $key }
+```
+
+> Core API 的官方 REST 文档目前只有 `GET /v1/mods/{modId}/description`（读取完整描述），没有 `PATCH`/`PUT` Mod 描述的端点。它不能用来更新项目 Description。
 
 ## 0. 准备材料
 
