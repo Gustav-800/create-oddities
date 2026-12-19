@@ -1,6 +1,8 @@
 # CurseForge 发布操作手册
 
 > **历史版本说明**：本文以下步骤最初按 0.1.2 编写；0.3.0 已通过旧版作者 Upload API 上传，文件 ID `10448312`（`https://www.curseforge.com/minecraft/mc-mods/create-oddities/files/10448312`）。本手册保留为人工后备流程。
+>
+> **0.3.0 备注**：使用 Upload API 时，`metadata.gameVersionNames` 需要同时包含 `"Client"`、`"Server"`、`"1.21.1"`、`"NeoForge"` 和 `"Java 21"`。0.3.0 上传时漏了 Java 21，已由作者在网页补上。Upload API 不能修改项目级 Description；更新项目介绍需使用网页后台，或具备对应权限的 CurseForge Core API 凭据，文本见 `docs/curseforge-description.md`。
 
 按顺序做，不要跳步。CurseForge 的页面文字可能是英文，下面括号里是中文含义。
 
