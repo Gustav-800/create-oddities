@@ -1,8 +1,19 @@
 package dev.createoddities.client;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import com.simibubi.create.AllTags;
+import com.simibubi.create.content.trains.track.TrackBlockOutline;
 import dev.createoddities.CreateOddities;
 import dev.createoddities.content.fence.FenceEncasedShaftRenderer;
 import dev.createoddities.content.fence.OdditiesBlocks;
+import dev.createoddities.content.track.LongTrainTrackBlock;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.neoforged.api.distmarker.Dist;
@@ -10,6 +21,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 
 @EventBusSubscriber(modid = CreateOddities.MODID, value = Dist.CLIENT)
 public final class OdditiesClientEvents {
@@ -20,6 +32,37 @@ public final class OdditiesClientEvents {
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(OdditiesBlocks.LONG_TRAIN_TRACK.get(),
                 RenderType.cutoutMipped()));
+    }
+
+    @SubscribeEvent
+    public static void renderLongTrackOutline(RenderHighlightEvent.Block event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            return;
+        }
+        BlockPos pos = event.getTarget()
+                .getBlockPos();
+        BlockState state = mc.level.getBlockState(pos);
+        if (!(state.getBlock() instanceof LongTrainTrackBlock)) {
+            return;
+        }
+
+        event.setCanceled(true);
+        VertexConsumer vb = event.getMultiBufferSource()
+                .getBuffer(RenderType.lines());
+        Vec3 camPos = event.getCamera()
+                .getPosition();
+        PoseStack ms = event.getPoseStack();
+        boolean holdingTrack = AllTags.AllBlockTags.TRACKS.matches(mc.player.getMainHandItem());
+
+        ms.pushPose();
+        ms.translate(pos.getX() - camPos.x, pos.getY() - camPos.y, pos.getZ() - camPos.z);
+        ms.translate(0.5, 0.0, 0.5);
+        ms.mulPose(Axis.YP.rotation(LongTrainTrackBlock.getOutlineRotation()));
+        ms.translate(-0.5, 0.0, -0.5);
+        TrackBlockOutline.renderShape(LongTrainTrackBlock.getOutlineShape(), ms, vb,
+                holdingTrack ? Boolean.TRUE : null);
+        ms.popPose();
     }
 
     @SubscribeEvent

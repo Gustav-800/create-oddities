@@ -33,6 +33,18 @@ public final class LongTrainTrackBlock extends TrackBlock {
     private static final double SLEEPER_HALF_WIDTH = 22.0; // 44 px, matching the vanilla tie width
     private static final VoxelShape SELECTION_SHAPE = orientedFootprint(0.0, 4.0);
     private static final VoxelShape COLLISION_SHAPE = orientedFootprint(0.0, 2.0);
+    /** Unrotated rectangle rendered by the custom selection outline. */
+    private static final VoxelShape OUTLINE_SHAPE = Block.box(
+            8.0 - AXIS_LENGTH * 8.0, 0.0, 8.0 - SLEEPER_HALF_WIDTH,
+            8.0 + AXIS_LENGTH * 8.0, 4.0, 8.0 + SLEEPER_HALF_WIDTH);
+
+    public static VoxelShape getOutlineShape() {
+        return OUTLINE_SHAPE;
+    }
+
+    public static float getOutlineRotation() {
+        return (float) -Math.atan2(1.0, 2.0);
+    }
 
     public LongTrainTrackBlock(Properties properties, TrackMaterial material) {
         super(properties, material);
