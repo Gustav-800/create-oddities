@@ -58,7 +58,7 @@ public final class OdditiesClientEvents {
         ms.pushPose();
         ms.translate(pos.getX() - camPos.x, pos.getY() - camPos.y, pos.getZ() - camPos.z);
         ms.translate(0.5, 0.0, 0.5);
-        ms.mulPose(Axis.YP.rotation(LongTrainTrackBlock.getOutlineRotation()));
+        ms.mulPose(Axis.YP.rotation(LongTrainTrackBlock.getOutlineRotation(state)));
         ms.translate(-0.5, 0.0, -0.5);
         TrackBlockOutline.renderShape(LongTrainTrackBlock.getOutlineShape(), ms, vb,
                 holdingTrack ? Boolean.TRUE : null);

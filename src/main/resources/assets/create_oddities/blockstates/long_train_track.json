@@ -1,232 +1,1828 @@
 {
   "variants": {
-    "shape=none,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
     },
-    "shape=none,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
     },
-    "shape=none,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
     },
-    "shape=none,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
     },
-    "shape=zo,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
     },
-    "shape=zo,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
     },
-    "shape=zo,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
     },
-    "shape=zo,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
     },
-    "shape=xo,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
     },
-    "shape=xo,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
     },
-    "shape=xo,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
     },
-    "shape=xo,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
     },
-    "shape=pd,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
     },
-    "shape=pd,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
     },
-    "shape=pd,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
     },
-    "shape=pd,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
     },
-    "shape=nd,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
     },
-    "shape=nd,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
     },
-    "shape=nd,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
     },
-    "shape=nd,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
     },
-    "shape=an,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
     },
-    "shape=an,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
     },
-    "shape=an,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
     },
-    "shape=an,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
     },
-    "shape=as,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
     },
-    "shape=as,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
     },
-    "shape=as,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
     },
-    "shape=as,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
     },
-    "shape=ae,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
     },
-    "shape=ae,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
     },
-    "shape=ae,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
     },
-    "shape=ae,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=none,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
     },
-    "shape=aw,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
     },
-    "shape=aw,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
     },
-    "shape=aw,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
     },
-    "shape=aw,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
     },
-    "shape=tn,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
     },
-    "shape=tn,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
     },
-    "shape=tn,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
     },
-    "shape=tn,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
     },
-    "shape=ts,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
     },
-    "shape=ts,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
     },
-    "shape=ts,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
     },
-    "shape=ts,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
     },
-    "shape=te,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
     },
-    "shape=te,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
     },
-    "shape=te,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
     },
-    "shape=te,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
     },
-    "shape=tw,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
     },
-    "shape=tw,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
     },
-    "shape=tw,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
     },
-    "shape=tw,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
     },
-    "shape=cr_o,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
     },
-    "shape=cr_o,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
     },
-    "shape=cr_o,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
     },
-    "shape=cr_o,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
     },
-    "shape=cr_d,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
     },
-    "shape=cr_d,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
     },
-    "shape=cr_d,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
     },
-    "shape=cr_d,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
     },
-    "shape=cr_pdx,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
     },
-    "shape=cr_pdx,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
     },
-    "shape=cr_pdx,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
     },
-    "shape=cr_pdx,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=zo,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
     },
-    "shape=cr_pdz,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
     },
-    "shape=cr_pdz,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
     },
-    "shape=cr_pdz,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
     },
-    "shape=cr_pdz,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
     },
-    "shape=cr_ndx,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
     },
-    "shape=cr_ndx,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
     },
-    "shape=cr_ndx,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
     },
-    "shape=cr_ndx,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
     },
-    "shape=cr_ndz,turn=false,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
     },
-    "shape=cr_ndz,turn=false,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
     },
-    "shape=cr_ndz,turn=true,waterlogged=false": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
     },
-    "shape=cr_ndz,turn=true,waterlogged=true": {
-      "model": "create_oddities:block/long_train_track"
+    "shape=xo,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=xo,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=xo,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=xo,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=xo,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=xo,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=xo,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=xo,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=xo,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=xo,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=xo,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=xo,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=xo,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=xo,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=xo,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=xo,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=xo,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=xo,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=xo,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=xo,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=xo,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=pd,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=pd,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=pd,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=pd,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=pd,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=pd,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=pd,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=pd,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=pd,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=pd,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=pd,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=pd,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=pd,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=pd,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=pd,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=pd,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=pd,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=pd,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=pd,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=pd,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=pd,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=pd,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=pd,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=pd,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=pd,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=pd,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=pd,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=pd,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=pd,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=pd,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=pd,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=pd,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=nd,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=nd,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=nd,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=nd,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=nd,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=nd,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=nd,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=nd,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=nd,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=nd,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=nd,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=nd,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=nd,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=nd,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=nd,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=nd,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=nd,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=nd,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=nd,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=nd,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=nd,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=nd,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=nd,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=nd,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=nd,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=nd,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=nd,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=nd,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=nd,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=nd,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=nd,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=nd,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=an,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=an,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=an,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=an,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=an,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=an,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=an,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=an,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=an,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=an,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=an,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=an,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=an,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=an,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=an,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=an,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=an,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=an,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=an,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=an,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=an,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=an,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=an,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=an,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=an,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=an,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=an,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=an,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=an,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=an,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=an,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=an,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=as,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=as,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=as,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=as,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=as,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=as,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=as,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=as,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=as,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=as,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=as,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=as,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=as,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=as,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=as,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=as,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=as,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=as,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=as,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=as,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=as,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=as,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=as,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=as,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=as,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=as,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=as,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=as,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=as,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=as,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=as,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=as,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=ae,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=ae,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=ae,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=ae,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=ae,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=ae,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=ae,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=ae,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=ae,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=ae,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=ae,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=ae,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=ae,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=ae,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=ae,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=ae,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=ae,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=ae,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=ae,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=ae,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=ae,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=ae,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=ae,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=ae,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=ae,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=ae,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=ae,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=ae,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=ae,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=ae,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=ae,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=ae,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=aw,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=aw,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=aw,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=aw,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=aw,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=aw,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=aw,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=aw,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=aw,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=aw,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=aw,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=aw,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=aw,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=aw,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=aw,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=aw,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=aw,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=aw,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=aw,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=aw,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=aw,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=aw,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=aw,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=aw,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=aw,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=aw,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=aw,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=aw,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=aw,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=aw,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=aw,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=aw,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=tn,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=tn,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=tn,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=tn,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=tn,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=tn,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=tn,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=tn,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=tn,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=tn,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=tn,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=tn,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=tn,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=tn,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=tn,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=tn,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=tn,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=tn,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=tn,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=tn,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=tn,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=tn,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=tn,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=tn,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=tn,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=tn,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=tn,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=tn,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=tn,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=tn,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=tn,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=tn,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=ts,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=ts,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=ts,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=ts,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=ts,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=ts,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=ts,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=ts,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=ts,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=ts,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=ts,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=ts,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=ts,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=ts,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=ts,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=ts,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=ts,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=ts,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=ts,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=ts,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=ts,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=ts,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=ts,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=ts,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=ts,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=ts,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=ts,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=ts,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=ts,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=ts,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=ts,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=ts,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=te,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=te,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=te,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=te,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=te,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=te,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=te,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=te,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=te,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=te,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=te,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=te,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=te,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=te,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=te,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=te,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=te,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=te,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=te,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=te,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=te,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=te,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=te,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=te,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=te,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=te,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=te,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=te,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=te,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=te,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=te,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=te,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=tw,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=tw,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=tw,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=tw,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=tw,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=tw,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=tw,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=tw,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=tw,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=tw,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=tw,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=tw,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=tw,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=tw,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=tw,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=tw,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=tw,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=tw,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=tw,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=tw,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=tw,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=tw,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=tw,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=tw,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=tw,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=tw,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=tw,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=tw,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=tw,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=tw,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=tw,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=tw,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_o,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_o,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_o,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_o,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_o,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_o,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_o,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_o,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_o,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_o,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_o,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_o,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_o,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_o,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_o,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_o,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_o,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_o,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_o,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_o,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_o,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_o,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_o,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_o,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_o,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_o,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_o,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_o,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_o,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_o,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_o,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_o,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_d,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_d,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_d,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_d,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_d,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_d,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_d,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_d,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_d,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_d,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_d,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_d,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_d,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_d,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_d,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_d,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_d,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_d,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_d,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_d,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_d,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_d,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_d,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_d,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_d,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_d,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_d,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_d,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_d,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_d,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_d,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_d,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_pdx,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_pdx,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_pdz,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_pdz,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_ndx,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_ndx,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_ndz,turn=false,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=false,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=false,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=false,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=false,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=false,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=false,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=false,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=false,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=true,long_direction=0": {
+      "model": "create_oddities:block/long_train_track_0"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=true,long_direction=1": {
+      "model": "create_oddities:block/long_train_track_1"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=true,long_direction=2": {
+      "model": "create_oddities:block/long_train_track_2"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=true,long_direction=3": {
+      "model": "create_oddities:block/long_train_track_3"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=true,long_direction=4": {
+      "model": "create_oddities:block/long_train_track_4"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=true,long_direction=5": {
+      "model": "create_oddities:block/long_train_track_5"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=true,long_direction=6": {
+      "model": "create_oddities:block/long_train_track_6"
+    },
+    "shape=cr_ndz,turn=true,waterlogged=true,long_direction=7": {
+      "model": "create_oddities:block/long_train_track_7"
     }
   }
 }
