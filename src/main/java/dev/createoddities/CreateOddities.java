@@ -13,7 +13,9 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 
 /**
  * Create Oddities: a modular collection of fixes, tweaks and additions for
@@ -30,6 +32,7 @@ public final class CreateOddities {
         OdditiesBlocks.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true,
                 FenceEncasedShaftHandler::onRightClick);
+        modEventBus.addListener(CreateOddities::onBuildCreativeTabs);
         modContainer.registerConfig(ModConfig.Type.COMMON, OdditiesCommonConfig.SPEC);
         modContainer.registerConfig(ModConfig.Type.SERVER, OdditiesServerConfig.SPEC);
         if (FMLEnvironment.dist.isClient()) {
@@ -41,5 +44,12 @@ public final class CreateOddities {
     private void onClientSetup(FMLClientSetupEvent event) {
         // Config values are not safe to read until after config load.
         event.enqueueWork(ModuleManager::initialize);
+    }
+
+    private static void onBuildCreativeTabs(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey().location()
+                .equals(ResourceLocation.fromNamespaceAndPath("create", "base"))) {
+            event.accept(OdditiesBlocks.LONG_TRAIN_TRACK_ITEM.get());
+        }
     }
 }

@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "shape=pd,turn=false,waterlogged=false": {
+      "model": "create_oddities:block/long_train_track"
+    },
+    "shape=pd,turn=false,waterlogged=true": {
+      "model": "create_oddities:block/long_train_track"
+    },
+    "shape=pd,turn=true,waterlogged=false": {
+      "model": "create_oddities:block/long_train_track"
+    },
+    "shape=pd,turn=true,waterlogged=true": {
+      "model": "create_oddities:block/long_train_track"
+    },
+    "shape=nd,turn=false,waterlogged=false": {
+      "model": "create_oddities:block/long_train_track"
+    },
+    "shape=nd,turn=false,waterlogged=true": {
+      "model": "create_oddities:block/long_train_track"
+    },
+    "shape=nd,turn=true,waterlogged=false": {
+      "model": "create_oddities:block/long_train_track"
+    },
+    "shape=nd,turn=true,waterlogged=true": {
+      "model": "create_oddities:block/long_train_track"
+    }
+  }
+}

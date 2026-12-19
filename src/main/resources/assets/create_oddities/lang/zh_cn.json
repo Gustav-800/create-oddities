@@ -14,5 +14,7 @@
   "create_oddities.unit.kilometers_per_hour": "千米/时",
   "create_oddities.unit.knots": "节",
   "block.create_oddities.fence_encased_shaft": "栅栏包住的传动杆",
-  "block.create_oddities.bar_encased_shaft": "栏杆包住的传动杆"
+  "block.create_oddities.bar_encased_shaft": "栏杆包住的传动杆",
+  "block.create_oddities.long_train_track": "长列车轨道",
+  "item.create_oddities.long_train_track": "长列车轨道"
 }

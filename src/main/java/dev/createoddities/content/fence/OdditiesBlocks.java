@@ -1,9 +1,15 @@
 package dev.createoddities.content.fence;
 
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.content.trains.track.TrackBlockItem;
+import com.simibubi.create.content.trains.track.TrackMaterial;
 import dev.createoddities.CreateOddities;
+import dev.createoddities.content.track.LongTrainTrackBlock;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -19,6 +25,8 @@ public final class OdditiesBlocks {
             DeferredRegister.createBlocks(CreateOddities.MODID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, CreateOddities.MODID);
+    public static final DeferredRegister<Item> ITEMS =
+            DeferredRegister.create(Registries.ITEM, CreateOddities.MODID);
 
     public static final DeferredHolder<Block, FenceEncasedShaftBlock> FENCE_ENCASED_SHAFT =
             BLOCKS.register("fence_encased_shaft", FenceEncasedShaftBlock::new);
@@ -30,11 +38,22 @@ public final class OdditiesBlocks {
             () -> BlockEntityType.Builder.of(FenceEncasedShaftBlockEntity::new,
                     FENCE_ENCASED_SHAFT.get(), BAR_ENCASED_SHAFT.get()).build(null));
 
+    public static final DeferredHolder<Block, LongTrainTrackBlock> LONG_TRAIN_TRACK =
+            BLOCKS.register("long_train_track",
+                    () -> new LongTrainTrackBlock(
+                            BlockBehaviour.Properties.ofFullCopy(AllBlocks.TRACK.get()),
+                            TrackMaterial.ANDESITE));
+
+    public static final DeferredHolder<Item, TrackBlockItem> LONG_TRAIN_TRACK_ITEM =
+            ITEMS.register("long_train_track",
+                    () -> new TrackBlockItem(LONG_TRAIN_TRACK.get(), new Item.Properties()));
+
     private OdditiesBlocks() {
     }
 
     public static void register(IEventBus modBus) {
         BLOCKS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
+        ITEMS.register(modBus);
     }
 }
