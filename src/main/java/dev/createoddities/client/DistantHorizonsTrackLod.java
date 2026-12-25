@@ -49,13 +49,17 @@ public final class DistantHorizonsTrackLod {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final String GROUP_RESOURCE = "create_oddities:track_lod";
     private static final int CHUNK_SIZE = 16;
-    private static final double SAMPLE_STEP = 0.75;
+    // Create's BezierConnection places the two rail centres at
+    // segment.position ± normal * 0.965, i.e. a 1.93-block gauge.
+    private static final double SAMPLE_STEP = 0.25;
     private static final double SLEEPER_STEP = 1.5;
-    private static final double RAIL_OFFSET = 0.48;
-    private static final double RAIL_HALF_WIDTH = 0.065;
+    private static final double RAIL_OFFSET = 0.965;
+    private static final double RAIL_HALF_WIDTH = 0.13;
     private static final double RAIL_BOTTOM = 0.07;
     private static final double RAIL_TOP = 0.20;
-    private static final double SLEEPER_HALF_WIDTH = 0.43;
+    private static final double SLEEPER_HALF_LENGTH = 1.30;
+    private static final double SLEEPER_HALF_WIDTH = 0.13;
+    private static final double SLEEPER_DOT_STEP = 0.30;
     private static final double SLEEPER_BOTTOM = 0.015;
     private static final double SLEEPER_TOP = 0.085;
     private static final double FADE_DISTANCE = 64.0;
@@ -264,20 +268,34 @@ public final class DistantHorizonsTrackLod {
 
     private static void createoddities$addStraight(Map<Long, ChunkBoxes> chunks, Vec3 start, Vec3 end) {
         double length = start.distanceTo(end);
-        int segments = Math.max(1, Mth.ceil(length / SAMPLE_STEP));
-        Vec3 previous = start;
-        for (int i = 1; i <= segments; i++) {
-            Vec3 current = start.lerp(end, i / (double) segments);
-            createoddities$addRailSegment(chunks, previous, current);
-            previous = current;
+        boolean axisAligned = Math.abs(end.x - start.x) < 1.0E-4 || Math.abs(end.z - start.z) < 1.0E-4;
+        if (axisAligned) {
+            // Orthogonal edges need only one long, narrow AABB per rail.
+            createoddities$addRailSegment(chunks, start, end);
+        } else {
+            int segments = Math.max(1, Mth.ceil(length / SAMPLE_STEP));
+            Vec3 previous = start;
+            for (int i = 1; i <= segments; i++) {
+                Vec3 current = start.lerp(end, i / (double) segments);
+                createoddities$addRailSegment(chunks, previous, current);
+                previous = current;
+            }
         }
+        double dx = end.x - start.x;
+        double dz = end.z - start.z;
+        double horizontalLength = Math.sqrt(dx * dx + dz * dz);
+        if (horizontalLength < 1.0E-5) {
+            return;
+        }
+        double perpendicularX = -dz / horizontalLength;
+        double perpendicularZ = dx / horizontalLength;
         if (length >= SLEEPER_STEP * 0.5) {
             for (double distance = SLEEPER_STEP * 0.5; distance < length; distance += SLEEPER_STEP) {
                 Vec3 point = start.lerp(end, distance / length);
-                createoddities$addSleeper(chunks, point);
+                createoddities$addSleeper(chunks, point, perpendicularX, perpendicularZ);
             }
         } else {
-            createoddities$addSleeper(chunks, start.lerp(end, 0.5));
+            createoddities$addSleeper(chunks, start.lerp(end, 0.5), perpendicularX, perpendicularZ);
         }
     }
 
@@ -285,11 +303,25 @@ public final class DistantHorizonsTrackLod {
                                                    double length) {
         if (length >= SLEEPER_STEP * 0.5) {
             for (double distance = SLEEPER_STEP * 0.5; distance < length; distance += SLEEPER_STEP) {
-                createoddities$addSleeper(chunks, turn.getPosition(distance / length));
+                createoddities$addCurveSleeper(chunks, turn, distance / length);
             }
         } else {
-            createoddities$addSleeper(chunks, turn.getPosition(0.5));
+            createoddities$addCurveSleeper(chunks, turn, 0.5);
         }
+    }
+
+    private static void createoddities$addCurveSleeper(Map<Long, ChunkBoxes> chunks, BezierConnection turn,
+                                                      double t) {
+        Vec3 before = turn.getPosition(Math.max(0.0, t - 0.01));
+        Vec3 after = turn.getPosition(Math.min(1.0, t + 0.01));
+        double dx = after.x - before.x;
+        double dz = after.z - before.z;
+        double horizontalLength = Math.sqrt(dx * dx + dz * dz);
+        if (horizontalLength < 1.0E-5) {
+            return;
+        }
+        createoddities$addSleeper(chunks, turn.getPosition(t),
+                -dz / horizontalLength, dx / horizontalLength);
     }
 
     private static void createoddities$addRailSegment(Map<Long, ChunkBoxes> chunks, Vec3 start, Vec3 end) {
@@ -319,12 +351,20 @@ public final class DistantHorizonsTrackLod {
         }
     }
 
-    private static void createoddities$addSleeper(Map<Long, ChunkBoxes> chunks, Vec3 center) {
-        createoddities$addBox(chunks,
-                center.x - SLEEPER_HALF_WIDTH, center.x + SLEEPER_HALF_WIDTH,
-                center.y + SLEEPER_BOTTOM, center.y + SLEEPER_TOP,
-                center.z - SLEEPER_HALF_WIDTH, center.z + SLEEPER_HALF_WIDTH,
-                SLEEPER_COLOR, EDhApiBlockMaterial.STONE);
+    private static void createoddities$addSleeper(Map<Long, ChunkBoxes> chunks, Vec3 center,
+                                                  double perpendicularX, double perpendicularZ) {
+        // A sleeper is a ~2.6-block cross-tie. Since DH boxes are axis-aligned,
+        // approximate the cross-tie with a row of short boxes along its
+        // perpendicular direction instead of one oversized square.
+        for (double offset = -SLEEPER_HALF_LENGTH; offset <= SLEEPER_HALF_LENGTH; offset += SLEEPER_DOT_STEP) {
+            double x = center.x + perpendicularX * offset;
+            double z = center.z + perpendicularZ * offset;
+            createoddities$addBox(chunks,
+                    x - SLEEPER_HALF_WIDTH, x + SLEEPER_HALF_WIDTH,
+                    center.y + SLEEPER_BOTTOM, center.y + SLEEPER_TOP,
+                    z - SLEEPER_HALF_WIDTH, z + SLEEPER_HALF_WIDTH,
+                    SLEEPER_COLOR, EDhApiBlockMaterial.STONE);
+        }
     }
 
     private static void createoddities$addBox(Map<Long, ChunkBoxes> chunks,
