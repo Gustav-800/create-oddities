@@ -61,7 +61,8 @@ public abstract class TrackPlacementPreviewMixin {
     )
     private static BlockState createoddities$placeholderStartState(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        if (level.isClientSide && !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+        if (level.isClientSide
+                && level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
             return AllBlocks.TRACK.getDefaultState()
                     .setValue(TrackBlock.HAS_BE, true);
         }
