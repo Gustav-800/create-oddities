@@ -1,9 +1,11 @@
 package dev.createoddities.mixin;
 
+import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackPlacement;
 import com.simibubi.create.content.trains.track.TrackPlacement.PlacementInfo;
 import net.createmod.catnip.animation.LerpedFloat;
 import net.createmod.catnip.theme.Color;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -29,6 +31,12 @@ public abstract class TrackPlacementPreviewMixin {
     protected static LerpedFloat animation;
 
     private static Field createoddities$curveField;
+    private static int createoddities$curveRailCall;
+
+    @Inject(method = "clientTick", at = @At("HEAD"), remap = false)
+    private static void createoddities$resetCurveRailCall(CallbackInfo ci) {
+        createoddities$curveRailCall = 0;
+    }
 
     /**
      * Suppress the small green cap Create draws for a zero-length straight
@@ -49,15 +57,7 @@ public abstract class TrackPlacementPreviewMixin {
     }
 
     private static boolean createoddities$hasCurve(PlacementInfo info) {
-        try {
-            if (createoddities$curveField == null) {
-                createoddities$curveField = PlacementInfo.class.getDeclaredField("curve");
-                createoddities$curveField.setAccessible(true);
-            }
-            return createoddities$curveField.get(info) != null;
-        } catch (ReflectiveOperationException e) {
-            return false;
-        }
+        return createoddities$getCurve(info) != null;
     }
 
     @ModifyArg(
@@ -71,7 +71,7 @@ public abstract class TrackPlacementPreviewMixin {
             remap = false
     )
     private static int createoddities$pinkFirstCurveRail(int color) {
-        return createoddities$curveColor();
+        return createoddities$curveColor(color);
     }
 
     @ModifyArg(
@@ -85,10 +85,48 @@ public abstract class TrackPlacementPreviewMixin {
             remap = false
     )
     private static int createoddities$pinkSecondCurveRail(int color) {
-        return createoddities$curveColor();
+        return createoddities$curveColor(color);
     }
 
-    private static int createoddities$curveColor() {
-        return Color.mixColors(0xEA5C2B, 0xFF69B4, animation.getValue());
+    private static int createoddities$curveColor(int originalColor) {
+        PlacementInfo info = TrackPlacement.cached;
+        BezierConnection curve = info == null ? null : createoddities$getCurve(info);
+        if (curve == null) {
+            return originalColor;
+        }
+
+        int call = createoddities$curveRailCall++;
+        int segCount = Math.max(1, curve.getSegmentCount());
+        int segment = Math.min(segCount, call / 2 + 1);
+        float t = (segment - 0.5f) / segCount;
+        float length = (float) Math.max(1.0, curve.getLength());
+        // Blend over roughly two blocks at each aligned/unaligned boundary.
+        float transition = Math.min(0.25f, 2.0f / length);
+        float edgeBlend = Math.max(
+                1.0f - createoddities$smoothstep(0.0f, transition, t),
+                1.0f - createoddities$smoothstep(0.0f, transition, 1.0f - t)
+        );
+
+        int interiorColor = Color.mixColors(0xEA5C2B, 0xFF69B4, animation.getValue());
+        int endpointColor = Color.mixColors(0xEA5C2B, 0x95CD41, animation.getValue());
+        return Color.mixColors(interiorColor, endpointColor, edgeBlend);
+    }
+
+    private static float createoddities$smoothstep(float edge0, float edge1, float x) {
+        float value = Mth.clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+        return value * value * (3.0f - 2.0f * value);
+    }
+
+    private static BezierConnection createoddities$getCurve(PlacementInfo info) {
+        try {
+            if (createoddities$curveField == null) {
+                createoddities$curveField = PlacementInfo.class.getDeclaredField("curve");
+                createoddities$curveField.setAccessible(true);
+            }
+            Object curve = createoddities$curveField.get(info);
+            return curve instanceof BezierConnection connection ? connection : null;
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
     }
 }

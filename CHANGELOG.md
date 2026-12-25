@@ -6,7 +6,8 @@
 
 - Assisted track placement preview now distinguishes aligned and unaligned sections: straight/aligned portions keep Create's green preview, while Bezier curve portions are rendered in pink. Invalid placement keeps the original orange warning colour.
 - Zero-length green endpoint caps are hidden on curves, so the green/pink preview boundary no longer overlaps.
-- The HUD now shows the number of aligned tracks in the current preview (`Aligned tracks` / `对齐轨道`), useful when a large curve's aligned section is hard to see.
+- Curve previews now blend from green at each aligned endpoint into pink over a short transition (~2 blocks), so the green straight preview and pink curve meet smoothly.
+- The HUD now shows the number of aligned tracks in the current preview (`Aligned tracks` / `对齐轨道`), useful when a large curve's aligned section is hard to see. The text is placed in the top-left corner to avoid the action bar, sprint tip and track-requirement overlay.
 
 ### Notes
 
