@@ -1,14 +1,15 @@
 # Test report / 测试记录
 
-## 0.3.1 beta candidate build
+## 0.3.1 release build
 
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.1.jar` |
-| Size | 164,663 bytes |
-| SHA-256 | `7C286B15803F43923284B7341A1281D2D371B411C835279615761381F95D8711` |
-| Built with | Gradle `clean build` in ASCII path; Java 21 |
-| Status | Build, unit tests and contract tests passed; candidate package installed for final in-game confirmation |
+| Size | 164,426 bytes |
+| SHA-256 | `06452CE44BDDF5091C2FB8F885293252B327A5F8962E1776A972EAEC341FBE77` |
+| Built with | GitHub Actions release workflow (`./gradlew clean build`, Linux LF checkout); Java 21 |
+| Status | Build, unit tests and contract tests passed; in-game checks completed during development |
+| CurseForge | Beta upload accepted; file ID `10604695` |
 
 ### Automated
 
@@ -24,7 +25,7 @@
 
 ### Known notes
 
-- The 0.3.1 Xaero train-map fix and the latest unified curve renderer should receive one final in-game verification before tagging.
+- The 0.3.1 Xaero train-map fix and unified client-track-graph curve renderer were verified during development.
 - No new registry entries were added in 0.3.1.
 
 ## 0.3.0 build

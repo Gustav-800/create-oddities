@@ -1,8 +1,8 @@
 # CurseForge 发布操作手册
 
-> **历史版本说明**：本文以下步骤最初按 0.1.2 编写；0.3.0 已通过旧版作者 Upload API 上传，文件 ID `10448312`。0.3.1 已准备候选包和新的项目描述，待发布时上传。本手册保留为人工后备流程。
+> **历史版本说明**：本文以下步骤最初按 0.1.2 编写；0.3.0 已通过旧版作者 Upload API 上传，文件 ID `10448312`；0.3.1 已上传，文件 ID `10604695`。本手册保留为人工后备流程。
 >
-> **0.3.1 备注**：使用 Upload API 时，`metadata.gameVersionNames` 需要同时包含 `"Client"`、`"Server"`、`"1.21.1"`、`"NeoForge"` 和 `"Java 21"`。0.3.0 上传时漏了 Java 21，0.3.1 上传时不要再漏。Upload API 不能修改项目级 Description；Core API 目前也只有一个 `GET /v1/mods/{modId}/description` 读取端点，没有更新端点，因此项目介绍需要在 CurseForge 网页后台手动更新（文本见 `docs/curseforge-description.md`）。CurseForge for Studios 的 UGC API 属于游戏集成接口，不适用于本 Minecraft 项目。
+> **0.3.1 备注**：使用 Upload API 时，`metadata.gameVersionNames` 需要同时包含 `"Client"`、`"Server"`、`"1.21.1"`、`"NeoForge"` 和 `"Java 21"`。0.3.0 上传时漏了 Java 21；0.3.1 上传已包含 Java 21。Upload API 不能修改项目级 Description；Core API 目前也只有一个 `GET /v1/mods/{modId}/description` 读取端点，没有更新端点，因此项目介绍需要在 CurseForge 网页后台手动更新（文本见 `docs/curseforge-description.md`）。CurseForge for Studios 的 UGC API 属于游戏集成接口，不适用于本 Minecraft 项目。
 
 按顺序做，不要跳步。CurseForge 的页面文字可能是英文，下面括号里是中文含义。
 
@@ -47,8 +47,8 @@ Invoke-RestMethod -Uri 'https://api.curseforge.com/v1/mods/1820521/description' 
 先确认 jar 是最新的 0.3.1：
 
 ```
-大小：164,663 字节
-SHA-256：7C286B15803F43923284B7341A1281D2D371B411C835279615761381F95D8711
+大小：164,426 字节
+SHA-256：06452CE44BDDF5091C2FB8F885293252B327A5F8962E1776A972EAEC341FBE77
 ```
 
 ---

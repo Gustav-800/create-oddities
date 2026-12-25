@@ -67,10 +67,10 @@ build/libs/create-oddities-<version>-sources.jar
 
 Gradle 和 `build.ps1` 都关闭了可变时间戳，并对 jar 条目排序；相同源码、相同依赖的重复构建应得到相同 SHA-256。
 
-0.3.1 本地候选包 SHA-256：
+0.3.1 的 GitHub Actions 发布包 SHA-256：
 
 ```
-7C286B15803F43923284B7341A1281D2D371B411C835279615761381F95D8711
+06452CE44BDDF5091C2FB8F885293252B327A5F8962E1776A972EAEC341FBE77
 ```
 
 > 当前仓库的文本资源在 Windows 工作区可能被检成 CRLF；本地构建得到的行尾字节可能与 Linux CI 不同，从而产生不同哈希。发布记录以 GitHub Actions 的 LF 检出产物为准。若要跨平台比对本地构建哈希，需要统一使用 LF 检出。
@@ -82,5 +82,5 @@ Gradle 和 `build.ps1` 都关闭了可变时间戳，并对 jar 条目排序；�
 - `.github/workflows/build.yml`：push / pull request 运行构建和测试，并上传 jar
 - `.github/workflows/release.yml`：推送 `v*` 标签后构建、校验版本并创建 GitHub Release
 
-CurseForge 上传可使用作者 Upload API 令牌（`.secrets/curseforge-api-key.txt`，旧版 `X-Api-Token` 接口）；不要把它当成 CurseForge for Studios 的 `x-api-key`。0.3.1 已准备好候选包和新的项目描述，待发布时上传并同步项目 Description。
+CurseForge 上传可使用作者 Upload API 令牌（`.secrets/curseforge-api-key.txt`，旧版 `X-Api-Token` 接口）；不要把它当成 CurseForge for Studios 的 `x-api-key`。0.3.1 已上传，文件 ID `10604695`。
 
