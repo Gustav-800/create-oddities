@@ -12,16 +12,18 @@ import dev.createoddities.content.track.LongTrainTrackBlock;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
-import net.minecraft.client.renderer.RenderType;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 @EventBusSubscriber(modid = CreateOddities.MODID, value = Dist.CLIENT)
 public final class OdditiesClientEvents {
@@ -63,6 +65,13 @@ public final class OdditiesClientEvents {
         TrackBlockOutline.renderShape(LongTrainTrackBlock.getOutlineShape(), ms, vb,
                 holdingTrack ? Boolean.TRUE : null);
         ms.popPose();
+    }
+
+    @SubscribeEvent
+    public static void registerGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.HOTBAR,
+                ResourceLocation.fromNamespaceAndPath(CreateOddities.MODID, "track_preview_info"),
+                TrackPlacementInfoOverlay.INSTANCE);
     }
 
     @SubscribeEvent

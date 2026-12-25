@@ -16,5 +16,6 @@
   "block.create_oddities.fence_encased_shaft": "Shaft Encased in Fence",
   "block.create_oddities.bar_encased_shaft": "Shaft Encased in Bars",
   "block.create_oddities.long_train_track": "Long Train Track",
-  "item.create_oddities.long_train_track": "Long Train Track"
+  "item.create_oddities.long_train_track": "Long Train Track",
+  "create_oddities.track_preview.aligned": "Aligned tracks: %s"
 }
