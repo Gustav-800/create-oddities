@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1 — Unreleased
+
+### Added
+
+- Assisted track placement preview now distinguishes aligned and unaligned sections: straight/aligned portions keep Create's green preview, while Bezier curve portions are rendered in pink. Invalid placement keeps the original orange warning colour.
+
+### Notes
+
+- Client-only visual change; no server-side behaviour or saved data changes.
+- Uses `TrackPlacementPreviewMixin` to recolour only the two curve-rail preview calls in Create's `TrackPlacement.clientTick`.
+
 ## 0.3.0 — 2026-12-20
 
 ### Added

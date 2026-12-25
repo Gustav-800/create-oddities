@@ -11,7 +11,8 @@
   ],
   "client": [
     "KeyboardHandlerMixin",
-    "LongTrainTrackOutlineMixin"
+    "LongTrainTrackOutlineMixin",
+    "TrackPlacementPreviewMixin"
   ],
   "injectors": {
     "defaultRequire": 1

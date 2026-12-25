@@ -8,7 +8,7 @@ version = "${file.jarVersion}"
 displayName = "Create Oddities"
 authors = "Gustav800"
 logoFile = "icon.png"
-description = '''Create Oddities is a modular collection of fixes, tweaks and additions for Create and its addons. 0.3.0 adds an eight-direction 2:1 Long Train Track with Create placement, curve/train/station compatibility, plus the existing module framework, CCA blueprint support, encased fence/bar shafts, and the Create: Aeronautics velocity-sensor unit selector. Create is required; Create: Aeronautics / Simulated and Create: Crafts & Additions are optional.'''
+description = '''Create Oddities is a modular collection of fixes, tweaks and additions for Create and its addons. 0.3.1 adds a two-colour assisted track placement preview: straight/aligned sections stay green while unaligned Bezier curve sections turn pink, making curve planning easier. It also keeps 0.3.0's eight-direction 2:1 Long Train Track with Create placement, curve/train/station compatibility, plus the module framework, CCA blueprint support, encased fence/bar shafts, and the Create: Aeronautics velocity-sensor unit selector. Create is required; Create: Aeronautics / Simulated and Create: Crafts & Additions are optional.'''
 
 [[mixins]]
 config = "create_oddities.mixins.json"
