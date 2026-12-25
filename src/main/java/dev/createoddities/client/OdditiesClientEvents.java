@@ -35,8 +35,17 @@ public final class OdditiesClientEvents {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(OdditiesBlocks.LONG_TRAIN_TRACK.get(),
-                RenderType.cutoutMipped()));
+        event.enqueueWork(() -> {
+            ItemBlockRenderTypes.setRenderLayer(OdditiesBlocks.LONG_TRAIN_TRACK.get(),
+                    RenderType.cutoutMipped());
+            if (ModList.get().isLoaded("distanthorizons")) {
+                try {
+                    DistantHorizonsTrackLod.syncNativeTrackExclusion();
+                } catch (Throwable ignored) {
+                    // DH may not have initialised its config yet; the client tick retries this.
+                }
+            }
+        });
     }
 
     @SubscribeEvent

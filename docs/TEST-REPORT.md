@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型，不是正式发布包） |
-| Size | 176,766 bytes |
-| SHA-256 | `101716668E1A423FF754A6C2248CD44C96E35F7BBCBCF3429AE5D8C6930DCDF3` |
+| Size | 178,456 bytes |
+| SHA-256 | `21688A4F72291CFE2655A33EAA8976C9910F20ADF3718E32D4DA290F6E08A989` |
 | Built with | Gradle build in ASCII path; Java 21 |
 | Status | Compile and existing tests passed; waiting for in-game Distant Horizons verification |
 

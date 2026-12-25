@@ -102,11 +102,14 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 - 客户端类：`DistantHorizonsTrackLod`
 - 配置：`modules.distant_horizons_track_lod.enabled`（默认启用）
 - 可选依赖：仅 `DistantHorizonsApi 7.2.0` 编译时依赖；DH 本体不打包
-- 数据源：客户端 `CreateClient.RAILWAYS` 轨道图
-- 分组：按 64×64 区块区域生成 `IDhApiRenderableBoxGroup`
-- 简化几何：每段约 0.75 格采样，生成一条轨道带（后续可扩展双轨、枕木和距离分级）
-- 活跃范围：正常视距 + 16 格以内不启用，远处才显示自定义 LOD
-- 使用 `DhApiRenderableBoxGroupShading.getUnshaded()`，并设置全天空光/方块光以保证远景可见
+- 数据源：客户端 `CreateClient.RAILWAYS` 轨道图（直轨与 `BezierConnection` 弯道）
+- 分组：按 16×16 区块列生成 `IDhApiRenderableBoxGroup`
+- 轨距：按 `BezierConnection` 的钢轨偏移 `0.965` 格，实际轨距 `1.93` 格
+- 简化几何：双钢轨约 0.25 格采样，锈褐钢轨、银色轨顶亮条、石质枕木；枕木间距 0.5 格、宽度 0.25 格
+- 颜色：从 Create `standard_track.png` 提取锈褐钢轨与石质枕木色阶
+- 活跃范围：从正常视距边界前 64 格开始 smoothstep 渐入，96 级透明度交叉淡化
+- 原生去重：DH 存在且本模块启用时，将全部 `TrackBlock`（包括长轨）加入 DH 渲染期忽略方块列表，并清除 DH 渲染缓存，避免原生方块 LOD 与自定义轨道重叠；配置关闭时恢复
+- 不放置代理方块、不额外加载区块；DH 未安装或 API 不兼容时自动跳过
 
 ### 待验证
 
@@ -114,3 +117,4 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 - 与已加载区块的边界衔接及去重
 - 大量轨道时的盒子和组数量性能
 - 弯道与 2:1 长轨的视觉连续性
+- 渲染期忽略方块后，旧 DH LOD 缓存是否正常刷新

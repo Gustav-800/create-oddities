@@ -10,6 +10,7 @@ import com.seibel.distanthorizons.api.objects.math.DhApiVec3d;
 import com.seibel.distanthorizons.api.objects.render.DhApiRenderableBox;
 import com.simibubi.create.CreateClient;
 import com.simibubi.create.content.trains.graph.TrackEdge;
+import com.simibubi.create.content.trains.track.TrackBlock;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import com.simibubi.create.content.trains.graph.TrackNode;
 import com.simibubi.create.content.trains.graph.TrackNodeLocation;
@@ -18,18 +19,24 @@ import dev.createoddities.config.OdditiesConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.Color;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Optional Distant Horizons integration: adds simplified LOD geometry for
@@ -89,8 +96,90 @@ public final class DistantHorizonsTrackLod {
     private static List<LodGroup> createoddities$groups = List.of();
     private static boolean createoddities$failureLogged;
     private static String createoddities$lastState = "";
+    private static boolean createoddities$nativeExclusionSynced;
+    private static boolean createoddities$nativeExclusionWanted;
+    private static boolean createoddities$renderCacheCleared;
 
     private DistantHorizonsTrackLod() {
+    }
+
+    /**
+     * Hide Create's track blocks from DH's native voxel LOD rendering. The
+     * custom track LOD in this class renders those blocks (aligned, long and
+     * curved) instead. DH's CSV is changed in memory only and its ignored-block
+     * cache is cleared so already cached terrain LODs re-transform.
+     */
+    public static void syncNativeTrackExclusion() {
+        try {
+            if (DhApi.getApiMajorVersion() != 7 || DhApi.getApiMinorVersion() < 2) {
+                return;
+            }
+            boolean wanted = OdditiesConfig.isDistantHorizonsTrackLodEnabled();
+            if (createoddities$nativeExclusionSynced
+                    && createoddities$nativeExclusionWanted == wanted) {
+                if (!createoddities$renderCacheCleared) {
+                    clearDhRenderCache();
+                }
+                return;
+            }
+
+            Set<String> trackIds = new LinkedHashSet<>();
+            for (Block block : BuiltInRegistries.BLOCK) {
+                if (block instanceof TrackBlock) {
+                    trackIds.add(BuiltInRegistries.BLOCK.getKey(block).toString());
+                }
+            }
+            if (trackIds.isEmpty()) {
+                return;
+            }
+
+            Class<?> cullingClass = Class.forName(
+                    "com.seibel.distanthorizons.core.config.Config$Client$Advanced$Graphics$Culling");
+            Field csvField = cullingClass.getField("ignoredRenderBlockCsv");
+            Object csvEntry = csvField.get(null);
+            Class<?> entryClass = Class.forName(
+                    "com.seibel.distanthorizons.core.config.types.ConfigEntry");
+            Method get = entryClass.getMethod("get");
+            Method setWithoutSaving = entryClass.getMethod("setWithoutSaving", Object.class);
+            String current = (String) get.invoke(csvEntry);
+            Set<String> entries = new LinkedHashSet<>();
+            if (current != null) {
+                for (String value : current.split(",")) {
+                    String trimmed = value.trim();
+                    if (!trimmed.isEmpty()) {
+                        entries.add(trimmed);
+                    }
+                }
+            }
+
+            boolean changed = wanted ? entries.addAll(trackIds) : entries.removeAll(trackIds);
+            if (changed) {
+                setWithoutSaving.invoke(csvEntry, String.join(",", entries));
+                Class<?> wrapperClass = Class.forName(
+                        "com.seibel.distanthorizons.common.wrappers.block.BlockStateWrapper");
+                wrapperClass.getMethod("clearCachedIgnoreBlocks")
+                        .invoke(null);
+                createoddities$renderCacheCleared = false;
+            }
+            createoddities$nativeExclusionSynced = true;
+            createoddities$nativeExclusionWanted = wanted;
+            if (!createoddities$renderCacheCleared) {
+                clearDhRenderCache();
+            }
+        } catch (Throwable throwable) {
+            // DH internals can differ between versions; leave native rendering intact on failure.
+        }
+    }
+
+    private static void clearDhRenderCache() {
+        try {
+            if (DhApi.Delayed.renderProxy != null) {
+                DhApi.Delayed.renderProxy.clearRenderDataCache();
+                createoddities$renderCacheCleared = true;
+            }
+        } catch (Throwable ignored) {
+            // Renderer is not ready yet; retry next tick.
+        }
     }
 
     public static void tick() {
@@ -113,6 +202,7 @@ public final class DistantHorizonsTrackLod {
                 createoddities$clearAll();
                 return;
             }
+            syncNativeTrackExclusion();
             IDhApiWorldProxy worldProxy = DhApi.Delayed.worldProxy;
             if (worldProxy == null) {
                 createoddities$noteState("DH world proxy is null");
