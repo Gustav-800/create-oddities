@@ -54,12 +54,13 @@ public final class DistantHorizonsTrackLod {
     private static final double FADE_MARGIN = 16.0;
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
+    private static int createoddities$lastTotalNodes = -1;
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static IDhApiLevelWrapper createoddities$cachedWrapper;
     private static IDhApiCustomRenderRegister createoddities$cachedRegister;
     private static List<LodGroup> createoddities$groups = List.of();
     private static boolean createoddities$failureLogged;
-    private static boolean createoddities$buildLogged;
+    private static String createoddities$lastState = "";
 
     private DistantHorizonsTrackLod() {
     }
@@ -79,23 +80,41 @@ public final class DistantHorizonsTrackLod {
 
         try {
             if (DhApi.getApiMajorVersion() != 7 || DhApi.getApiMinorVersion() < 2) {
+                createoddities$noteState("unsupported API " + DhApi.getApiMajorVersion() + "."
+                        + DhApi.getApiMinorVersion() + "." + DhApi.getApiPatchVersion());
                 createoddities$clearAll();
                 return;
             }
             IDhApiWorldProxy worldProxy = DhApi.Delayed.worldProxy;
-            if (worldProxy == null || !worldProxy.worldLoaded()) {
+            if (worldProxy == null) {
+                createoddities$noteState("DH world proxy is null");
+                createoddities$clearAll();
+                return;
+            }
+            if (!worldProxy.worldLoaded()) {
+                createoddities$noteState("DH world is not loaded");
                 createoddities$clearAll();
                 return;
             }
 
-            IDhApiLevelWrapper wrapper = createoddities$findWrapper(worldProxy, level);
+            IDhApiLevelWrapper wrapper = null;
+            try {
+                wrapper = worldProxy.getSinglePlayerLevel();
+            } catch (Throwable ignored) {
+                // Not single-player; fall back to matching loaded wrappers.
+            }
+            if (wrapper == null || wrapper.getWrappedMcObject() != level) {
+                wrapper = createoddities$findWrapper(worldProxy, level);
+            }
             if (wrapper == null) {
+                createoddities$noteState("no DH level wrapper for " + level.dimension().location());
                 createoddities$clearAll();
                 return;
             }
 
             IDhApiCustomRenderRegister register = wrapper.getRenderRegister();
             if (register == null) {
+                createoddities$noteState("DH renderer is not ready");
                 createoddities$clearAll();
                 return;
             }
@@ -109,8 +128,20 @@ public final class DistantHorizonsTrackLod {
             }
 
             int version = CreateClient.RAILWAYS.version;
-            if (version != createoddities$cachedVersion
-                    || !level.dimension().equals(createoddities$cachedDimension)) {
+            boolean shouldBuild = version != createoddities$cachedVersion
+                    || !level.dimension().equals(createoddities$cachedDimension);
+            if (!shouldBuild && createoddities$groups.isEmpty()) {
+                // Some client sync paths can populate the graph without changing
+                // the version; retry while empty and the node count is new.
+                int totalNodes = 0;
+                for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
+                    totalNodes += graph.getNodes().size();
+                }
+                if (totalNodes != createoddities$lastTotalNodes) {
+                    shouldBuild = true;
+                }
+            }
+            if (shouldBuild) {
                 createoddities$build(level, register, version);
             }
 
@@ -144,11 +175,14 @@ public final class DistantHorizonsTrackLod {
         createoddities$cachedDimension = level.dimension();
 
         Map<Long, Region> regions = new HashMap<>();
+        int nodeCount = 0;
+        int edgeCount = 0;
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             for (TrackNodeLocation nodeLocation : graph.getNodes()) {
-                if (nodeLocation.dimension != level.dimension()) {
+                if (!level.dimension().equals(nodeLocation.dimension)) {
                     continue;
                 }
+                nodeCount++;
                 TrackNode node = graph.locateNode(nodeLocation);
                 Map<TrackNode, TrackEdge> connections = graph.getConnectionsFrom(node);
                 int hashCode = node.hashCode();
@@ -161,6 +195,7 @@ public final class DistantHorizonsTrackLod {
                     if (edge.isInterDimensional()) {
                         continue;
                     }
+                    edgeCount++;
 
                     Vec3 start = node.getLocation().getLocation();
                     Vec3 end = other.getLocation().getLocation();
@@ -191,10 +226,18 @@ public final class DistantHorizonsTrackLod {
             built.add(new LodGroup(group, region.minX, region.maxX, region.minZ, region.maxZ));
         }
         createoddities$groups = built;
-        if (!built.isEmpty() && !createoddities$buildLogged) {
-            createoddities$buildLogged = true;
-            int boxes = built.stream().mapToInt(group -> group.group.size()).sum();
-            LOGGER.info("Distant Horizons track LOD built {} groups with {} boxes.", built.size(), boxes);
+        int totalNodes = 0;
+        for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
+            totalNodes += graph.getNodes().size();
+        }
+        createoddities$lastTotalNodes = totalNodes;
+        int boxes = built.stream().mapToInt(group -> group.group.size()).sum();
+        if (built.isEmpty()) {
+            createoddities$noteState("no track boxes (graphs=" + CreateClient.RAILWAYS.trackNetworks.size()
+                    + ", nodes=" + nodeCount + ", edges=" + edgeCount + ", version=" + version + ")");
+        } else {
+            createoddities$noteState("built " + built.size() + " groups with " + boxes + " boxes (nodes="
+                    + nodeCount + ", edges=" + edgeCount + ", version=" + version + ")");
         }
     }
 
@@ -285,12 +328,20 @@ public final class DistantHorizonsTrackLod {
         createoddities$groups = List.of();
     }
 
+    private static void createoddities$noteState(String state) {
+        if (!state.equals(createoddities$lastState)) {
+            createoddities$lastState = state;
+            LOGGER.info("Distant Horizons track LOD: {}", state);
+        }
+    }
+
     private static void createoddities$clearAll() {
         createoddities$removeGroups();
         createoddities$cachedRegister = null;
         createoddities$cachedWrapper = null;
         createoddities$cachedDimension = null;
         createoddities$cachedVersion = Integer.MIN_VALUE;
+        createoddities$lastTotalNodes = -1;
     }
 
     private static final class Region {
