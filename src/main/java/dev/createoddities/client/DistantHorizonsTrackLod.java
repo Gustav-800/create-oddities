@@ -55,13 +55,13 @@ public final class DistantHorizonsTrackLod {
     private static final double SLEEPER_STEP = 1.5;
     private static final double RAIL_OFFSET = 0.965;
     private static final double RAIL_HALF_WIDTH = 0.13;
-    private static final double RAIL_TOP_HALF_WIDTH = 0.085;
+    private static final double RAIL_TOP_HALF_WIDTH = 0.05;
     private static final double RAIL_BOTTOM = 0.07;
     private static final double RAIL_TOP = 0.20;
     private static final double RAIL_TOP_STRIP_BOTTOM = 0.18;
     private static final double RAIL_TOP_STRIP_TOP = 0.215;
     private static final double SLEEPER_HALF_LENGTH = 1.30;
-    private static final double SLEEPER_HALF_WIDTH = 0.13;
+    private static final double SLEEPER_HALF_WIDTH = 0.18;
     private static final double SLEEPER_DOT_STEP = 0.30;
     private static final double SLEEPER_BOTTOM = 0.015;
     private static final double SLEEPER_TOP = 0.085;
