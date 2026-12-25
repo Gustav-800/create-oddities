@@ -51,15 +51,18 @@ public final class DistantHorizonsTrackLod {
     private static final int CHUNK_SIZE = 16;
     private static final double SAMPLE_STEP = 0.75;
     private static final double SLEEPER_STEP = 1.5;
-    private static final double RAIL_OFFSET = 0.38;
+    private static final double RAIL_OFFSET = 0.48;
     private static final double RAIL_HALF_WIDTH = 0.065;
     private static final double RAIL_BOTTOM = 0.07;
     private static final double RAIL_TOP = 0.20;
-    private static final double SLEEPER_HALF_WIDTH = 0.42;
+    private static final double SLEEPER_HALF_WIDTH = 0.43;
     private static final double SLEEPER_BOTTOM = 0.015;
     private static final double SLEEPER_TOP = 0.085;
-    private static final Color RAIL_COLOR = new Color(0x8F9499);
-    private static final Color SLEEPER_COLOR = new Color(0x4B4642);
+    private static final double FADE_DISTANCE = 64.0;
+    private static final int ALPHA_STEPS = 16;
+    // Create's tracks use rusty brown rails over stone-grey sleepers.
+    private static final Color RAIL_COLOR = new Color(0x8A6A4A);
+    private static final Color SLEEPER_COLOR = new Color(0x8A8A8A);
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static int createoddities$lastTotalNodes = -1;
@@ -153,7 +156,7 @@ public final class DistantHorizonsTrackLod {
                 createoddities$build(level, register, version);
             }
 
-            createoddities$updateActive(level);
+            createoddities$updateActive(mc, level, player);
         } catch (Throwable throwable) {
             if (!createoddities$failureLogged) {
                 createoddities$failureLogged = true;
@@ -311,7 +314,8 @@ public final class DistantHorizonsTrackLod {
             double maxX = Math.max(ax, bx) + RAIL_HALF_WIDTH;
             double minZ = Math.min(az, bz) - RAIL_HALF_WIDTH;
             double maxZ = Math.max(az, bz) + RAIL_HALF_WIDTH;
-            createoddities$addBox(chunks, minX, maxX, minY, maxY, minZ, maxZ, RAIL_COLOR);
+            createoddities$addBox(chunks, minX, maxX, minY, maxY, minZ, maxZ, RAIL_COLOR,
+                    EDhApiBlockMaterial.METAL);
         }
     }
 
@@ -320,12 +324,13 @@ public final class DistantHorizonsTrackLod {
                 center.x - SLEEPER_HALF_WIDTH, center.x + SLEEPER_HALF_WIDTH,
                 center.y + SLEEPER_BOTTOM, center.y + SLEEPER_TOP,
                 center.z - SLEEPER_HALF_WIDTH, center.z + SLEEPER_HALF_WIDTH,
-                SLEEPER_COLOR);
+                SLEEPER_COLOR, EDhApiBlockMaterial.STONE);
     }
 
     private static void createoddities$addBox(Map<Long, ChunkBoxes> chunks,
                                               double minX, double maxX, double minY, double maxY,
-                                              double minZ, double maxZ, Color color) {
+                                              double minZ, double maxZ, Color color,
+                                              EDhApiBlockMaterial material) {
         int chunkX = Math.floorDiv(Mth.floor((minX + maxX) * 0.5), CHUNK_SIZE);
         int chunkZ = Math.floorDiv(Mth.floor((minZ + maxZ) * 0.5), CHUNK_SIZE);
         long key = ((long) chunkX << 32) ^ (chunkZ & 0xFFFFFFFFL);
@@ -334,14 +339,48 @@ public final class DistantHorizonsTrackLod {
                 new DhApiVec3d(minX, minY, minZ),
                 new DhApiVec3d(maxX, maxY, maxZ),
                 color,
-                EDhApiBlockMaterial.METAL));
+                material));
     }
 
-    private static void createoddities$updateActive(ClientLevel level) {
+    private static void createoddities$updateActive(Minecraft mc, ClientLevel level, LocalPlayer player) {
+        int renderDistance = mc.options.getEffectiveRenderDistance();
+        double fadeStart = renderDistance * 16.0;
+        double fadeEnd = fadeStart + FADE_DISTANCE;
+
         for (LodGroup group : createoddities$groups) {
             boolean loaded = level.getChunkSource().getChunkNow(group.chunkX, group.chunkZ) != null;
-            group.group.setActive(!loaded);
+            double minX = group.chunkX * (double) CHUNK_SIZE;
+            double minZ = group.chunkZ * (double) CHUNK_SIZE;
+            double dx = createoddities$distanceToInterval(player.getX(), minX, minX + CHUNK_SIZE);
+            double dz = createoddities$distanceToInterval(player.getZ(), minZ, minZ + CHUNK_SIZE);
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            double fade = Mth.clamp((distance - fadeStart) / (fadeEnd - fadeStart), 0.0, 1.0);
+            int alphaStep = (int) Math.round(fade * ALPHA_STEPS);
+            if (alphaStep != group.alphaStep) {
+                createoddities$applyAlpha(group, alphaStep);
+            }
+            group.group.setActive(!loaded && alphaStep > 0);
         }
+    }
+
+    private static void createoddities$applyAlpha(LodGroup group, int alphaStep) {
+        group.alphaStep = alphaStep;
+        int alpha = Math.round(alphaStep * 255.0f / ALPHA_STEPS);
+        for (DhApiRenderableBox box : group.group) {
+            Color color = box.color;
+            box.color = new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
+        }
+        group.group.triggerBoxChange();
+    }
+
+    private static double createoddities$distanceToInterval(double value, double min, double max) {
+        if (value < min) {
+            return min - value;
+        }
+        if (value > max) {
+            return value - max;
+        }
+        return 0;
     }
 
     private static void createoddities$removeGroups() {
@@ -384,6 +423,16 @@ public final class DistantHorizonsTrackLod {
         }
     }
 
-    private record LodGroup(IDhApiRenderableBoxGroup group, int chunkX, int chunkZ) {
+    private static final class LodGroup {
+        final IDhApiRenderableBoxGroup group;
+        final int chunkX;
+        final int chunkZ;
+        int alphaStep = -1;
+
+        LodGroup(IDhApiRenderableBoxGroup group, int chunkX, int chunkZ) {
+            this.group = group;
+            this.chunkX = chunkX;
+            this.chunkZ = chunkZ;
+        }
     }
 }
