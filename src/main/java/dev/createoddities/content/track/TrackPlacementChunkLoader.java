@@ -32,8 +32,8 @@ import java.util.UUID;
  * from the track item, placing the track, or leaving the server releases it.</p>
  */
 public final class TrackPlacementChunkLoader {
-    /** 5x5 chunk area around the selected start block. */
-    private static final int CHUNK_RADIUS = 2;
+    /** 3x3 chunk area around the selected start block. */
+    private static final int CHUNK_RADIUS = 1;
 
     private static final TicketType<UUID> PLACEMENT_TICKET = TicketType.create(
             "create_oddities_track_placement",
