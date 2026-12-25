@@ -76,7 +76,7 @@ public final class DistantHorizonsTrackLod {
             new Color(0x8A8A8A), new Color(0x7E7E86), new Color(0x959595), new Color(0x6E6E76)
     };
     private static final Color[] RAIL_TOP_COLORS = {
-            new Color(0xB8BDC2), new Color(0xC8CDD1), new Color(0xAEB4BA)
+            new Color(0x8D9297), new Color(0x999EA3), new Color(0x858A90)
     };
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
