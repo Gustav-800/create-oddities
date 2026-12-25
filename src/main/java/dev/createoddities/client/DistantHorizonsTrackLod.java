@@ -55,8 +55,11 @@ public final class DistantHorizonsTrackLod {
     private static final double SLEEPER_STEP = 1.5;
     private static final double RAIL_OFFSET = 0.965;
     private static final double RAIL_HALF_WIDTH = 0.13;
+    private static final double RAIL_TOP_HALF_WIDTH = 0.085;
     private static final double RAIL_BOTTOM = 0.07;
     private static final double RAIL_TOP = 0.20;
+    private static final double RAIL_TOP_STRIP_BOTTOM = 0.18;
+    private static final double RAIL_TOP_STRIP_TOP = 0.215;
     private static final double SLEEPER_HALF_LENGTH = 1.30;
     private static final double SLEEPER_HALF_WIDTH = 0.13;
     private static final double SLEEPER_DOT_STEP = 0.30;
@@ -71,6 +74,9 @@ public final class DistantHorizonsTrackLod {
     };
     private static final Color[] SLEEPER_COLORS = {
             new Color(0x8A8A8A), new Color(0x7E7E86), new Color(0x959595), new Color(0x6E6E76)
+    };
+    private static final Color[] RAIL_TOP_COLORS = {
+            new Color(0xB8BDC2), new Color(0xC8CDD1), new Color(0xAEB4BA)
     };
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
@@ -353,6 +359,19 @@ public final class DistantHorizonsTrackLod {
             double maxZ = Math.max(az, bz) + RAIL_HALF_WIDTH;
             createoddities$addBox(chunks, minX, maxX, minY, maxY, minZ, maxZ,
                     createoddities$paletteColor(RAIL_COLORS, ax, az, minY),
+                    EDhApiBlockMaterial.METAL);
+
+            // Bright top face: only the top of the rail catches the light in
+            // Create's track texture; model it with a narrower silver strip
+            // sitting slightly above the rusty rail body.
+            double topMinX = Math.min(ax, bx) - RAIL_TOP_HALF_WIDTH;
+            double topMaxX = Math.max(ax, bx) + RAIL_TOP_HALF_WIDTH;
+            double topMinZ = Math.min(az, bz) - RAIL_TOP_HALF_WIDTH;
+            double topMaxZ = Math.max(az, bz) + RAIL_TOP_HALF_WIDTH;
+            double topMinY = Math.max(start.y, end.y) + RAIL_TOP_STRIP_BOTTOM;
+            double topMaxY = Math.max(start.y, end.y) + RAIL_TOP_STRIP_TOP;
+            createoddities$addBox(chunks, topMinX, topMaxX, topMinY, topMaxY, topMinZ, topMaxZ,
+                    createoddities$paletteColor(RAIL_TOP_COLORS, ax, az, topMinY),
                     EDhApiBlockMaterial.METAL);
         }
     }
