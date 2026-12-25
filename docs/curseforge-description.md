@@ -2,25 +2,15 @@
 
 A modular companion for Create: small fixes, careful tweaks, and the occasional new machine.
 
-Create Oddities is an addon collection for Create and its addons. Optional integrations activate only when the relevant addon is installed; the base mod continues to work without them. Bug fixes, balance tweaks and new content are organized as behavior modules, content modules or always-on content.
+Create Oddities is an addon collection for Create and its addons. It focuses on practical improvements, compatibility and optional extensions that feel at home in Create's systems. Features are organized so that optional integrations only activate when the relevant addon is installed; Create remains the only required dependency.
 
-## Track Construction & Railway Integration
+## Design
 
-- **Long Train Track**: a 2:1 long railway piece with `√5` length, four sleepers and eight directed orientations. It can be crafted from Create train tracks, batch-placed with Create's track placement flow, and connected to ordinary tracks through curves and slopes.
-- **Train compatibility**: Create trains, stations, signals and wrench relocation work with long tracks, including Loconautics physical trains. Like ordinary diagonal tracks, stations on long tracks cannot assemble or disassemble trains.
-- **Assisted track placement preview**: aligned straight sections use Create's green preview; unaligned Bezier curves are shown in pink, with a smooth green-to-pink transition at the boundary. Invalid placement keeps the orange warning colour.
-- **Aligned-track HUD**: displays how many aligned track blocks are in the current placement preview.
-- **Long-distance placement**: while a start point is selected, the server temporarily keeps a 3×3 chunk area around it loaded. The guarantee is released on placement, cancellation, switching away from the track item, player leaving, or server stop. It is not saved and never becomes a permanent forced chunk.
-- **Unloaded-start preview**: when the start chunk is outside the client's view distance, the preview continues from the saved start data instead of reporting the original block missing.
-- **Long-curve rendering**: all placed Bezier curves render from the synced client track graph, so a long curve remains visible from any point along it even when endpoint chunks are unloaded. This also avoids duplicate rendering and endpoint view-distance seams.
-- **Xaero World Map train map**: Create's train-map overlay draws non-45 straight track edges with their real slope, so 2:1 long-track lines align correctly with the rest of the network.
-
-## Other Features
-
-- **Encased shafts in fences and bars**: right-click a vanilla fence/bars or Create metal bars with a Create shaft to create a combined technical block. The block keeps the fence/bars appearance, connections and waterlogged state. Wrenching removes only the shaft; breaking returns both. No item is registered.
-- **Velocity sensor units**: with Create: Aeronautics / Simulated installed, each velocity sensor can be switched between `m/s`, `km/h` and `kn`; the setting syncs to the max-speed value box, display links and goggles. Unit-specific max-speed limits are supported.
-- **Wireless typewriter keyguard**: while the typewriter from Simulated is active, keys bound to it remain captured while non-bindable keys pass through. Esc exits, F11 toggles fullscreen and F3 debug combinations work.
-- **Blueprint wire support**: with Create: Crafts & Additions installed, wire nodes are preserved in Create blueprints and rotate/mirror with the schematic, including the deployed-blueprint preview.
+- **Create is the only hard requirement.** Other mod integrations are optional and stay inactive when their addon is absent.
+- **Modular by default.** Fixes, tweaks and content are kept separate so they can evolve independently.
+- **Safe for existing worlds.** Registry entries are not removed at runtime, and disabling an optional module does not delete existing blocks or items.
+- **Client and server aware.** Features are implemented on the side where they are needed, with optional server-side controls where appropriate.
+- **No generative AI at runtime.** AI assistance may be used during development, but never during gameplay.
 
 ## Requirements
 
@@ -30,34 +20,22 @@ Create Oddities is an addon collection for Create and its addons. Optional integ
 | NeoForge | 21.1.228 or newer |
 | Java | 21 |
 | Create | 6.0.10 or newer |
-| Create: Aeronautics / Simulated | Optional |
-| Create: Crafts & Additions | Optional |
-| Xaero's World Map | Optional (train-map overlay) |
+| Other Create addons | Optional |
 | Side | Client + Server |
 
-Only Create is required. Optional modules disable themselves when their addon is absent.
+## Configuration
 
-## Config
+Some modules provide their own config options in the standard NeoForge `config/` directory. Available options may change between releases; see the Changelog and release files for the current set. Features without a config option are always enabled.
 
-- `config/create_oddities-client.toml`
-  - `modules.typewriter_keyguard.enabled`
-- `config/create_oddities-common.toml`
-  - `modules.cable_blueprint.enabled`
-- `config/create_oddities-server.toml`
-  - `modules.speed_display.enabled`
-  - `modules.speed_display.default_unit`
-  - `modules.fence_encased_shaft.enabled`
+## Compatibility
 
-Long Train Track, the assisted-placement preview, the HUD, the temporary start-chunk ticket and the client track-graph curve renderer have no config switch. The cable module uses COMMON config so the deployed-blueprint preview and the printed result use the same switch.
+Optional integrations detect their target mods at runtime and fail safe when those mods are missing or unsupported. If an optional mod is removed, existing world content is left intact.
 
 ## Notes
 
-- Existing sensors keep their own stored unit; changing the server default does not rewrite them.
-- Because the vanilla max-speed value is an integer, 100 kn (51.44 m/s) uses 51 m/s for the redstone full-scale threshold.
-- The long-track model is a heavily modified derivative of Create's train-track geometry; Create textures are referenced at runtime and are not bundled.
-- The start-chunk ticket is transient; no forced chunks are persisted to the world.
-- Curve visuals rely on the client track graph. If that graph is unavailable, trains still operate but curve visuals may be missing.
-- See the project Changelog for the current version's exact changes.
+- Create Oddities is under active development; behavior and compatibility may change between releases.
+- Review the Changelog before updating, especially for optional-mod integrations.
+- Bug reports are most useful with the Minecraft, NeoForge, Create and addon versions included.
 
 ## Links
 
