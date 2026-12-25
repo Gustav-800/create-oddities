@@ -120,7 +120,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 
 ## 模块生命周期 / Module lifecycle
 
-新物品/方块类模块不能在运行中注销；配置修改需要退出世界再重进。详细约定见 [docs/MODULE-LIFECYCLE.md](docs/MODULE-LIFECYCLE.md)。
+注册项不能在运行中安全注销。需要冻结启用状态的内容模块通过 `OddityModule.requiresWorldReload()` 声明，并在重新进入世界后生效；只控制新转换/新获得的内容模块可以即时生效。长列车轨道属于常驻核心内容，没有模块开关。详细约定见 [docs/MODULE-LIFECYCLE.md](docs/MODULE-LIFECYCLE.md)。
 
 ## 配置 / Configuration
 

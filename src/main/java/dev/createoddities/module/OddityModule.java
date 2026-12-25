@@ -21,9 +21,12 @@ public interface OddityModule {
     void initialize();
 
     /**
-     * Content modules register items/blocks/recipes. Registry entries cannot be
-     * unregistered at runtime, so their enabled state is frozen at world load
-     * and config changes take effect only after leaving and re-entering a world.
+     * Content modules always register their items/blocks/recipes, because
+     * registry entries cannot be unregistered at runtime. If disabling a
+     * module would affect existing content, override this to {@code true} so
+     * the enabled state is snapshotted on world entry and config changes take
+     * effect after leaving and re-entering. Modules whose switch only gates
+     * new conversions/acquisitions can keep the default {@code false}.
      */
     default boolean requiresWorldReload() {
         return false;
