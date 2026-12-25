@@ -1,17 +1,23 @@
 package dev.createoddities.mixin;
 
+import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.trains.track.BezierConnection;
+import com.simibubi.create.content.trains.track.TrackBlock;
 import com.simibubi.create.content.trains.track.TrackPlacement;
 import com.simibubi.create.content.trains.track.TrackPlacement.PlacementInfo;
 import net.createmod.catnip.animation.LerpedFloat;
 import net.createmod.catnip.theme.Color;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Field;
@@ -36,6 +42,30 @@ public abstract class TrackPlacementPreviewMixin {
     @Inject(method = "clientTick", at = @At("HEAD"), remap = false)
     private static void createoddities$resetCurveRailCall(CallbackInfo ci) {
         createoddities$curveRailCall = 0;
+    }
+
+    /**
+     * The server keeps the selected start chunk loaded through a region ticket,
+     * but that does not make the client receive chunks outside its view
+     * distance. Use a harmless track state on the client when the start chunk
+     * is no longer loaded; the axis/end point already come from ConnectingFrom.
+     */
+    @Redirect(
+            method = "tryConnect",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
+                    ordinal = 0
+            ),
+            remap = false
+    )
+    private static BlockState createoddities$placeholderStartState(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (level.isClientSide && !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            return AllBlocks.TRACK.getDefaultState()
+                    .setValue(TrackBlock.HAS_BE, true);
+        }
+        return state;
     }
 
     /**

@@ -5,7 +5,6 @@ import com.simibubi.create.AllTags;
 import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackPlacement;
 import com.simibubi.create.content.trains.track.TrackPlacement.PlacementInfo;
-import dev.createoddities.content.track.LongTrainTrackBlock;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -27,6 +26,8 @@ public final class TrackPlacementInfoOverlay implements LayeredDraw.Layer {
 
     private static Field createoddities$curveField;
     private static Field createoddities$validField;
+    private static Field createoddities$end1ExtentField;
+    private static Field createoddities$end2ExtentField;
 
     private TrackPlacementInfoOverlay() {
     }
@@ -55,7 +56,7 @@ public final class TrackPlacementInfoOverlay implements LayeredDraw.Layer {
             return;
         }
 
-        int aligned = createoddities$alignedCount(info, curve);
+        int aligned = createoddities$alignedCount(info);
         Component text = Component.translatable("create_oddities.track_preview.aligned", aligned);
         Window window = mc.getWindow();
         int x = (window.getGuiScaledWidth() - mc.font.width(text)) / 2;
@@ -73,15 +74,21 @@ public final class TrackPlacementInfoOverlay implements LayeredDraw.Layer {
         return false;
     }
 
-    private static int createoddities$alignedCount(PlacementInfo info, BezierConnection curve) {
-        int curveCost;
-        if (info.trackMaterial != null
-                && info.trackMaterial.getBlock() instanceof LongTrainTrackBlock) {
-            curveCost = (int) Math.ceil(curve.getLength() / LongTrainTrackBlock.AXIS_LENGTH);
-        } else {
-            curveCost = (curve.getSegmentCount() + 1) / 2;
+    private static int createoddities$alignedCount(PlacementInfo info) {
+        try {
+            if (createoddities$end1ExtentField == null) {
+                createoddities$end1ExtentField = PlacementInfo.class.getDeclaredField("end1Extent");
+                createoddities$end1ExtentField.setAccessible(true);
+            }
+            if (createoddities$end2ExtentField == null) {
+                createoddities$end2ExtentField = PlacementInfo.class.getDeclaredField("end2Extent");
+                createoddities$end2ExtentField.setAccessible(true);
+            }
+            return Math.max(0, createoddities$end1ExtentField.getInt(info))
+                    + Math.max(0, createoddities$end2ExtentField.getInt(info));
+        } catch (ReflectiveOperationException e) {
+            return 0;
         }
-        return Math.max(0, info.requiredTracks - curveCost);
     }
 
     private static boolean createoddities$isValid(PlacementInfo info) {

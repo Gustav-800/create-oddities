@@ -8,6 +8,7 @@
 - Zero-length green endpoint caps are hidden on curves, so the green/pink preview boundary no longer overlaps.
 - Curve previews now blend from green at each aligned endpoint into pink over a short transition (~2 blocks), so the green straight preview and pink curve meet smoothly.
 - The HUD now shows the number of aligned tracks in the current preview (`Aligned tracks` / `对齐轨道`), useful when a large curve's aligned section is hard to see. The text is centred just above the action bar ("valid connection") message, avoiding the sprint tip below it.
+- While a start point is selected for assisted track placement, the server keeps a 5×5 chunk area around the start block loaded. The ticket is released on placement, cancellation, switching away from the track item, player leaving, or server stop. The client preview falls back to the stored `ConnectingFrom` data when the start chunk is outside view distance.
 
 ### Notes
 
