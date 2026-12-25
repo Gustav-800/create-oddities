@@ -52,7 +52,9 @@ public final class DistantHorizonsTrackLod {
     // Create's BezierConnection places the two rail centres at
     // segment.position ± normal * 0.965, i.e. a 1.93-block gauge.
     private static final double SAMPLE_STEP = 0.25;
-    private static final double SLEEPER_STEP = 1.5;
+    // BezierConnection segments tracks at length * 2, matching a 0.5-block
+    // sleeper pitch on normal Create tracks.
+    private static final double SLEEPER_STEP = 0.5;
     private static final double RAIL_OFFSET = 0.965;
     private static final double RAIL_HALF_WIDTH = 0.13;
     private static final double RAIL_TOP_HALF_WIDTH = 0.05;
@@ -61,8 +63,8 @@ public final class DistantHorizonsTrackLod {
     private static final double RAIL_TOP_STRIP_BOTTOM = 0.18;
     private static final double RAIL_TOP_STRIP_TOP = 0.215;
     private static final double SLEEPER_HALF_LENGTH = 1.30;
-    private static final double SLEEPER_HALF_WIDTH = 0.18;
-    private static final double SLEEPER_DOT_STEP = 0.30;
+    private static final double SLEEPER_HALF_WIDTH = 0.125;
+    private static final double SLEEPER_DOT_STEP = 0.20;
     private static final double SLEEPER_BOTTOM = 0.015;
     private static final double SLEEPER_TOP = 0.085;
     private static final double FADE_DISTANCE = 64.0;
