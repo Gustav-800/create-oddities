@@ -23,6 +23,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 @EventBusSubscriber(modid = CreateOddities.MODID, value = Dist.CLIENT)
@@ -65,6 +66,11 @@ public final class OdditiesClientEvents {
         TrackBlockOutline.renderShape(LongTrainTrackBlock.getOutlineShape(), ms, vb,
                 holdingTrack ? Boolean.TRUE : null);
         ms.popPose();
+    }
+
+    @SubscribeEvent
+    public static void renderTrackGraphCurves(RenderLevelStageEvent event) {
+        TrackGraphCurveRenderer.render(event);
     }
 
     @SubscribeEvent
