@@ -8,23 +8,19 @@ import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
 import com.seibel.distanthorizons.api.interfaces.world.IDhApiWorldProxy;
 import com.seibel.distanthorizons.api.objects.math.DhApiVec3d;
 import com.seibel.distanthorizons.api.objects.render.DhApiRenderableBox;
-import com.seibel.distanthorizons.api.objects.render.DhApiRenderableBoxGroupShading;
 import com.simibubi.create.CreateClient;
 import com.simibubi.create.content.trains.graph.TrackEdge;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import com.simibubi.create.content.trains.graph.TrackNode;
 import com.simibubi.create.content.trains.graph.TrackNodeLocation;
 import com.simibubi.create.content.trains.track.BezierConnection;
-import com.simibubi.create.content.trains.track.TrackMaterial;
 import dev.createoddities.config.OdditiesConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,8 +32,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Optional Distant Horizons integration: adds simplified LOD boxes for Create
- * track graph edges, including curves that DH's normal voxel LOD cannot see.
+ * Optional Distant Horizons integration: adds simplified LOD geometry for
+ * Create track graph edges, including curves that DH's normal voxel LOD cannot
+ * see.
+ *
+ * <p>The geometry is grouped per 16x16 chunk column. A group is active only
+ * when that column is not loaded by the vanilla client, so the LOD starts
+ * exactly where the normal track renderer stops instead of switching at a
+ * coarse region boundary.</p>
  *
  * <p>This class is only loaded from a guarded client tick handler when the
  * {@code distanthorizons} mod is installed. It never adds blocks or chunks to
@@ -46,12 +48,18 @@ import java.util.Map;
 public final class DistantHorizonsTrackLod {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final String GROUP_RESOURCE = "create_oddities:track_lod";
-    private static final int REGION_SIZE = 64;
+    private static final int CHUNK_SIZE = 16;
     private static final double SAMPLE_STEP = 0.75;
-    private static final double RIBBON_HALF_WIDTH = 0.32;
-    private static final double RAIL_BOTTOM = 0.06;
-    private static final double RAIL_TOP = 0.18;
-    private static final double FADE_MARGIN = 16.0;
+    private static final double SLEEPER_STEP = 1.5;
+    private static final double RAIL_OFFSET = 0.38;
+    private static final double RAIL_HALF_WIDTH = 0.065;
+    private static final double RAIL_BOTTOM = 0.07;
+    private static final double RAIL_TOP = 0.20;
+    private static final double SLEEPER_HALF_WIDTH = 0.42;
+    private static final double SLEEPER_BOTTOM = 0.015;
+    private static final double SLEEPER_TOP = 0.085;
+    private static final Color RAIL_COLOR = new Color(0x8F9499);
+    private static final Color SLEEPER_COLOR = new Color(0x4B4642);
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static int createoddities$lastTotalNodes = -1;
@@ -145,7 +153,7 @@ public final class DistantHorizonsTrackLod {
                 createoddities$build(level, register, version);
             }
 
-            createoddities$updateActive(mc, player, level);
+            createoddities$updateActive(level);
         } catch (Throwable throwable) {
             if (!createoddities$failureLogged) {
                 createoddities$failureLogged = true;
@@ -174,7 +182,7 @@ public final class DistantHorizonsTrackLod {
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
 
-        Map<Long, Region> regions = new HashMap<>();
+        Map<Long, ChunkBoxes> chunks = new HashMap<>();
         int nodeCount = 0;
         int edgeCount = 0;
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
@@ -200,30 +208,28 @@ public final class DistantHorizonsTrackLod {
                     Vec3 start = node.getLocation().getLocation();
                     Vec3 end = other.getLocation().getLocation();
                     BezierConnection turn = edge.getTurn();
-                    Color color = createoddities$materialColor(edge.getTrackMaterial());
                     if (turn != null) {
-                        createoddities$addCurve(regions, turn, color);
+                        createoddities$addCurve(chunks, turn);
                     } else if (start.distanceToSqr(end) > 1.0E-4) {
-                        createoddities$addStraight(regions, start, end, color);
+                        createoddities$addStraight(chunks, start, end);
                     }
                 }
             }
         }
 
-        List<LodGroup> built = new ArrayList<>(regions.size());
-        for (Region region : regions.values()) {
-            if (region.boxes.isEmpty()) {
+        List<LodGroup> built = new ArrayList<>(chunks.size());
+        for (ChunkBoxes chunk : chunks.values()) {
+            if (chunk.boxes.isEmpty()) {
                 continue;
             }
             IDhApiRenderableBoxGroup group =
-                    DhApi.Delayed.customRenderObjectFactory.createAbsolutePositionedGroup(GROUP_RESOURCE, region.boxes);
+                    DhApi.Delayed.customRenderObjectFactory.createAbsolutePositionedGroup(GROUP_RESOURCE, chunk.boxes);
             group.setSsaoEnabled(false);
             group.setSkyLight(15);
-            group.setBlockLight(15);
-            group.setShading(DhApiRenderableBoxGroupShading.getUnshaded());
+            group.setBlockLight(0);
             group.setActive(false);
             register.add(group);
-            built.add(new LodGroup(group, region.minX, region.maxX, region.minZ, region.maxZ));
+            built.add(new LodGroup(group, chunk.chunkX, chunk.chunkZ));
         }
         createoddities$groups = built;
         int totalNodes = 0;
@@ -241,78 +247,101 @@ public final class DistantHorizonsTrackLod {
         }
     }
 
-    private static void createoddities$addCurve(Map<Long, Region> regions, BezierConnection turn, Color color) {
+    private static void createoddities$addCurve(Map<Long, ChunkBoxes> chunks, BezierConnection turn) {
         double length = turn.getLength();
         int segments = Math.max(2, Mth.ceil(length / SAMPLE_STEP));
-        for (int i = 0; i < segments; i++) {
-            double t = (i + 0.5) / segments;
-            createoddities$addBox(regions, turn.getPosition(t), color);
+        Vec3 previous = turn.getPosition(0);
+        for (int i = 1; i <= segments; i++) {
+            Vec3 current = turn.getPosition(i / (double) segments);
+            createoddities$addRailSegment(chunks, previous, current);
+            previous = current;
         }
+        createoddities$addSleepers(chunks, turn, length);
     }
 
-    private static void createoddities$addStraight(Map<Long, Region> regions, Vec3 start, Vec3 end, Color color) {
+    private static void createoddities$addStraight(Map<Long, ChunkBoxes> chunks, Vec3 start, Vec3 end) {
         double length = start.distanceTo(end);
         int segments = Math.max(1, Mth.ceil(length / SAMPLE_STEP));
-        for (int i = 0; i < segments; i++) {
-            Vec3 midpoint = start.lerp(end, (i + 0.5) / segments);
-            createoddities$addBox(regions, midpoint, color);
+        Vec3 previous = start;
+        for (int i = 1; i <= segments; i++) {
+            Vec3 current = start.lerp(end, i / (double) segments);
+            createoddities$addRailSegment(chunks, previous, current);
+            previous = current;
+        }
+        if (length >= SLEEPER_STEP * 0.5) {
+            for (double distance = SLEEPER_STEP * 0.5; distance < length; distance += SLEEPER_STEP) {
+                Vec3 point = start.lerp(end, distance / length);
+                createoddities$addSleeper(chunks, point);
+            }
+        } else {
+            createoddities$addSleeper(chunks, start.lerp(end, 0.5));
         }
     }
 
-    private static void createoddities$addBox(Map<Long, Region> regions, Vec3 center, Color color) {
-        double yBottom = center.y + RAIL_BOTTOM;
-        double yTop = center.y + RAIL_TOP;
-        int regionX = Math.floorDiv(Mth.floor(center.x), REGION_SIZE);
-        int regionZ = Math.floorDiv(Mth.floor(center.z), REGION_SIZE);
-        long key = ((long) regionX << 32) ^ (regionZ & 0xFFFFFFFFL);
-        Region region = regions.computeIfAbsent(key, ignored -> new Region(
-                regionX * REGION_SIZE,
-                (regionX + 1) * REGION_SIZE,
-                regionZ * REGION_SIZE,
-                (regionZ + 1) * REGION_SIZE));
-        region.boxes.add(new DhApiRenderableBox(
-                new DhApiVec3d(center.x - RIBBON_HALF_WIDTH, yBottom, center.z - RIBBON_HALF_WIDTH),
-                new DhApiVec3d(center.x + RIBBON_HALF_WIDTH, yTop, center.z + RIBBON_HALF_WIDTH),
+    private static void createoddities$addSleepers(Map<Long, ChunkBoxes> chunks, BezierConnection turn,
+                                                   double length) {
+        if (length >= SLEEPER_STEP * 0.5) {
+            for (double distance = SLEEPER_STEP * 0.5; distance < length; distance += SLEEPER_STEP) {
+                createoddities$addSleeper(chunks, turn.getPosition(distance / length));
+            }
+        } else {
+            createoddities$addSleeper(chunks, turn.getPosition(0.5));
+        }
+    }
+
+    private static void createoddities$addRailSegment(Map<Long, ChunkBoxes> chunks, Vec3 start, Vec3 end) {
+        double dx = end.x - start.x;
+        double dz = end.z - start.z;
+        double horizontalLength = Math.sqrt(dx * dx + dz * dz);
+        if (horizontalLength < 1.0E-5) {
+            return;
+        }
+        double perpendicularX = -dz / horizontalLength;
+        double perpendicularZ = dx / horizontalLength;
+        double minY = Math.min(start.y, end.y) + RAIL_BOTTOM;
+        double maxY = Math.max(start.y, end.y) + RAIL_TOP;
+
+        for (int side = -1; side <= 1; side += 2) {
+            double offset = side * RAIL_OFFSET;
+            double ax = start.x + perpendicularX * offset;
+            double az = start.z + perpendicularZ * offset;
+            double bx = end.x + perpendicularX * offset;
+            double bz = end.z + perpendicularZ * offset;
+            double minX = Math.min(ax, bx) - RAIL_HALF_WIDTH;
+            double maxX = Math.max(ax, bx) + RAIL_HALF_WIDTH;
+            double minZ = Math.min(az, bz) - RAIL_HALF_WIDTH;
+            double maxZ = Math.max(az, bz) + RAIL_HALF_WIDTH;
+            createoddities$addBox(chunks, minX, maxX, minY, maxY, minZ, maxZ, RAIL_COLOR);
+        }
+    }
+
+    private static void createoddities$addSleeper(Map<Long, ChunkBoxes> chunks, Vec3 center) {
+        createoddities$addBox(chunks,
+                center.x - SLEEPER_HALF_WIDTH, center.x + SLEEPER_HALF_WIDTH,
+                center.y + SLEEPER_BOTTOM, center.y + SLEEPER_TOP,
+                center.z - SLEEPER_HALF_WIDTH, center.z + SLEEPER_HALF_WIDTH,
+                SLEEPER_COLOR);
+    }
+
+    private static void createoddities$addBox(Map<Long, ChunkBoxes> chunks,
+                                              double minX, double maxX, double minY, double maxY,
+                                              double minZ, double maxZ, Color color) {
+        int chunkX = Math.floorDiv(Mth.floor((minX + maxX) * 0.5), CHUNK_SIZE);
+        int chunkZ = Math.floorDiv(Mth.floor((minZ + maxZ) * 0.5), CHUNK_SIZE);
+        long key = ((long) chunkX << 32) ^ (chunkZ & 0xFFFFFFFFL);
+        ChunkBoxes chunk = chunks.computeIfAbsent(key, ignored -> new ChunkBoxes(chunkX, chunkZ));
+        chunk.boxes.add(new DhApiRenderableBox(
+                new DhApiVec3d(minX, minY, minZ),
+                new DhApiVec3d(maxX, maxY, maxZ),
                 color,
                 EDhApiBlockMaterial.METAL));
     }
 
-    private static Color createoddities$materialColor(TrackMaterial material) {
-        int rgb = 0x8A8A8A;
-        try {
-            if (material != null) {
-                MapColor mapColor = material.getBlock().defaultMapColor();
-                if (mapColor != null && mapColor.col != 0) {
-                    rgb = mapColor.col & 0xFFFFFF;
-                }
-            }
-        } catch (Throwable ignored) {
-            // Modded track materials may not have a usable block or map color.
-        }
-        return new Color((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, 255);
-    }
-
-    private static void createoddities$updateActive(Minecraft mc, LocalPlayer player, ClientLevel level) {
-        int renderDistance = mc.options.getEffectiveRenderDistance();
-        double cutoff = renderDistance * 16.0 + FADE_MARGIN;
-        double cutoffSqr = cutoff * cutoff;
-
+    private static void createoddities$updateActive(ClientLevel level) {
         for (LodGroup group : createoddities$groups) {
-            double dx = createoddities$distanceToInterval(player.getX(), group.minX, group.maxX);
-            double dz = createoddities$distanceToInterval(player.getZ(), group.minZ, group.maxZ);
-            boolean active = dx * dx + dz * dz > cutoffSqr;
-            group.group.setActive(active);
+            boolean loaded = level.getChunkSource().getChunkNow(group.chunkX, group.chunkZ) != null;
+            group.group.setActive(!loaded);
         }
-    }
-
-    private static double createoddities$distanceToInterval(double value, double min, double max) {
-        if (value < min) {
-            return min - value;
-        }
-        if (value > max) {
-            return value - max;
-        }
-        return 0;
     }
 
     private static void createoddities$removeGroups() {
@@ -344,21 +373,17 @@ public final class DistantHorizonsTrackLod {
         createoddities$lastTotalNodes = -1;
     }
 
-    private static final class Region {
+    private static final class ChunkBoxes {
         final List<DhApiRenderableBox> boxes = new ArrayList<>();
-        final double minX;
-        final double maxX;
-        final double minZ;
-        final double maxZ;
+        final int chunkX;
+        final int chunkZ;
 
-        Region(double minX, double maxX, double minZ, double maxZ) {
-            this.minX = minX;
-            this.maxX = maxX;
-            this.minZ = minZ;
-            this.maxZ = maxZ;
+        ChunkBoxes(int chunkX, int chunkZ) {
+            this.chunkX = chunkX;
+            this.chunkZ = chunkZ;
         }
     }
 
-    private record LodGroup(IDhApiRenderableBoxGroup group, double minX, double maxX, double minZ, double maxZ) {
+    private record LodGroup(IDhApiRenderableBoxGroup group, int chunkX, int chunkZ) {
     }
 }
