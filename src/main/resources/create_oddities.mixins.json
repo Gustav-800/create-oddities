@@ -12,7 +12,9 @@
   "client": [
     "KeyboardHandlerMixin",
     "LongTrainTrackOutlineMixin",
-    "TrackPlacementPreviewMixin"
+    "TrackPlacementPreviewMixin",
+    "TrackRendererCurveMixin",
+    "TrackVisualCurveMixin"
   ],
   "injectors": {
     "defaultRequire": 1

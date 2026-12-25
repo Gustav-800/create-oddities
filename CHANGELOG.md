@@ -9,6 +9,7 @@
 - Curve previews now blend from green at each aligned endpoint into pink over a short transition (~2 blocks), so the green straight preview and pink curve meet smoothly.
 - The HUD now shows the number of aligned tracks in the current preview (`Aligned tracks` / `对齐轨道`), useful when a large curve's aligned section is hard to see. The text is centred just above the action bar ("valid connection") message, avoiding the sprint tip below it.
 - While a start point is selected for assisted track placement, the server keeps a 3×3 chunk area around the start block loaded. The ticket is released on placement, cancellation, switching away from the track item, player leaving, or server stop. The client preview falls back to the stored `ConnectingFrom` data when the start chunk is outside view distance.
+- A placed Bezier curve now renders from the loaded endpoint when the primary/start chunk is unloaded. Create only renders the primary connection by default, which made far-away curves invisible even though trains still used them.
 
 ### Notes
 
