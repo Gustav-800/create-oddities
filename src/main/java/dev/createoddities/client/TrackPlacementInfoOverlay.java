@@ -1,5 +1,6 @@
 package dev.createoddities.client;
 
+import com.mojang.blaze3d.platform.Window;
 import com.simibubi.create.AllTags;
 import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackPlacement;
@@ -56,7 +57,10 @@ public final class TrackPlacementInfoOverlay implements LayeredDraw.Layer {
 
         int aligned = createoddities$alignedCount(info, curve);
         Component text = Component.translatable("create_oddities.track_preview.aligned", aligned);
-        guiGraphics.drawString(mc.font, text, 10, 10, 0x7CE38B, true);
+        Window window = mc.getWindow();
+        int x = (window.getGuiScaledWidth() - mc.font.width(text)) / 2;
+        int y = window.getGuiScaledHeight() - 84;
+        guiGraphics.drawString(mc.font, text, x, y, 0x7CE38B, true);
     }
 
     private static boolean createoddities$holdingConnectingTrack(Minecraft mc) {
