@@ -11,6 +11,7 @@
 - While a start point is selected for assisted track placement, the server keeps a 3×3 chunk area around the start block loaded. The ticket is released on placement, cancellation, switching away from the track item, player leaving, or server stop. The client preview falls back to the stored `ConnectingFrom` data when the start chunk is outside view distance.
 - A placed Bezier curve now renders from the loaded endpoint when the primary/start chunk is unloaded. Create only renders the primary connection by default, which made far-away curves invisible even though trains still used them.
 - Curve rendering is now unified through the already-synced client track graph (`CreateClient.RAILWAYS`); endpoint block entity curve rendering is suppressed. This removes the 192-block endpoint view-distance seam: a curve is visible from any point along it without loading extra chunks.
+- Create's train-map overlay on Xaero's World Map now rasterises non-45 straight edges with their actual slope. 2:1 Long Train Track edges no longer appear as offset 45-degree lines.
 
 ### Notes
 

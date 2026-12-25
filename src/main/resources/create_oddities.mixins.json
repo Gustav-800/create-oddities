@@ -14,7 +14,8 @@
     "LongTrainTrackOutlineMixin",
     "TrackPlacementPreviewMixin",
     "TrackRendererCurveMixin",
-    "TrackVisualCurveMixin"
+    "TrackVisualCurveMixin",
+    "TrainMapLongTrackMixin"
   ],
   "injectors": {
     "defaultRequire": 1
