@@ -1,5 +1,32 @@
 # Test report / 测试记录
 
+## 0.3.1 beta candidate build
+
+| | |
+| --- | --- |
+| Artifact | `create-oddities-0.3.1.jar` |
+| Size | 164,663 bytes |
+| SHA-256 | `7C286B15803F43923284B7341A1281D2D371B411C835279615761381F95D8711` |
+| Built with | Gradle `clean build` in ASCII path; Java 21 |
+| Status | Build, unit tests and contract tests passed; candidate package installed for final in-game confirmation |
+
+### Automated
+
+- Existing packaging contract, speed unit, wire transform and long-track contract tests
+- Mixin config validation covers the new client mixins (`TrackPlacementPreviewMixin`, `TrackRendererCurveMixin`, `TrackVisualCurveMixin`, `TrainMapLongTrackMixin`)
+
+### Manual checks during 0.3.1 development
+
+- Green/pink assisted-placement preview, gradient transition, aligned-track HUD count
+- Start-point 3×3 temporary chunk loading and release on selection changes
+- Client preview when the start chunk is unloaded
+- Curve visibility from the middle of a long curve and Xaero train-map 2:1 line rendering
+
+### Known notes
+
+- The 0.3.1 Xaero train-map fix and the latest unified curve renderer should receive one final in-game verification before tagging.
+- No new registry entries were added in 0.3.1.
+
 ## 0.3.0 build
 
 | | |

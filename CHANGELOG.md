@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 — Unreleased
+## 0.3.1 — 2026-12-26
 
 ### Added
 
@@ -9,14 +9,19 @@
 - Curve previews now blend from green at each aligned endpoint into pink over a short transition (~2 blocks), so the green straight preview and pink curve meet smoothly.
 - The HUD now shows the number of aligned tracks in the current preview (`Aligned tracks` / `对齐轨道`), useful when a large curve's aligned section is hard to see. The text is centred just above the action bar ("valid connection") message, avoiding the sprint tip below it.
 - While a start point is selected for assisted track placement, the server keeps a 3×3 chunk area around the start block loaded. The ticket is released on placement, cancellation, switching away from the track item, player leaving, or server stop. The client preview falls back to the stored `ConnectingFrom` data when the start chunk is outside view distance.
-- A placed Bezier curve now renders from the loaded endpoint when the primary/start chunk is unloaded. Create only renders the primary connection by default, which made far-away curves invisible even though trains still used them.
-- Curve rendering is now unified through the already-synced client track graph (`CreateClient.RAILWAYS`); endpoint block entity curve rendering is suppressed. This removes the 192-block endpoint view-distance seam: a curve is visible from any point along it without loading extra chunks.
-- Create's train-map overlay on Xaero's World Map now rasterises non-45 straight edges with their actual slope. 2:1 Long Train Track edges no longer appear as offset 45-degree lines.
+
+### Fixed
+
+- A placed Bezier curve now renders from the loaded endpoint when the primary/start chunk is unloaded. This was an intermediate fix; final 0.3.1 rendering uses the client track graph for all curves.
+- Curve rendering is unified through the already-synced client track graph (`CreateClient.RAILWAYS`); endpoint block entity curve rendering is suppressed. A curve is visible from any point along it, independent of endpoint chunks and Create's 192-block TrackRenderer view distance.
+- Create's Xaero World Map train-map overlay now rasterises non-45 straight edges with their actual slope. 2:1 Long Train Track edges no longer appear as offset 45-degree lines.
+- The aligned-track HUD count uses the straight extension counts (`end1Extent + end2Extent`), avoiding an off-by-one when the start chunk is not loaded on the client.
 
 ### Notes
 
-- Client-only visual change; no server-side behaviour or saved data changes.
-- Uses `TrackPlacementPreviewMixin` to recolour only the two curve-rail preview calls in Create's `TrackPlacement.clientTick`.
+- Preview colours, the HUD, endpoint curve rendering and the Xaero map fix are client-side.
+- The start-chunk ticket is a temporary server-side region ticket: it is not saved and never becomes a permanent forced chunk.
+- No new registry entries are added in 0.3.1; all 0.3.0 Long Train Track content remains unchanged.
 
 ## 0.3.0 — 2026-12-20
 

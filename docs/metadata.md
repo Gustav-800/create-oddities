@@ -1,6 +1,6 @@
 # 发布元数据 / Release metadata
 
-最后更新：2026-12-20
+最后更新：2026-12-26
 
 ## 名称 / Names
 
@@ -12,7 +12,7 @@
 | CurseForge 项目 ID | `1820521` |
 | CurseForge slug | `create-oddities` |
 | GitHub 仓库 | `create-oddities` |
-| 当前版本 | `0.3.0`（GitHub Release；CurseForge Beta，文件 ID 10448312） |
+| 当前版本 | `0.3.1`（Beta 候选；GitHub Release/CurseForge 待发布） |
 | 许可证 | MIT |
 | 作者 | Gustav800 |
 
@@ -20,11 +20,11 @@
 
 **English:**
 
-> A modular companion for Create: fixes, tweaks, and the occasional new machine. 0.3.0 adds an eight-direction 2:1 Long Train Track with Create placement, batch laying, curve/train/station compatibility, and survival tool/removal support. Only Create is required.
+> A modular companion for Create: fixes, tweaks, and the occasional new machine. 0.3.1 adds a green/pink assisted track placement preview with a smooth gradient, an aligned-track HUD count, temporary start-chunk loading, client-track-graph curve rendering, and a Xaero train-map slope fix for 2:1 Long Train Tracks. Only Create is required.
 
 **中文：**
 
-> 机械动力及其附属的模块化补丁与扩展。0.3.0 新增八方向 2:1 长列车轨道，支持 Create 放置、批量铺设、弯道/列车/站点兼容；唯一硬前置为 Create。
+> 机械动力及其附属的模块化补丁与扩展。0.3.1 新增绿/粉渐变铺轨预览、对齐轨道数量 HUD、起点 3×3 临时区块加载、客户端轨道图弯道渲染，并修复 Xaero 列车地图中 2:1 长轨的斜率偏移；唯一硬前置为 Create。
 
 ## 分类与标签 / Categories & tags
 
@@ -65,6 +65,7 @@
 | GitHub Release SHA-256（0.1.2） | `5B8AF168F6FB0DCD7BF22146C1E3E0ADD0155ED919144321449EB0F6786DD770` |
 | GitHub Release SHA-256（0.2.0） | `41757D282DC97505252C32B65E04E39B4DB5E8BFB61A9EBA52481F343D34A2C3` |
 | SHA-256（0.2.1） | `0580DDD1262C174D90CEE501DA10A283445B951A7A61CC696EAA3953645553DD` |
+| SHA-256（0.3.1 本地候选） | `7C286B15803F43923284B7341A1281D2D371B411C835279615761381F95D8711` |
 | GitHub Release SHA-256（0.3.0） | `A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9` |
 | SHA-256（0.2.2） | `9768C708B338F5A84FD7A6240BB3B563AEEADF0A42401889D999A287C9B2C60A` |
 | GitHub Release SHA-256（0.2.2） | `9768C708B338F5A84FD7A6240BB3B563AEEADF0A42401889D999A287C9B2C60A` |
@@ -92,6 +93,7 @@ GitHub 使用普通 Release；CurseForge 的 0.x 文件使用 Beta，表示早�
 | 版本 | 状态 |
 | --- | --- |
 | `1.0.0` | 旧名 *Create: Every Key a Gem* / *字字珠玑* 的 legacy 发布 |
+| `0.3.1` | Beta 候选；铺轨预览渐变/HUD、起点 3×3 临时加载、客户端轨道图弯道渲染、Xaero 地图斜率修复；本地 SHA-256 `7C286B15803F43923284B7341A1281D2D371B411C835279615761381F95D8711` |
 | `0.3.0` | GitHub Release 已发布；CurseForge Beta 已上传（文件 ID 10448312）；八方向 2:1 长列车轨道、批量放置、列车/站点/弯道兼容、掉落/工具标签；SHA-256 `A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9` |
 | `0.1.1` | Create Oddities 0.1.1；CurseForge / GitHub 已发布 |
 | `0.1.2` | GitHub 与 CurseForge 已发布；放行 68 个可绑定键之外的全部按键，并修正 F3 组合键 |

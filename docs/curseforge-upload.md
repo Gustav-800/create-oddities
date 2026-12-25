@@ -1,8 +1,8 @@
 # CurseForge 发布操作手册
 
-> **历史版本说明**：本文以下步骤最初按 0.1.2 编写；0.3.0 已通过旧版作者 Upload API 上传，文件 ID `10448312`（`https://www.curseforge.com/minecraft/mc-mods/create-oddities/files/10448312`）。本手册保留为人工后备流程。
+> **历史版本说明**：本文以下步骤最初按 0.1.2 编写；0.3.0 已通过旧版作者 Upload API 上传，文件 ID `10448312`。0.3.1 已准备候选包和新的项目描述，待发布时上传。本手册保留为人工后备流程。
 >
-> **0.3.0 备注**：使用 Upload API 时，`metadata.gameVersionNames` 需要同时包含 `"Client"`、`"Server"`、`"1.21.1"`、`"NeoForge"` 和 `"Java 21"`。0.3.0 上传时漏了 Java 21，已由作者在网页补上。Upload API 不能修改项目级 Description；Core API 目前也只有一个 `GET /v1/mods/{modId}/description` 读取端点，没有更新端点，因此项目介绍需要在 CurseForge 网页后台手动更新（文本见 `docs/curseforge-description.md`）。CurseForge for Studios 的 UGC API 属于游戏集成接口，不适用于本 Minecraft 项目。
+> **0.3.1 备注**：使用 Upload API 时，`metadata.gameVersionNames` 需要同时包含 `"Client"`、`"Server"`、`"1.21.1"`、`"NeoForge"` 和 `"Java 21"`。0.3.0 上传时漏了 Java 21，0.3.1 上传时不要再漏。Upload API 不能修改项目级 Description；Core API 目前也只有一个 `GET /v1/mods/{modId}/description` 读取端点，没有更新端点，因此项目介绍需要在 CurseForge 网页后台手动更新（文本见 `docs/curseforge-description.md`）。CurseForge for Studios 的 UGC API 属于游戏集成接口，不适用于本 Minecraft 项目。
 
 按顺序做，不要跳步。CurseForge 的页面文字可能是英文，下面括号里是中文含义。
 
@@ -37,18 +37,18 @@ Invoke-RestMethod -Uri 'https://api.curseforge.com/v1/mods/1820521/description' 
 
 | 材料 | 文件 |
 | --- | --- |
-| jar | `D:\常用\MC模组开发\create-oddities\build\libs\create-oddities-0.3.0.jar` |
+| jar | `D:\常用\MC模组开发\create-oddities\build\libs\create-oddities-0.3.1.jar` |
 | 项目头像 | `src\main\resources\icon.png`（512×512） |
 | 项目简介 | `docs\curseforge-description.md` |
 | 源码 | `https://github.com/Gustav-800/create-oddities` |
 | 问题反馈 | `https://github.com/Gustav-800/create-oddities/issues` |
 | 许可 | MIT |
 
-先确认 jar 是最新的 0.3.0：
+先确认 jar 是最新的 0.3.1：
 
 ```
-大小：142,102 字节
-SHA-256：A57F9FC5339C80D91D98A218A9451129EB3195555F26898A34AEA2AD041384E9
+大小：164,663 字节
+SHA-256：7C286B15803F43923284B7341A1281D2D371B411C835279615761381F95D8711
 ```
 
 ---
@@ -110,34 +110,34 @@ CurseForge 的编辑器是富文本：
 
 ---
 
-## 3. 上传 0.3.0 文件
+## 3. 上传 0.3.1 文件
 
 进入项目 Dashboard → **Files** → **Upload File**（上传文件）。
 
 | 字段 | 填写 |
 | --- | --- |
-| File | `build\libs\create-oddities-0.3.0.jar` |
-| Display name | `Create Oddities 0.3.0`（显示名不带 `.jar` 后缀） |
+| File | `build\libs\create-oddities-0.3.1.jar` |
+| Display name | `Create Oddities 0.3.1`（显示名不带 `.jar` 后缀） |
 | Release type | `Beta`（0.x 早期开发阶段） |
 | Game version | `1.21.1` |
 | Mod loader | `NeoForge` |
 | Environment | `Client` |
-| File name | 保持 `create-oddities-0.3.0.jar` |
+| File name | 保持 `create-oddities-0.3.1.jar` |
 
 ### Changelog
 
-复制 `CHANGELOG.md` 的 0.3.0 段：
+复制 `CHANGELOG.md` 的 0.3.1 段：
 
 ```
-0.3.0 — 2026-12-20
+0.3.1 — 2026-12-26
 
 Added
-- Long Train Track: eight-direction 2:1 track, batch placement, curve/train/station compatibility.
-- Survival tool/drop support and long-track contract tests.
+- Two-colour assisted track placement preview with green-to-pink gradient.
+- Aligned-track HUD count, temporary 3x3 start-chunk loading, client preview fallback.
 
-Notes
-- Station assembly remains disabled on long tracks.
-- Create textures are referenced at runtime, not copied.
+Fixed
+- Unified client-track-graph curve rendering from any point along long curves.
+- Xaero train-map overlay now draws 2:1 long-track edges with their real slope.
 ```
 
 ### Dependencies（依赖关系）
@@ -149,7 +149,7 @@ Notes
 | Create | **Required**（必需） |
 | Create: Aeronautics | **Optional**（可选） |
 
-不要添加其他附属为必需；当前 0.3.0 只硬依赖 Create。
+不要添加其他附属为必需；当前 0.3.1 只硬依赖 Create。
 
 ### 保存并提交
 
@@ -178,7 +178,7 @@ https://www.curseforge.com/minecraft/mc-mods/create-oddities
 1. 把 CurseForge 链接补进 README 的 Links 区
 2. 把 CurseForge 项目 ID 补进 `docs/metadata.md`（可选）
 3. MC百科条目里增加 CurseForge 下载链接（你自己改）
-4. 如果你愿意，再发一个 GitHub Release `v0.3.0`，附件用同一个 jar
+4. 如果你愿意，再发一个 GitHub Release `v0.3.1`，附件用同一个 jar
 
 ---
 
@@ -226,7 +226,7 @@ icon.png
 | Project name | Create Oddities |
 | Slug | `create-oddities` |
 | Project ID | 创建后填写 |
-| Latest file | `create-oddities-0.3.0.jar` |
+| Latest file | `create-oddities-0.3.1.jar` |
 | Game version | 1.21.1 |
 | Loader | NeoForge |
 | License | MIT |
