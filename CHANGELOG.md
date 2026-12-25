@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.2 — Unreleased
+
+### Added
+
+- Optional Distant Horizons integration: when Distant Horizons is installed, simplified track-graph geometry is rendered as custom DH LOD boxes beyond the normal client view distance. This covers aligned tracks, 2:1 Long Train Tracks and Bezier curves from the synced client track graph.
+- Client config `modules.distant_horizons_track_lod.enabled` can disable the DH track LOD integration.
+- Distant Horizons is an optional client-side dependency; the module is skipped when DH is absent or incompatible.
+
+### Notes
+
+- The 0.3.2 servo gearbox is still in development; DH track LOD is implemented first and will be merged into the same 0.3.2 release.
+
 ## 0.3.1 — 2026-12-26
 
 ### Added

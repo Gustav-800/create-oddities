@@ -8,6 +8,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class OdditiesConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue TYPEWRITER_ENABLED;
+    public static final ModConfigSpec.BooleanValue DISTANT_HORIZONS_TRACK_LOD_ENABLED;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -23,9 +24,27 @@ public final class OdditiesConfig {
                 )
                 .define("enabled", true);
         builder.pop();
+
+        builder.push("distant_horizons_track_lod");
+        DISTANT_HORIZONS_TRACK_LOD_ENABLED = builder
+                .comment(
+                        "Render simplified long-distance LOD geometry for Create tracks when Distant Horizons is installed.",
+                        "安装 Distant Horizons 时，为 Create 轨道渲染简化的远景 LOD 几何。",
+                        "Client-side only; requires Distant Horizons 3.3.3+."
+                )
+                .define("enabled", true);
+        builder.pop();
         builder.pop();
 
         SPEC = builder.build();
+    }
+
+    public static boolean isDistantHorizonsTrackLodEnabled() {
+        try {
+            return DISTANT_HORIZONS_TRACK_LOD_ENABLED.get();
+        } catch (RuntimeException ignored) {
+            return false;
+        }
     }
 
     private OdditiesConfig() {

@@ -1,5 +1,25 @@
 # Test report / 测试记录
 
+## 0.3.2 DH track LOD prototype
+
+| | |
+| --- | --- |
+| Artifact | `create-oddities-0.3.2.jar`（开发原型，不是正式发布包） |
+| Size | 174,242 bytes |
+| SHA-256 | `2C52443CBBB6777326A365FA8CBFBFA6E35B22164EAE6C14AB8258ACEA91C23D` |
+| Built with | Gradle build in ASCII path; Java 21 |
+| Status | Compile and existing tests passed; waiting for in-game Distant Horizons verification |
+
+### Added
+
+- Optional `DistantHorizonsTrackLod` client integration using DH API 7.2.0 custom box groups
+- Client config `modules.distant_horizons_track_lod.enabled`
+
+### Notes
+
+- The jar contains no Distant Horizons classes; only the API is a compile-only dependency.
+- 0.3.2 still needs the servo gearbox before release.
+
 ## 0.3.1 release build
 
 | | |

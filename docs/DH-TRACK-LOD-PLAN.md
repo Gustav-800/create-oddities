@@ -1,6 +1,6 @@
 # 0.3.2 Distant Horizons 轨道 LOD 方案
 
-状态：规划中，作为 0.3.2 的小修复，等伺服齿轮箱完成后合入同一版本；不单独发版。
+状态：原型已实现，作为 0.3.2 的先行内容；伺服齿轮箱在 DH 轨道 LOD 完成后继续，两者同一版本发布，不单独发版。
 
 ## 问题
 
@@ -96,3 +96,21 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 - 弯道在端点区块卸载后仍能按近似曲线显示。
 - 正常区块范围内不出现重复轨道或严重 Z-fighting。
 - 不产生代理方块、不额外加载区块、不改动服务端数据。
+
+## 当前原型
+
+- 客户端类：`DistantHorizonsTrackLod`
+- 配置：`modules.distant_horizons_track_lod.enabled`（默认启用）
+- 可选依赖：仅 `DistantHorizonsApi 7.2.0` 编译时依赖；DH 本体不打包
+- 数据源：客户端 `CreateClient.RAILWAYS` 轨道图
+- 分组：按 64×64 区块区域生成 `IDhApiRenderableBoxGroup`
+- 简化几何：每段约 0.75 格采样，生成一条轨道带（后续可扩展双轨、枕木和距离分级）
+- 活跃范围：正常视距 + 16 格以内不启用，远处才显示自定义 LOD
+- 使用 `DhApiRenderableBoxGroupShading.getUnshaded()`，并设置全天空光/方块光以保证远景可见
+
+### 待验证
+
+- DH 实际渲染位置、颜色和 Y 高度
+- 与已加载区块的边界衔接及去重
+- 大量轨道时的盒子和组数量性能
+- 弯道与 2:1 长轨的视觉连续性

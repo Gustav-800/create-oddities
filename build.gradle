@@ -18,6 +18,7 @@ repositories {
     mavenCentral()
     maven { url = uri('https://maven.createmod.net') } // Create, Ponder, Flywheel
     maven { url = uri('https://maven.ithundxr.dev/snapshots') } // Registrate
+    maven { url = uri('https://api.modrinth.com/maven') } // Distant Horizons API (compile-only)
 }
 
 neoForge {
@@ -82,6 +83,8 @@ dependencies {
     }
     implementation("net.createmod.ponder:ponder-neoforge:${providers.gradleProperty('ponder_version').get()}+mc${providers.gradleProperty('minecraft_version').get()}")
     compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${providers.gradleProperty('minecraft_version').get()}:${providers.gradleProperty('flywheel_version').get()}")
+    // Distant Horizons is optional; only its API is needed at compile time.
+    compileOnly("maven.modrinth:distanthorizonsapi:7.2.0")
     runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-${providers.gradleProperty('minecraft_version').get()}:${providers.gradleProperty('flywheel_version').get()}")
     implementation("com.tterrag.registrate:Registrate:${providers.gradleProperty('registrate_version').get()}")
 

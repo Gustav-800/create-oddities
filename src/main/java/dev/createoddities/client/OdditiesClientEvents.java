@@ -18,8 +18,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
@@ -71,6 +73,17 @@ public final class OdditiesClientEvents {
     @SubscribeEvent
     public static void renderTrackGraphCurves(RenderLevelStageEvent event) {
         TrackGraphCurveRenderer.render(event);
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        if (ModList.get().isLoaded("distanthorizons")) {
+            try {
+                DistantHorizonsTrackLod.tick();
+            } catch (Throwable ignored) {
+                // A missing/incompatible DH API must never prevent the rest of the client from running.
+            }
+        }
     }
 
     @SubscribeEvent
