@@ -23,13 +23,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Renders curves from the already-synced client track graph when both endpoint
- * chunks are unloaded. Create normally creates curve visuals from a
- * TrackBlockEntity at an endpoint; a player standing in the middle of a very
- * long curve can therefore see a working train on an invisible curve.
+ * Unified client renderer for placed Bezier curves, driven by the already
+ * synced client track graph. Create's endpoint renderers are disabled through
+ * CurveRenderVisibility, so curves remain visible from any point along them
+ * regardless of endpoint chunks or TrackRenderer's 192-block view distance.
  *
- * <p>This fallback never loads chunks. It only draws curves whose primary and
- * secondary endpoints are both outside the client's loaded chunk cache.</p>
+ * <p>This renderer never loads chunks.</p>
  */
 public final class TrackGraphCurveRenderer {
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
@@ -66,23 +65,25 @@ public final class TrackGraphCurveRenderer {
         VertexConsumer vb = buffer.getBuffer(RenderType.cutoutMipped());
         boolean rendered = false;
 
-        for (BezierConnection curve : createoddities$cachedCurves) {
-            AABB bounds = curve.getBounds();
-            if (bounds.inflate(2.0)
-                    .distanceToSqr(cameraPos) > maxDistanceSqr) {
-                continue;
-            }
-            if (createoddities$hasLoadedEndpoint(level, curve)) {
-                continue;
-            }
+        CurveRenderVisibility.beginGraphRender();
+        try {
+            for (BezierConnection curve : createoddities$cachedCurves) {
+                AABB bounds = curve.getBounds();
+                if (bounds.inflate(2.0)
+                        .distanceToSqr(cameraPos) > maxDistanceSqr) {
+                    continue;
+                }
 
-            BlockPos origin = curve.bePositions.getFirst();
-            ms.pushPose();
-            ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
-                    origin.getZ() - cameraPos.z);
-            TrackRenderer.renderBezierTurn(level, curve, ms, vb);
-            ms.popPose();
-            rendered = true;
+                BlockPos origin = curve.bePositions.getFirst();
+                ms.pushPose();
+                ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
+                        origin.getZ() - cameraPos.z);
+                TrackRenderer.renderBezierTurn(level, curve, ms, vb);
+                ms.popPose();
+                rendered = true;
+            }
+        } finally {
+            CurveRenderVisibility.endGraphRender();
         }
 
         if (rendered) {
@@ -107,12 +108,4 @@ public final class TrackGraphCurveRenderer {
         createoddities$cachedCurves = curves;
     }
 
-    private static boolean createoddities$hasLoadedEndpoint(ClientLevel level, BezierConnection curve) {
-        BlockPos first = curve.bePositions.getFirst();
-        BlockPos second = curve.bePositions.getSecond();
-        return level.getChunkSource()
-                .getChunkNow(first.getX() >> 4, first.getZ() >> 4) != null
-                || level.getChunkSource()
-                        .getChunkNow(second.getX() >> 4, second.getZ() >> 4) != null;
-    }
 }

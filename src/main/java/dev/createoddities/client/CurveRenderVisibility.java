@@ -1,32 +1,34 @@
 package dev.createoddities.client;
 
 import com.simibubi.create.content.trains.track.BezierConnection;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.BlockPos;
 
 /**
- * Create only builds a curve visual from the primary (start-side) connection.
- * When the start chunk is unloaded but the target chunk is loaded, the target's
- * secondary connection must render the curve instead, otherwise the train
- * traverses an invisible curve.
+ * Create normally renders curves only from endpoint block entities, which are
+ * unavailable when their chunks are unloaded and are culled beyond
+ * TrackRenderer's view distance. Curve rendering is therefore unified in
+ * TrackGraphCurveRenderer, using the client track graph for every curve.
  */
 public final class CurveRenderVisibility {
+    private static boolean createoddities$graphRenderActive;
+
     private CurveRenderVisibility() {
     }
 
+    /**
+     * Endpoint BlockEntities are no longer used for curve rendering. All curves
+     * are drawn from the client track graph so a curve is visible from any
+     * point along it, independent of endpoint chunks and the 192-block
+     * TrackRenderer view distance.
+     */
     public static boolean shouldRender(BezierConnection connection) {
-        if (connection.isPrimary()) {
-            return true;
-        }
+        return createoddities$graphRenderActive;
+    }
 
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) {
-            return false;
-        }
+    public static void beginGraphRender() {
+        createoddities$graphRenderActive = true;
+    }
 
-        BlockPos primaryPosition = connection.bePositions.getSecond();
-        return level.getChunkSource()
-                .getChunkNow(primaryPosition.getX() >> 4, primaryPosition.getZ() >> 4) == null;
+    public static void endGraphRender() {
+        createoddities$graphRenderActive = false;
     }
 }
