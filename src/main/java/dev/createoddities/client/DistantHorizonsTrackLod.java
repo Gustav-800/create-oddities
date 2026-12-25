@@ -63,10 +63,15 @@ public final class DistantHorizonsTrackLod {
     private static final double SLEEPER_BOTTOM = 0.015;
     private static final double SLEEPER_TOP = 0.085;
     private static final double FADE_DISTANCE = 64.0;
-    private static final int ALPHA_STEPS = 16;
-    // Create's tracks use rusty brown rails over stone-grey sleepers.
-    private static final Color RAIL_COLOR = new Color(0x8A6A4A);
-    private static final Color SLEEPER_COLOR = new Color(0x8A8A8A);
+    private static final int ALPHA_STEPS = 64;
+    // Dominant opaque colours sampled from Create's standard_track.png:
+    // brown/rust rail pixels and stone-grey sleeper pixels.
+    private static final Color[] RAIL_COLORS = {
+            new Color(0x7A5E50), new Color(0x8A6A5A), new Color(0x6A4F45), new Color(0x92705D)
+    };
+    private static final Color[] SLEEPER_COLORS = {
+            new Color(0x8A8A8A), new Color(0x7E7E86), new Color(0x959595), new Color(0x6E6E76)
+    };
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static int createoddities$lastTotalNodes = -1;
@@ -346,7 +351,8 @@ public final class DistantHorizonsTrackLod {
             double maxX = Math.max(ax, bx) + RAIL_HALF_WIDTH;
             double minZ = Math.min(az, bz) - RAIL_HALF_WIDTH;
             double maxZ = Math.max(az, bz) + RAIL_HALF_WIDTH;
-            createoddities$addBox(chunks, minX, maxX, minY, maxY, minZ, maxZ, RAIL_COLOR,
+            createoddities$addBox(chunks, minX, maxX, minY, maxY, minZ, maxZ,
+                    createoddities$paletteColor(RAIL_COLORS, ax, az, minY),
                     EDhApiBlockMaterial.METAL);
         }
     }
@@ -363,8 +369,16 @@ public final class DistantHorizonsTrackLod {
                     x - SLEEPER_HALF_WIDTH, x + SLEEPER_HALF_WIDTH,
                     center.y + SLEEPER_BOTTOM, center.y + SLEEPER_TOP,
                     z - SLEEPER_HALF_WIDTH, z + SLEEPER_HALF_WIDTH,
-                    SLEEPER_COLOR, EDhApiBlockMaterial.STONE);
+                    createoddities$paletteColor(SLEEPER_COLORS, x, z, center.y),
+                    EDhApiBlockMaterial.STONE);
         }
+    }
+
+    private static Color createoddities$paletteColor(Color[] palette, double x, double z, double y) {
+        long hash = Math.round(x * 8.0) * 73856093L
+                ^ Math.round(z * 8.0) * 19349663L
+                ^ Math.round(y * 8.0) * 83492791L;
+        return palette[(int) Math.floorMod(hash, palette.length)];
     }
 
     private static void createoddities$addBox(Map<Long, ChunkBoxes> chunks,
@@ -384,22 +398,23 @@ public final class DistantHorizonsTrackLod {
 
     private static void createoddities$updateActive(Minecraft mc, ClientLevel level, LocalPlayer player) {
         int renderDistance = mc.options.getEffectiveRenderDistance();
-        double fadeStart = renderDistance * 16.0;
-        double fadeEnd = fadeStart + FADE_DISTANCE;
+        double fadeEnd = renderDistance * 16.0;
+        double fadeStart = fadeEnd - FADE_DISTANCE;
 
         for (LodGroup group : createoddities$groups) {
-            boolean loaded = level.getChunkSource().getChunkNow(group.chunkX, group.chunkZ) != null;
             double minX = group.chunkX * (double) CHUNK_SIZE;
             double minZ = group.chunkZ * (double) CHUNK_SIZE;
             double dx = createoddities$distanceToInterval(player.getX(), minX, minX + CHUNK_SIZE);
             double dz = createoddities$distanceToInterval(player.getZ(), minZ, minZ + CHUNK_SIZE);
             double distance = Math.sqrt(dx * dx + dz * dz);
             double fade = Mth.clamp((distance - fadeStart) / (fadeEnd - fadeStart), 0.0, 1.0);
+            // Smoothstep makes the LOD match the fading vanilla track more naturally.
+            fade = fade * fade * (3.0 - 2.0 * fade);
             int alphaStep = (int) Math.round(fade * ALPHA_STEPS);
             if (alphaStep != group.alphaStep) {
                 createoddities$applyAlpha(group, alphaStep);
             }
-            group.group.setActive(!loaded && alphaStep > 0);
+            group.group.setActive(alphaStep > 0);
         }
     }
 
