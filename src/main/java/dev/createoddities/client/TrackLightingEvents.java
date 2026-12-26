@@ -1,5 +1,6 @@
 package dev.createoddities.client;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 
@@ -21,6 +22,7 @@ public final class TrackLightingEvents {
     private static final Set<ChunkPos> LOAD_SETTLE = ConcurrentHashMap.newKeySet();
     private static volatile long loadSettleDeadlineNanos;
     private static final long LOAD_SETTLE_DELAY_NANOS = 150_000_000L;
+    private static final int SETTLE_CHUNKS_PER_TICK = 8;
 
     private TrackLightingEvents() {
     }
@@ -57,13 +59,36 @@ public final class TrackLightingEvents {
         if (deadline == 0L || System.nanoTime() < deadline) {
             return;
         }
-        loadSettleDeadlineNanos = 0L;
         if (LOAD_SETTLE.isEmpty()) {
+            loadSettleDeadlineNanos = 0L;
             return;
         }
-        STRAIGHT_DIRTY.addAll(LOAD_SETTLE);
-        CURVE_DIRTY.addAll(LOAD_SETTLE);
-        LOAD_SETTLE.clear();
+        var player = Minecraft.getInstance().player;
+        int playerChunkX = player != null ? player.getBlockX() >> 4 : 0;
+        int playerChunkZ = player != null ? player.getBlockZ() >> 4 : 0;
+        for (int i = 0; i < SETTLE_CHUNKS_PER_TICK && !LOAD_SETTLE.isEmpty(); i++) {
+            ChunkPos nearest = null;
+            long nearestDistance = Long.MAX_VALUE;
+            for (ChunkPos chunk : LOAD_SETTLE) {
+                long dx = chunk.x - playerChunkX;
+                long dz = chunk.z - playerChunkZ;
+                long distance = dx * dx + dz * dz;
+                if (distance < nearestDistance) {
+                    nearestDistance = distance;
+                    nearest = chunk;
+                }
+            }
+            if (nearest == null || !LOAD_SETTLE.remove(nearest)) {
+                break;
+            }
+            STRAIGHT_DIRTY.add(nearest);
+            CURVE_DIRTY.add(nearest);
+        }
+        if (LOAD_SETTLE.isEmpty()) {
+            loadSettleDeadlineNanos = 0L;
+        }
+        // Keep the already-expired deadline so the remaining chunks are
+        // drained on subsequent ticks without adding another full delay.
     }
 
     public static Set<ChunkPos> drainStraight() {
