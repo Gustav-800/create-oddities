@@ -91,7 +91,7 @@ public final class ShadedVertexConsumer implements VertexConsumer {
             return;
         }
         float shade = shadeForNormal(normalX, normalY, normalZ);
-        delegate.setColor(scale(red, shade), scale(green, shade), scale(blue, shade), alpha);
+        delegate.setColor(scale(red, shade), scale(green, shade), scale(blue, shade), alpha & 0xFF);
         colorSent = true;
     }
 
@@ -102,7 +102,10 @@ public final class ShadedVertexConsumer implements VertexConsumer {
     }
 
     private static int scale(int channel, float shade) {
-        return Math.max(0, Math.min(255, Math.round(channel * shade)));
+        // DefaultSuperByteBuffer passes color channels from signed bytes. A
+        // white channel (255) therefore arrives as -1; treat it as unsigned.
+        int unsigned = channel & 0xFF;
+        return Math.max(0, Math.min(255, Math.round(unsigned * shade)));
     }
 
     private static float shadeForNormal(float x, float y, float z) {
