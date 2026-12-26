@@ -146,6 +146,13 @@ public final class OdditiesClientEvents {
             createoddities$lastTrackSuppressionActive = trackSuppressionActive;
             LOGGER.info("Track suppression diag: tick changed active={}", trackSuppressionActive);
             Minecraft mc = Minecraft.getInstance();
+            if (trackSuppressionActive) {
+                // Tracks may have been laid while this feature was disabled;
+                // Create's version or chunk events are not guaranteed to make
+                // our cache aware of the re-enable transition.
+                TrackGraphCurveRenderer.invalidateGeometry();
+                TrackGraphStraightRenderer.invalidateGeometry();
+            }
             if (mc.levelRenderer != null) {
                 mc.levelRenderer.allChanged();
             }
