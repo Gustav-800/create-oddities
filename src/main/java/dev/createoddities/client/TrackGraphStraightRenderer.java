@@ -168,7 +168,8 @@ public final class TrackGraphStraightRenderer {
      * Draws the same VBO meshes from inside Distant Horizons' generic-object
      * render pass, while DH's framebuffer and depth buffer are bound.
      */
-    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos, Frustum frustum) {
+    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos,
+                                      Matrix4f clipFromWorld) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null
@@ -193,7 +194,7 @@ public final class TrackGraphStraightRenderer {
                 continue;
             }
             if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr
-                    && (frustum == null || frustum.isVisible(mesh.bounds))) {
+                    && (clipFromWorld == null || FarTrackCuller.isVisible(clipFromWorld, mesh.bounds))) {
                 visible.add(mesh);
             }
         }
