@@ -12,12 +12,11 @@ import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackShape;
 import dev.createoddities.config.OdditiesConfig;
 import dev.createoddities.content.track.LongTrainTrackBlock;
-import net.createmod.catnip.render.DefaultSuperRenderTypeBuffer;
-import net.createmod.catnip.render.SuperRenderTypeBuffer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -80,7 +79,7 @@ public final class TrackGraphStraightRenderer {
         double maxDistanceSqr = maxDistance * maxDistance;
 
         PoseStack ms = event.getPoseStack();
-        SuperRenderTypeBuffer buffer = DefaultSuperRenderTypeBuffer.getInstance();
+        MultiBufferSource.BufferSource buffer = mc.renderBuffers().bufferSource();
         boolean rendered = false;
         int unloadedEdges = 0;
         int inRangeEdges = 0;
@@ -120,7 +119,7 @@ public final class TrackGraphStraightRenderer {
         if (rendered) {
             RenderSystem.enableDepthTest();
             RenderSystem.depthMask(true);
-            buffer.draw();
+            buffer.endBatch();
         }
     }
 

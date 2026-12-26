@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 190288 bytes |
-| SHA-256 | `12498389478909B7840AE71CF02B4486F82937C9794312EAFFED6C0D91BB8223` |
+| Size | 190297 bytes |
+| SHA-256 | `B2FC50040568868B3C60BF2CB22A85CDA068308EE85A3FFC212F484D03C94E93` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -16,6 +16,7 @@
 - Far static tracks and curve segments are bounded by DH render distance; unloaded models use full-sky lighting
 - DH native track exclusion uses block IDs (matching DH defaults); tag-based exclusion was removed after it turned out to re-enable native tracks
 - Far static/curve draws explicitly enable depth test and depth mask
+- Static far models now submit through vanilla MultiBufferSource.BufferSource instead of the shared Catnip buffer
 
 ## 0.3.2 in-game verification (2026-12-26)
 
