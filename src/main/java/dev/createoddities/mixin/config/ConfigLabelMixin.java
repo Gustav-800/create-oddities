@@ -1,5 +1,6 @@
 package dev.createoddities.mixin.config;
 
+import dev.createoddities.config.ConfigTranslationKeys;
 import net.createmod.catnip.config.ui.ConfigScreen;
 import net.createmod.catnip.config.ui.ConfigScreenList.LabeledEntry;
 import net.createmod.catnip.gui.element.TextStencilElement;
@@ -9,6 +10,9 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Translate only Create Oddities entries in Create's native config screen.
@@ -29,35 +33,30 @@ public abstract class ConfigLabelMixin {
         translate(name);
     }
 
+    @Inject(method = "getLabelTooltip", at = @At("RETURN"), cancellable = true, remap = false)
+    private void createoddities$translateTooltipTitle(CallbackInfoReturnable<List<Component>> cir) {
+        if (!"create_oddities".equals(ConfigScreen.modID)) {
+            return;
+        }
+        List<Component> tooltip = cir.getReturnValue();
+        if (tooltip == null || tooltip.isEmpty()) {
+            return;
+        }
+        String key = ConfigTranslationKeys.keyFor(tooltip.get(0).getString());
+        if (key != null) {
+            ArrayList<Component> copy = new ArrayList<>(tooltip);
+            copy.set(0, Component.translatable(key));
+            cir.setReturnValue(copy);
+        }
+    }
+
     private void translate(String name) {
         if (!"create_oddities".equals(ConfigScreen.modID)) {
             return;
         }
-        String key = translationKeyFor(name);
+        String key = ConfigTranslationKeys.keyFor(name);
         if (key != null) {
             label.withText(Component.translatable(key));
         }
-    }
-
-    public static String translationKeyFor(String name) {
-        return switch (name) {
-            case "Speed Display" -> "create_oddities.config.modules.speed_display";
-            case "Typewriter Keyguard" -> "create_oddities.config.modules.typewriter_keyguard";
-            case "Default Unit" -> "create_oddities.config.modules.speed_display.default_unit";
-            case "Distant Horizons Track LOD", "Distant Horizons Track Lod" ->
-                    "create_oddities.config.modules.distant_horizons_track_lod";
-            case "Cable Blueprint" -> "create_oddities.config.modules.cable_blueprint";
-            case "Fence Encased Shaft" -> "create_oddities.config.modules.fence_encased_shaft";
-            case "Wrench Track Removal", "Wrench Continuous Track Removal" ->
-                    "create_oddities.config.modules.wrench_track_removal";
-            case "METERS_PER_SECOND", "Meters Per Second" ->
-                    "create_oddities.config.modules.speed_display.unit.METERS_PER_SECOND";
-            case "KILOMETERS_PER_HOUR", "Kilometers Per Hour" ->
-                    "create_oddities.config.modules.speed_display.unit.KILOMETERS_PER_HOUR";
-            case "KNOTS", "Knots" ->
-                    "create_oddities.config.modules.speed_display.unit.KNOTS";
-            case "Enabled" -> "create_oddities.config.enabled";
-            default -> null;
-        };
     }
 }
