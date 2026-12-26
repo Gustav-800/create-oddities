@@ -150,6 +150,9 @@ public final class TrackGraphCurveRenderer {
         type.setupRenderState();
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
+            // ShaderInstance caches lastProgramId statically; DH changes GL
+            // program outside RenderSystem, so force a real glUseProgram.
+            shader.clear();
             for (CurveMesh mesh : visible) {
                 Matrix4f modelView = new Matrix4f(baseModelView);
                 modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
@@ -200,6 +203,9 @@ public final class TrackGraphCurveRenderer {
         DistantHorizonsTrackHook.applyDepthStateForDh();
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
+            // ShaderInstance caches lastProgramId statically; DH changes GL
+            // program outside RenderSystem, so force a real glUseProgram.
+            shader.clear();
             for (CurveMesh mesh : visible) {
                 Matrix4f modelView = new Matrix4f(baseModelView);
                 modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
