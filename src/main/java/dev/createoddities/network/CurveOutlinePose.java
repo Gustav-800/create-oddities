@@ -5,5 +5,6 @@ package dev.createoddities.network;
  * world-space position and the two axis rotations returned by
  * TrackRenderer.getModelAngles(normal, tangent).
  */
-public record CurveOutlinePose(float x, float y, float z, float angleX, float angleY) {
+public record CurveOutlinePose(float x, float y, float z, float angleX, float angleY,
+                               boolean keepTransverse) {
 }

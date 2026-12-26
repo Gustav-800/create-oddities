@@ -93,7 +93,7 @@ public final class WrenchSelectionOutlineRenderer {
                     ms.translate(0.5, 0.0, 0.5);
                     ms.mulPose(Axis.YP.rotation(LongTrainTrackBlock.getOutlineRotation(state)));
                     ms.translate(-0.5, 0.0, -0.5);
-                    renderShapeLocal(ms, lines, LongTrainTrackBlock.getOutlineShape());
+                    renderShapeLocal(ms, lines, LongTrainTrackBlock.getOutlineShape(), true);
                 } else {
                     renderCreateTrackShape(ms, lines, state.getValue(TrackBlock.SHAPE));
                 }
@@ -141,7 +141,7 @@ public final class WrenchSelectionOutlineRenderer {
             ms.mulPose(Axis.YP.rotation(outline.angleY()));
             ms.mulPose(Axis.XP.rotation(outline.angleX()));
             ms.translate(-0.5, -0.125, -0.5);
-            renderShapeLocal(ms, quads, CURVE_TRACK_SHAPE);
+            renderShapeLocal(ms, quads, CURVE_TRACK_SHAPE, outline.keepTransverse());
             ms.popPose();
         }
     }
@@ -155,35 +155,43 @@ public final class WrenchSelectionOutlineRenderer {
         float angle45 = Mth.PI / 4;
         TransformStack<?> msr = TransformStack.of(ms);
         if (shape == TrackShape.XO || shape == TrackShape.CR_NDX || shape == TrackShape.CR_PDX) {
-            renderShapeLocal(ms, lines, AllShapes.TRACK_ORTHO.get(Direction.EAST));
+            renderShapeLocal(ms, lines, AllShapes.TRACK_ORTHO.get(Direction.EAST), true);
         } else if (shape == TrackShape.ZO || shape == TrackShape.CR_NDZ || shape == TrackShape.CR_PDZ) {
-            renderShapeLocal(ms, lines, AllShapes.TRACK_ORTHO.get(Direction.SOUTH));
+            renderShapeLocal(ms, lines, AllShapes.TRACK_ORTHO.get(Direction.SOUTH), true);
         }
         if (shape == TrackShape.PD || shape == TrackShape.CR_PDX || shape == TrackShape.CR_PDZ) {
             msr.rotateCentered(angle45, Direction.UP);
-            renderShapeLocal(ms, lines, LONG_ORTHO);
+            renderShapeLocal(ms, lines, LONG_ORTHO, true);
         } else if (shape == TrackShape.ND || shape == TrackShape.CR_NDX || shape == TrackShape.CR_NDZ) {
             msr.rotateCentered((float) (-Math.PI / 4), Direction.UP);
-            renderShapeLocal(ms, lines, LONG_ORTHO);
+            renderShapeLocal(ms, lines, LONG_ORTHO, true);
         }
         if (shape == TrackShape.CR_O) {
-            renderShapeLocal(ms, lines, AllShapes.TRACK_CROSS);
+            renderShapeLocal(ms, lines, AllShapes.TRACK_CROSS, true);
         } else if (shape == TrackShape.CR_D) {
             msr.rotateCentered(angle45, Direction.UP);
-            renderShapeLocal(ms, lines, LONG_CROSS);
+            renderShapeLocal(ms, lines, LONG_CROSS, true);
         }
         if (shape == TrackShape.AE || shape == TrackShape.AN || shape == TrackShape.AW || shape == TrackShape.AS) {
             msr.translate(0, 1, 0);
             msr.rotateCentered(Mth.PI - AngleHelper.rad(shape.getModelRotation()), Direction.UP);
             msr.rotateX(angle45);
             msr.translate(0, -3 / 16f, 1 / 16f);
-            renderShapeLocal(ms, lines, LONG_ORTHO);
+            renderShapeLocal(ms, lines, LONG_ORTHO, true);
         }
     }
 
-    private static void renderShapeLocal(PoseStack ms, VertexConsumer quads, VoxelShape shape) {
+    private static void renderShapeLocal(PoseStack ms, VertexConsumer quads, VoxelShape shape,
+                                         boolean includeTransverse) {
         Matrix4f transform = ms.last().pose();
         shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
+            double dx = Math.abs(x2 - x1);
+            double dz = Math.abs(z2 - z1);
+            // Local X is cross-track: drop repeated horizontal rungs between
+            // frames, while the first/last frame keeps its closing crossbars.
+            if (!includeTransverse && dx > dz && dx > 1.0E-6) {
+                return;
+            }
             Vector3f a = transform.transformPosition((float) x1, (float) y1, (float) z1, new Vector3f());
             Vector3f b = transform.transformPosition((float) x2, (float) y2, (float) z2, new Vector3f());
             drawThickLine(quads, a, b);

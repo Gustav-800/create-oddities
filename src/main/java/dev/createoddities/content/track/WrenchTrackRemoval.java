@@ -258,6 +258,7 @@ public final class WrenchTrackRemoval {
         }
         int count = Math.min(lut.length - 2, 512);
         for (int i = 0; i < count; i++) {
+            boolean keepTransverse = i == 0 || i == count - 1;
             double t0 = lut[i] * i / (float) n;
             double t1 = lut[i + 1] * (i + 1) / (float) n;
             double t2 = lut[i + 2] * (i + 2) / (float) n;
@@ -268,7 +269,7 @@ public final class WrenchTrackRemoval {
             Vec3 angles = TrackRenderer.getModelAngles(curve.getNormal(t1), delta);
             outlines.add(new CurveOutlinePose(
                     (float) position.x, (float) position.y, (float) position.z,
-                    (float) angles.x, (float) angles.y));
+                    (float) angles.x, (float) angles.y, keepTransverse));
         }
     }
 
