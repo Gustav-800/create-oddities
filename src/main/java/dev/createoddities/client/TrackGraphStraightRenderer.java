@@ -1,5 +1,6 @@
 package dev.createoddities.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.CreateClient;
 import com.simibubi.create.content.trains.graph.TrackEdge;
@@ -117,6 +118,8 @@ public final class TrackGraphStraightRenderer {
         }
 
         if (rendered) {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
             buffer.draw();
         }
     }

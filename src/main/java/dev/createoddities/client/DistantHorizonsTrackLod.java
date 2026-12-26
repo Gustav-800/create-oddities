@@ -2,6 +2,7 @@ package dev.createoddities.client;
 
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.rendering.EDhApiBlockMaterial;
+import com.seibel.distanthorizons.api.enums.rendering.EDhApiRendererMode;
 import com.seibel.distanthorizons.api.interfaces.render.IDhApiCustomRenderRegister;
 import com.seibel.distanthorizons.api.interfaces.render.IDhApiRenderableBoxGroup;
 import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
@@ -137,6 +138,11 @@ public final class DistantHorizonsTrackLod {
                     .getValue())) {
                 return false;
             }
+            if (DhApi.Delayed.configs.graphics()
+                    .renderingMode()
+                    .getValue() == EDhApiRendererMode.DISABLED) {
+                return false;
+            }
             return getLodRenderDistanceBlocks() > 0;
         } catch (Throwable ignored) {
             return false;
@@ -163,19 +169,16 @@ public final class DistantHorizonsTrackLod {
                 return;
             }
 
-            // DH's ignoredRenderBlockCsv is matched against block TAGS, not
-            // block IDs. All Create-family tracks are collected into
-            // create:tracks, including addon tracks.
-            Set<String> trackTags = new LinkedHashSet<>();
-            trackTags.add("create:tracks");
+            // DH's ignoredRenderBlockCsv contains block resource locations
+            // (the same format as its default minecraft:barrier entries).
+            Set<String> trackIds = new LinkedHashSet<>();
             for (Block block : BuiltInRegistries.BLOCK) {
                 if (block instanceof TrackBlock) {
-                    block.defaultBlockState()
-                            .getTags()
-                            .map(tag -> tag.location().toString())
-                            .filter(id -> id.endsWith(":tracks"))
-                            .forEach(trackTags::add);
+                    trackIds.add(BuiltInRegistries.BLOCK.getKey(block).toString());
                 }
+            }
+            if (trackIds.isEmpty()) {
+                return;
             }
 
             Class<?> cullingClass = Class.forName(
@@ -197,7 +200,7 @@ public final class DistantHorizonsTrackLod {
                 }
             }
 
-            boolean changed = wanted ? entries.addAll(trackTags) : entries.removeAll(trackTags);
+            boolean changed = wanted ? entries.addAll(trackIds) : entries.removeAll(trackIds);
             if (changed) {
                 setWithoutSaving.invoke(csvEntry, String.join(",", entries));
                 Class<?> wrapperClass = Class.forName(
@@ -208,7 +211,7 @@ public final class DistantHorizonsTrackLod {
             }
             createoddities$nativeExclusionSynced = true;
             createoddities$nativeExclusionWanted = wanted;
-            LOGGER.info("Distant Horizons native track exclusion: enabled={} tags={}", wanted, trackTags);
+            LOGGER.info("Distant Horizons native track exclusion: enabled={} blockIds={}", wanted, trackIds);
             if (!createoddities$renderCacheCleared) {
                 clearDhRenderCache();
             }

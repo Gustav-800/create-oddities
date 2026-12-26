@@ -1,5 +1,6 @@
 package dev.createoddities.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simibubi.create.AllPartialModels;
@@ -124,6 +125,8 @@ public final class TrackGraphCurveRenderer {
         }
 
         if (rendered) {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
             buffer.draw();
         }
     }
