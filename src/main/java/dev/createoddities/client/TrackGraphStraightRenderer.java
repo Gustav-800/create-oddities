@@ -104,7 +104,7 @@ public final class TrackGraphStraightRenderer {
         Frustum frustum = event.getFrustum();
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
-        int viewChunks = mc.options.getEffectiveRenderDistance();
+        int viewChunks = Math.max(1, mc.options.getEffectiveRenderDistance() - 2);
         int cameraChunkX = (int) Math.floor(cameraPos.x) >> 4;
         int cameraChunkZ = (int) Math.floor(cameraPos.z) >> 4;
 
@@ -114,9 +114,9 @@ public final class TrackGraphStraightRenderer {
             int chunkZ = mesh.origin.getZ() >> 4;
             boolean inVanillaView = Math.abs(chunkX - cameraChunkX) <= viewChunks
                     && Math.abs(chunkZ - cameraChunkZ) <= viewChunks;
-            // Loaded vanilla chunks inside the normal render distance keep
-            // their normal models. Every other chunk is filled by the far
-            // path: loaded-but-beyond-view chunks used to leave a visible gap.
+            // Keep two chunks of overlap inside the normal render distance so
+            // the far path crossfades/overlaps with Create's normal models, the
+            // same seam strategy used by curves. Deeper chunks stay vanilla.
             if (inVanillaView && createoddities$chunkLoaded(level, mesh.origin)) {
                 continue;
             }

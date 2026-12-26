@@ -12,10 +12,12 @@ import com.simibubi.create.content.trains.track.TrackBlockEntity;
 import com.simibubi.create.content.trains.track.TrackShape;
 import dev.createoddities.CreateOddities;
 import dev.createoddities.config.OdditiesServerConfig;
+import dev.createoddities.network.WrenchSelectionSync;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -34,6 +36,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -91,13 +95,17 @@ public final class WrenchTrackRemoval {
         Selection current = SELECTIONS.get(player.getUUID());
         if (current == null || current.second() != null
                 || !level.dimension().equals(current.dimension())) {
-            SELECTIONS.put(player.getUUID(), new Selection(level.dimension(), pos, null));
+            Selection selection = new Selection(level.dimension(), pos, null);
+            SELECTIONS.put(player.getUUID(), selection);
             createoddities$tell(player, "first");
+            createoddities$sendPreview(level, player, selection);
         } else if (current.first().equals(pos)) {
             createoddities$tell(player, "same");
         } else {
-            SELECTIONS.put(player.getUUID(), new Selection(level.dimension(), current.first(), pos));
+            Selection selection = new Selection(level.dimension(), current.first(), pos);
+            SELECTIONS.put(player.getUUID(), selection);
             createoddities$tell(player, "second");
+            createoddities$sendPreview(level, player, selection);
         }
     }
 
@@ -110,15 +118,11 @@ public final class WrenchTrackRemoval {
             return;
         }
         ServerPlayer player = (ServerPlayer) event.getEntity();
-        if (!player.isShiftKeyDown()) {
-            return;
-        }
         Selection selection = SELECTIONS.get(player.getUUID());
         if (selection == null) {
             return;
         }
 
-        // Only the sneak-right-click in air commits the removal.
         BlockHitResult target = level.clip(new ClipContext(player.getEyePosition(),
                 player.getEyePosition().add(player.getLookAngle().scale(player.blockInteractionRange())),
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
@@ -128,6 +132,12 @@ public final class WrenchTrackRemoval {
 
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
+        if (!player.isShiftKeyDown()) {
+            SELECTIONS.remove(player.getUUID());
+            createoddities$sendClear(level, player);
+            createoddities$tell(player, "exited");
+            return;
+        }
         if (!level.dimension().equals(selection.dimension()) || selection.second() == null) {
             createoddities$tell(player, "incomplete");
             return;
@@ -154,6 +164,7 @@ public final class WrenchTrackRemoval {
 
         int removedBlocks = createoddities$execute(level, player, plan);
         SELECTIONS.remove(player.getUUID());
+        createoddities$sendClear(level, player);
         player.displayClientMessage(Component.translatable(MESSAGE_PREFIX + "removed", removedBlocks)
                 .withStyle(ChatFormatting.GREEN), true);
     }
@@ -163,11 +174,28 @@ public final class WrenchTrackRemoval {
         SELECTIONS.remove(event.getEntity().getUUID());
     }
 
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        Selection selection = SELECTIONS.get(player.getUUID());
+        if (selection == null) {
+            return;
+        }
+        if (!OdditiesServerConfig.isWrenchTrackRemovalEnabled()
+                || !player.level().dimension().equals(selection.dimension())
+                || !(player.getMainHandItem().getItem() instanceof WrenchItem)) {
+            SELECTIONS.remove(player.getUUID());
+            if (player.level() instanceof ServerLevel level) {
+                createoddities$sendClear(level, player);
+            }
+            createoddities$tell(player, "exited");
+        }
+    }
+
     private static boolean createoddities$isAlignedTrack(BlockState state) {
         if (!(state.getBlock() instanceof TrackBlock)) {
-            return false;
-        }
-        if (state.hasProperty(TrackBlock.HAS_BE) && state.getValue(TrackBlock.HAS_BE)) {
             return false;
         }
         if (!state.hasProperty(TrackBlock.SHAPE)) {
@@ -179,6 +207,46 @@ public final class WrenchTrackRemoval {
 
     private static void createoddities$tell(ServerPlayer player, String key) {
         player.displayClientMessage(Component.translatable(MESSAGE_PREFIX + key), true);
+    }
+
+    private static void createoddities$sendPreview(ServerLevel level, ServerPlayer player, Selection selection) {
+        List<BlockPos> blocks = new ArrayList<>();
+        List<BlockPos> curvePoints = new ArrayList<>();
+        if (selection.second() != null) {
+            RemovalPlan plan = createoddities$findRemovalPlan(level, selection.first(), selection.second());
+            if (plan != null) {
+                blocks.addAll(plan.blocks);
+                for (BezierConnection curve : plan.curves.values()) {
+                    createoddities$addCurveHighlightPoints(curve, curvePoints);
+                }
+            }
+        }
+        if (blocks.isEmpty()) {
+            blocks.add(selection.first());
+            if (selection.second() != null) {
+                blocks.add(selection.second());
+            }
+        }
+        PacketDistributor.sendToPlayer(player,
+                new WrenchSelectionSync(level.dimension().location(), selection.first(), selection.second(),
+                        List.copyOf(blocks), List.copyOf(curvePoints)));
+    }
+
+    private static void createoddities$sendClear(ServerLevel level, ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player,
+                new WrenchSelectionSync(level.dimension().location(), null, null, List.of(), List.of()));
+    }
+
+    private static void createoddities$addCurveHighlightPoints(BezierConnection curve, List<BlockPos> points) {
+        Vec3 origin = Vec3.atLowerCornerOf(curve.bePositions.getFirst());
+        int segmentCount = Math.max(1, curve.getSegmentCount());
+        int stride = Math.max(1, segmentCount / 48);
+        int index = 0;
+        for (BezierConnection.Segment segment : curve) {
+            if (index++ % stride == 0) {
+                points.add(BlockPos.containing(segment.position.add(origin)));
+            }
+        }
     }
 
     private static int createoddities$execute(ServerLevel level, ServerPlayer player, RemovalPlan plan) {
