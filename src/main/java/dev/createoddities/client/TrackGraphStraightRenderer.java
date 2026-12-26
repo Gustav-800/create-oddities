@@ -128,7 +128,10 @@ public final class TrackGraphStraightRenderer {
         if (length < 1.0E-4) {
             return;
         }
-        Vec3 lateral = new Vec3(-direction.z, 0, direction.x).normalize();
+        // Match BezierConnection's lateral vector: faceNormal (up) cross
+        // direction. The opposite sign makes getModelAngles return roll=180°
+        // and flips the tie/rail models below the track.
+        Vec3 lateral = new Vec3(direction.z, 0, -direction.x).normalize();
         TrackMaterial.TrackModelHolder modelHolder = edge.material
                 .getModelHolder();
         BlockState air = Blocks.AIR.defaultBlockState();
