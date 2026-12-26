@@ -172,6 +172,9 @@ public final class TrackGraphStraightRenderer {
      * render pass, while DH's framebuffer and depth buffer are bound.
      */
     public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos) {
+        // DIAGNOSTIC: temporarily skip far aligned VBOs to identify DH-native or custom source.
+        if (true) return;
+
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null
