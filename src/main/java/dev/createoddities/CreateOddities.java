@@ -14,7 +14,10 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 
@@ -52,7 +55,19 @@ public final class CreateOddities {
     private static void onBuildCreativeTabs(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey().location()
                 .equals(ResourceLocation.fromNamespaceAndPath("create", "base"))) {
-            event.accept(OdditiesBlocks.LONG_TRAIN_TRACK_ITEM.get());
+            ItemStack longTrack = new ItemStack(OdditiesBlocks.LONG_TRAIN_TRACK_ITEM.get());
+            ItemStack createTrack = new ItemStack(BuiltInRegistries.ITEM.get(
+                    ResourceLocation.fromNamespaceAndPath("create", "track")));
+            if (!createTrack.isEmpty()) {
+                try {
+                    event.insertAfter(createTrack, longTrack,
+                            CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+                    return;
+                } catch (IllegalArgumentException ignored) {
+                    // Fall back to appending if Create's entry is unavailable.
+                }
+            }
+            event.accept(longTrack);
         }
     }
 }

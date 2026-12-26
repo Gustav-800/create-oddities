@@ -283,17 +283,7 @@ public final class TrackGraphCurveRenderer {
 
     private static void createoddities$refreshDirtyChunks(ClientLevel level) {
         Set<ChunkPos> dirty = TrackLightingEvents.drainCurve();
-        if (dirty.isEmpty() || createoddities$cachedCurves.isEmpty()) {
-            return;
-        }
-        boolean intersects = false;
-        for (CurveMesh mesh : createoddities$cachedCurves) {
-            if (dirty.contains(mesh.chunk)) {
-                intersects = true;
-                break;
-            }
-        }
-        if (!intersects) {
+        if (dirty.isEmpty()) {
             return;
         }
         List<CurveMesh> updated = new ArrayList<>(createoddities$cachedCurves.size() + 16);

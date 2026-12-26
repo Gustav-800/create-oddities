@@ -277,17 +277,7 @@ public final class TrackGraphStraightRenderer {
 
     private static void createoddities$refreshDirtyChunks(ClientLevel level) {
         Set<ChunkPos> dirty = TrackLightingEvents.drainStraight();
-        if (dirty.isEmpty() || createoddities$cachedMeshes.isEmpty()) {
-            return;
-        }
-        boolean intersects = false;
-        for (Mesh mesh : createoddities$cachedMeshes) {
-            if (dirty.contains(mesh.chunk)) {
-                intersects = true;
-                break;
-            }
-        }
-        if (!intersects) {
+        if (dirty.isEmpty()) {
             return;
         }
         List<Mesh> updated = new ArrayList<>(createoddities$cachedMeshes.size() + 16);

@@ -4,12 +4,15 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.simibubi.create.AllTags;
+import com.simibubi.create.content.trains.track.TrackBlock;
 import com.simibubi.create.content.trains.track.TrackBlockOutline;
 import dev.createoddities.CreateOddities;
 import dev.createoddities.content.fence.FenceEncasedShaftRenderer;
 import dev.createoddities.content.fence.OdditiesBlocks;
 import dev.createoddities.content.track.LongTrainTrackBlock;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -26,6 +29,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import org.slf4j.Logger;
@@ -107,10 +111,34 @@ public final class OdditiesClientEvents {
         TrackGraphStraightRenderer.invalidateGeometry();
     }
 
+    private static long createoddities$pendingTrackGeometryRebuildNanos;
+    private static final long TRACK_GEOMETRY_REBUILD_DELAY_NANOS = 1_500_000_000L;
+
+    @SubscribeEvent
+    public static void onChunkLoad(ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ClientLevel)) {
+            return;
+        }
+        for (LevelChunkSection section : event.getChunk().getSections()) {
+            if (!section.hasOnlyAir()
+                    && section.maybeHas(state -> state.getBlock() instanceof TrackBlock)) {
+                createoddities$pendingTrackGeometryRebuildNanos =
+                        System.nanoTime() + TRACK_GEOMETRY_REBUILD_DELAY_NANOS;
+                return;
+            }
+        }
+    }
+
     private static boolean createoddities$lastTrackSuppressionActive;
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        long pendingRebuild = createoddities$pendingTrackGeometryRebuildNanos;
+        if (pendingRebuild != 0L && System.nanoTime() >= pendingRebuild) {
+            createoddities$pendingTrackGeometryRebuildNanos = 0L;
+            TrackGraphCurveRenderer.invalidateGeometry();
+            TrackGraphStraightRenderer.invalidateGeometry();
+        }
         boolean trackSuppressionActive = ModList.get().isLoaded("distanthorizons")
                 && DistantHorizonsTrackLod.isFarRenderingEnabled();
         TrackRenderSuppression.setFarActive(trackSuppressionActive);
