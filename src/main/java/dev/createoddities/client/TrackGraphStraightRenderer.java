@@ -48,8 +48,10 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Unified custom renderer for aligned/static Create tracks.
@@ -73,6 +75,9 @@ public final class TrackGraphStraightRenderer {
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static int createoddities$cachedLoadedChunks = -1;
     private static long createoddities$rebuildAfterNanos;
+    private static List<BlockPos> createoddities$lightSamples = List.of();
+    private static long createoddities$lightHash;
+    private static long createoddities$lastLightCheckNanos;
     private static List<Mesh> createoddities$cachedMeshes = List.of();
     private static int createoddities$cachedChains;
     private static int createoddities$cachedBlocks;
@@ -99,6 +104,7 @@ public final class TrackGraphStraightRenderer {
         if (!farActive) {
             return;
         }
+        createoddities$refreshLightingIfChanged(level);
 
         if (createoddities$geometryDirty) {
             createoddities$closeCachedMeshes();
@@ -171,6 +177,7 @@ public final class TrackGraphStraightRenderer {
                 || !ModList.get().isLoaded("distanthorizons")) {
             return;
         }
+        createoddities$refreshLightingIfChanged(level);
         if (createoddities$geometryDirty) {
             createoddities$closeCachedMeshes();
             createoddities$cachedVersion = Integer.MIN_VALUE;
@@ -251,6 +258,28 @@ public final class TrackGraphStraightRenderer {
         return light == 0 ? LightTexture.FULL_SKY : light;
     }
 
+    private static long createoddities$computeLightHash(ClientLevel level, List<BlockPos> samples) {
+        long hash = 1125899906842597L;
+        for (BlockPos position : samples) {
+            hash = 31L * hash + (createoddities$light(level, position) ^ position.asLong());
+        }
+        return hash;
+    }
+
+    private static void createoddities$refreshLightingIfChanged(ClientLevel level) {
+        long now = System.nanoTime();
+        if (now - createoddities$lastLightCheckNanos < 250_000_000L
+                || createoddities$lightSamples.isEmpty()) {
+            return;
+        }
+        createoddities$lastLightCheckNanos = now;
+        long hash = createoddities$computeLightHash(level, createoddities$lightSamples);
+        if (hash != createoddities$lightHash) {
+            createoddities$lightHash = hash;
+            createoddities$geometryDirty = true;
+        }
+    }
+
     private static void createoddities$refreshCache(ClientLevel level) {
         int version = CreateClient.RAILWAYS.version;
         int loadedChunks = level.getChunkSource().getLoadedChunksCount();
@@ -272,6 +301,7 @@ public final class TrackGraphStraightRenderer {
         Map<String, Integer> stateCounts = new LinkedHashMap<>();
         Map<ChunkPos, List<StraightBlock>> longBlocksByChunk = new LinkedHashMap<>();
         List<Mesh> meshes = new ArrayList<>();
+        Set<BlockPos> lightSamples = new LinkedHashSet<>();
         int chains = 0;
 
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
@@ -305,7 +335,7 @@ public final class TrackGraphStraightRenderer {
                     boolean longTrack = materialBlock instanceof LongTrainTrackBlock;
                     if (!longTrack) {
                         List<Mesh> chainMeshes = createoddities$bakeChain(level, start, end, edge,
-                                node.getNormal(), other.getNormal());
+                                node.getNormal(), other.getNormal(), lightSamples);
                         meshes.addAll(chainMeshes);
                     }
 
@@ -341,9 +371,13 @@ public final class TrackGraphStraightRenderer {
             }
         }
 
+        lightSamples.addAll(uniqueBlocks.keySet());
         createoddities$cachedMeshes = meshes;
         createoddities$cachedChains = chains;
         createoddities$cachedBlocks = uniqueBlocks.size();
+        createoddities$lightSamples = new ArrayList<>(lightSamples);
+        createoddities$lightHash = createoddities$computeLightHash(level, createoddities$lightSamples);
+        createoddities$lastLightCheckNanos = System.nanoTime();
         LOGGER.info("Aligned track meshes baked: chains={} blocks={} meshes={} states={}",
                 chains, uniqueBlocks.size(), meshes.size(), stateCounts);
     }
@@ -354,7 +388,7 @@ public final class TrackGraphStraightRenderer {
      * generated segment is a straight track, not a curved one.
      */
     private static List<Mesh> createoddities$bakeChain(ClientLevel level, Vec3 start, Vec3 end, TrackEdge edge,
-                                                         Vec3 startNormal, Vec3 endNormal) {
+                                                         Vec3 startNormal, Vec3 endNormal, Set<BlockPos> lightSamples) {
         Vec3 delta = end.subtract(start);
         double length = delta.length();
         if (length < 1.0E-4) {
@@ -385,13 +419,15 @@ public final class TrackGraphStraightRenderer {
             BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
             PoseStack ms = new PoseStack();
             for (int i : group.getValue()) {
-                int light = createoddities$light(level, segments.lightPosition[i].offset(origin));
+                BlockPos lightPosition = segments.lightPosition[i].offset(origin);
+                lightSamples.add(lightPosition);
+                int light = createoddities$light(level, lightPosition);
                 CachedBuffers.partial(holder.tie(), air)
                         .disableDiffuse()
                         .mulPose(segments.tieTransform[i].pose())
                         .mulNormal(segments.tieTransform[i].normal())
                         .light(light)
-                        .renderInto(ms, new StaticShadeVertexConsumer(builder));
+                        .renderInto(ms, new StaticShadeVertexConsumer(builder, "aligned.tie"));
                 for (boolean first : Iterate.trueAndFalse) {
                     PoseStack.Pose transform = segments.railTransforms[i].get(first);
                     CachedBuffers.partial(first ? holder.leftSegment() : holder.rightSegment(), air)
@@ -399,7 +435,7 @@ public final class TrackGraphStraightRenderer {
                             .mulPose(transform.pose())
                             .mulNormal(transform.normal())
                             .light(light)
-                            .renderInto(ms, new StaticShadeVertexConsumer(builder));
+                            .renderInto(ms, new StaticShadeVertexConsumer(builder, "aligned.rail"));
                 }
             }
             MeshData mesh = builder.build();

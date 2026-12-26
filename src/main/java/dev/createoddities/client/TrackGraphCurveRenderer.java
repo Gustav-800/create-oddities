@@ -36,8 +36,10 @@ import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_BOTTOM;
 import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_MIDDLE;
@@ -62,6 +64,9 @@ public final class TrackGraphCurveRenderer {
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static int createoddities$cachedLoadedChunks = -1;
     private static long createoddities$rebuildAfterNanos;
+    private static List<BlockPos> createoddities$lightSamples = List.of();
+    private static long createoddities$lightHash;
+    private static long createoddities$lastLightCheckNanos;
     private static List<CurveMesh> createoddities$cachedCurves = List.of();
     private static volatile boolean createoddities$geometryDirty;
 
@@ -112,6 +117,7 @@ public final class TrackGraphCurveRenderer {
             createoddities$cachedVersion = Integer.MIN_VALUE;
             createoddities$geometryDirty = false;
         }
+        createoddities$refreshLightingIfChanged(level);
         createoddities$refreshCache(level);
         if (createoddities$cachedCurves.isEmpty()) {
             return;
@@ -177,6 +183,7 @@ public final class TrackGraphCurveRenderer {
             createoddities$cachedVersion = Integer.MIN_VALUE;
             createoddities$geometryDirty = false;
         }
+        createoddities$refreshLightingIfChanged(level);
         createoddities$refreshCache(level);
         if (createoddities$cachedCurves.isEmpty()) {
             return;
@@ -249,6 +256,28 @@ public final class TrackGraphCurveRenderer {
         return level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null;
     }
 
+    private static long createoddities$computeLightHash(ClientLevel level, List<BlockPos> samples) {
+        long hash = 1125899906842597L;
+        for (BlockPos position : samples) {
+            hash = 31L * hash + (createoddities$light(level, position) ^ position.asLong());
+        }
+        return hash;
+    }
+
+    private static void createoddities$refreshLightingIfChanged(ClientLevel level) {
+        long now = System.nanoTime();
+        if (now - createoddities$lastLightCheckNanos < 250_000_000L
+                || createoddities$lightSamples.isEmpty()) {
+            return;
+        }
+        createoddities$lastLightCheckNanos = now;
+        long hash = createoddities$computeLightHash(level, createoddities$lightSamples);
+        if (hash != createoddities$lightHash) {
+            createoddities$lightHash = hash;
+            createoddities$geometryDirty = true;
+        }
+    }
+
     private static void createoddities$refreshCache(ClientLevel level) {
         int version = CreateClient.RAILWAYS.version;
         int loadedChunks = level.getChunkSource().getLoadedChunksCount();
@@ -267,13 +296,17 @@ public final class TrackGraphCurveRenderer {
         createoddities$cachedLoadedChunks = loadedChunks;
         createoddities$rebuildAfterNanos = changed ? now + 1_000_000_000L : 0L;
         List<CurveMesh> curves = new ArrayList<>();
+        Set<BlockPos> lightSamples = new LinkedHashSet<>();
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             graph.invalidateBounds();
             for (BezierConnection curve : graph.getBounds(level).beziers) {
-                curves.addAll(CurveMesh.bake(curve, level));
+                curves.addAll(CurveMesh.bake(curve, level, lightSamples));
             }
         }
         createoddities$cachedCurves = curves;
+        createoddities$lightSamples = new ArrayList<>(lightSamples);
+        createoddities$lightHash = createoddities$computeLightHash(level, createoddities$lightSamples);
+        createoddities$lastLightCheckNanos = System.nanoTime();
         LOGGER.info("Track curve meshes baked: curves={} segments={}",
                 curves.size(), curves.stream().mapToInt(mesh -> mesh.segments).sum());
     }
@@ -297,7 +330,7 @@ public final class TrackGraphCurveRenderer {
             this.segments = segments;
         }
 
-        private static List<CurveMesh> bake(BezierConnection curve, Level level) {
+        private static List<CurveMesh> bake(BezierConnection curve, Level level, Set<BlockPos> lightSamples) {
             BlockPos origin = curve.bePositions.getFirst();
             BlockState air = Blocks.AIR.defaultBlockState();
             TrackMaterial.TrackModelHolder modelHolder = curve.getMaterial().getModelHolder();
@@ -315,13 +348,14 @@ public final class TrackGraphCurveRenderer {
                 PoseStack ms = new PoseStack();
                 for (int i : group.getValue()) {
                     BlockPos lightPosition = segments.lightPosition[i].offset(origin);
+                    lightSamples.add(lightPosition);
                     int light = createoddities$light(level, lightPosition);
                     CachedBuffers.partial(modelHolder.tie(), air)
                             .disableDiffuse()
                             .mulPose(segments.tieTransform[i].pose())
                             .mulNormal(segments.tieTransform[i].normal())
                             .light(light)
-                            .renderInto(ms, new StaticShadeVertexConsumer(builder));
+                            .renderInto(ms, new StaticShadeVertexConsumer(builder, "curve.tie"));
                     for (boolean first : Iterate.trueAndFalse) {
                         PoseStack.Pose transform = segments.railTransforms[i].get(first);
                         CachedBuffers.partial(first ? modelHolder.leftSegment() : modelHolder.rightSegment(), air)
@@ -329,7 +363,7 @@ public final class TrackGraphCurveRenderer {
                                 .mulPose(transform.pose())
                                 .mulNormal(transform.normal())
                                 .light(light)
-                                .renderInto(ms, new StaticShadeVertexConsumer(builder));
+                                .renderInto(ms, new StaticShadeVertexConsumer(builder, "curve.rail"));
                     }
                 }
                 MeshData mesh = builder.build();
@@ -356,7 +390,9 @@ public final class TrackGraphCurveRenderer {
                     BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
                     PoseStack ms = new PoseStack();
                     for (int i : group.getValue()) {
-                        int light = createoddities$light(level, girders.lightPosition[i].offset(origin));
+                        BlockPos lightPosition = girders.lightPosition[i].offset(origin);
+                        lightSamples.add(lightPosition);
+                        int light = createoddities$light(level, lightPosition);
                         for (boolean first : Iterate.trueAndFalse) {
                             PoseStack.Pose beamTransform = girders.beams[i].get(first);
                             CachedBuffers.partial(GIRDER_SEGMENT_MIDDLE, air)
@@ -364,7 +400,7 @@ public final class TrackGraphCurveRenderer {
                                     .mulPose(beamTransform.pose())
                                     .mulNormal(beamTransform.normal())
                                     .light(light)
-                                    .renderInto(ms, new StaticShadeVertexConsumer(builder));
+                                    .renderInto(ms, new StaticShadeVertexConsumer(builder, "curve.girder"));
                             for (boolean top : Iterate.trueAndFalse) {
                                 PoseStack.Pose beamCapTransform = girders.beamCaps[i].get(top).get(first);
                                 CachedBuffers.partial(top ? GIRDER_SEGMENT_TOP : GIRDER_SEGMENT_BOTTOM, air)
@@ -372,7 +408,7 @@ public final class TrackGraphCurveRenderer {
                                         .mulPose(beamCapTransform.pose())
                                         .mulNormal(beamCapTransform.normal())
                                         .light(light)
-                                        .renderInto(ms, new StaticShadeVertexConsumer(builder));
+                                        .renderInto(ms, new StaticShadeVertexConsumer(builder, "curve.girder.cap"));
                             }
                         }
                     }
