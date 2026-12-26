@@ -92,7 +92,7 @@ public final class TrackGraphCurveRenderer {
             return;
         }
         if (!ModList.get().isLoaded("distanthorizons")
-                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+                || !ModList.get().isLoaded("distanthorizons")) {
             return;
         }
         if (DistantHorizonsTrackHook.hasRenderedThisFrame()) {
@@ -165,8 +165,7 @@ public final class TrackGraphCurveRenderer {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null
-                || !ModList.get().isLoaded("distanthorizons")
-                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+                || !ModList.get().isLoaded("distanthorizons")) {
             return;
         }
         if (createoddities$geometryDirty) {

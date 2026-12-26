@@ -170,7 +170,7 @@ public final class TrackGraphStraightRenderer {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null
-                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+                || !ModList.get().isLoaded("distanthorizons")) {
             return;
         }
         if (createoddities$geometryDirty) {

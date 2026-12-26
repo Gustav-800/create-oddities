@@ -3,7 +3,7 @@ package dev.createoddities.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.rendering.EDhApiRenderPass;
-import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeGenericRenderCleanupEvent;
+import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeGenericRenderSetupEvent;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiEventParam;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam;
 import net.minecraft.client.Minecraft;
@@ -30,6 +30,7 @@ public final class DistantHorizonsTrackHook {
     private static volatile long lastRenderNanos;
     private static boolean registered;
     private static boolean loggedFailure;
+    private static boolean loggedCallback;
 
     private DistantHorizonsTrackHook() {
     }
@@ -43,14 +44,15 @@ public final class DistantHorizonsTrackHook {
             return;
         }
         try {
-            DhApi.events.bind(DhApiBeforeGenericRenderCleanupEvent.class,
-                    new DhApiBeforeGenericRenderCleanupEvent() {
+            DhApi.events.bind(DhApiBeforeGenericRenderSetupEvent.class,
+                    new DhApiBeforeGenericRenderSetupEvent() {
                         @Override
-                        public void beforeCleanup(DhApiEventParam<DhApiRenderParam> event) {
+                        public void beforeSetup(DhApiEventParam<DhApiRenderParam> event) {
                             renderTracks(event.value);
                         }
                     });
             registered = true;
+            LOGGER.info("Distant Horizons track hook registered");
         } catch (Throwable throwable) {
             if (!loggedFailure) {
                 loggedFailure = true;
@@ -74,8 +76,13 @@ public final class DistantHorizonsTrackHook {
     private static void renderTracks(DhApiRenderParam parameter) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (level == null || mc.player == null
-                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+        if (!loggedCallback) {
+            loggedCallback = true;
+            LOGGER.info("Distant Horizons track hook callback: level={} player={} far={} pass={}",
+                    level != null, mc.player != null,
+                    DistantHorizonsTrackLod.isFarRenderingEnabled(), parameter.renderPass);
+        }
+        if (level == null || mc.player == null) {
             return;
         }
         try {
