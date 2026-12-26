@@ -157,8 +157,6 @@ public final class TrackGraphStraightRenderer {
             }
             VertexBuffer.unbind();
         }
-        type.clearRenderState();
-
         long now = System.currentTimeMillis();
         if (now - createoddities$lastLogMs >= 5000L) {
             createoddities$lastLogMs = now;
@@ -166,6 +164,7 @@ public final class TrackGraphStraightRenderer {
                     createoddities$cachedChains, createoddities$cachedBlocks, visible.size(),
                     RenderSystem.getShaderTexture(2));
         }
+        type.clearRenderState();
     }
 
     /**
@@ -223,13 +222,13 @@ public final class TrackGraphStraightRenderer {
             }
             VertexBuffer.unbind();
         }
-        type.clearRenderState();
         long diagNow = System.currentTimeMillis();
         if (diagNow - createoddities$lastFarDiagMs >= 5000L) {
             createoddities$lastFarDiagMs = diagNow;
             LOGGER.info("Aligned track renderer far: meshes={} lightmapTex={} shader={}",
                     visible.size(), RenderSystem.getShaderTexture(2), shader == null ? -1 : shader.getId());
         }
+        type.clearRenderState();
         // ShaderInstance caches the last bound program id. We changed the raw
         // program inside DH and restore it afterwards, so invalidate the cache
         // on the actual shader object before handing control back.

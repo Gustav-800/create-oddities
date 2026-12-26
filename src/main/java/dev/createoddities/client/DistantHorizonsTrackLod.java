@@ -161,13 +161,8 @@ public final class DistantHorizonsTrackLod {
                 return;
             }
             boolean wanted = OdditiesConfig.isDistantHorizonsTrackLodEnabled();
-            if (createoddities$nativeExclusionSynced
-                    && createoddities$nativeExclusionWanted == wanted) {
-                if (!createoddities$renderCacheCleared) {
-                    clearDhRenderCache();
-                }
-                return;
-            }
+            boolean firstSync = !createoddities$nativeExclusionSynced
+                    || createoddities$nativeExclusionWanted != wanted;
 
             // DH's ignoredRenderBlockCsv contains block resource locations
             // (the same format as its default minecraft:barrier entries).
@@ -211,7 +206,10 @@ public final class DistantHorizonsTrackLod {
             }
             createoddities$nativeExclusionSynced = true;
             createoddities$nativeExclusionWanted = wanted;
-            LOGGER.info("Distant Horizons native track exclusion: enabled={} blockIds={}", wanted, trackIds);
+            if (changed || firstSync) {
+                LOGGER.info("Distant Horizons native track exclusion: enabled={} changed={} blockIds={}",
+                        wanted, changed, trackIds);
+            }
             if (!createoddities$renderCacheCleared) {
                 clearDhRenderCache();
             }
