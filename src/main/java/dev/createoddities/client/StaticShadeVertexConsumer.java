@@ -1,13 +1,6 @@
 package dev.createoddities.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
-
 /**
  * Applies a camera-independent Minecraft block-model shade while baking
  * partial models into a static VBO.
@@ -20,11 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * world-space Direction shade here instead.</p>
  */
 public final class StaticShadeVertexConsumer implements VertexConsumer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
-    private static final Map<String, AtomicInteger> DIAG_LOGGED = new ConcurrentHashMap<>();
-
     private final VertexConsumer delegate;
-    private final String label;
     private int red;
     private int green;
     private int blue;
@@ -36,9 +25,8 @@ public final class StaticShadeVertexConsumer implements VertexConsumer {
     private float normalY;
     private float normalZ;
 
-    public StaticShadeVertexConsumer(VertexConsumer delegate, String label) {
+    public StaticShadeVertexConsumer(VertexConsumer delegate) {
         this.delegate = delegate;
-        this.label = label;
     }
 
     @Override
@@ -107,12 +95,6 @@ public final class StaticShadeVertexConsumer implements VertexConsumer {
         int outRed = scale(red, shade);
         int outGreen = scale(green, shade);
         int outBlue = scale(blue, shade);
-        AtomicInteger count = DIAG_LOGGED.computeIfAbsent(label, key -> new AtomicInteger());
-        if (count.incrementAndGet() <= 24) {
-            LOGGER.info("Static shade diag: model={} in=({},{},{}) normal=({},{},{}) shade={} out=({},{},{})",
-                    label, red & 0xFF, green & 0xFF, blue & 0xFF, normalX, normalY, normalZ,
-                    shade, outRed, outGreen, outBlue);
-        }
         // Catnip's buffer stores colors as signed bytes. White (255) arrives
         // as -1, so always interpret the channel as unsigned before scaling.
         delegate.setColor(outRed, outGreen, outBlue, alpha & 0xFF);

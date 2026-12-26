@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.createoddities.CreateOddities;
 import dev.createoddities.network.WrenchSelectionState;
 import com.simibubi.create.content.equipment.wrench.WrenchItem;
+import dev.createoddities.network.CurveOutlineBox;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -60,7 +61,7 @@ public final class WrenchSelectionOutlineRenderer {
         WrenchSelectionState.Snapshot snapshot = WrenchSelectionState.snapshot();
         if (snapshot.dimension() == null
                 || !snapshot.dimension().equals(level.dimension().location())
-                || (snapshot.blocks().isEmpty() && snapshot.curveLeft().isEmpty())) {
+                || (snapshot.blocks().isEmpty() && snapshot.curveBoxes().isEmpty())) {
             return;
         }
 
@@ -93,12 +94,12 @@ public final class WrenchSelectionOutlineRenderer {
             LevelRenderer.renderLineBox(ms, lines, new AABB(pos).inflate(0.06),
                     1.0F, 0.12F, 0.12F, 1.0F);
         }
-        renderCurveRails(ms, lines, snapshot.curveLeft(), snapshot.curveRight(), snapshot.curveGroups());
+        renderCurveBoxes(ms, lines, snapshot.curveBoxes());
         ms.popPose();
 
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
-        RenderSystem.lineWidth(3.0F);
+        RenderSystem.lineWidth(4.0F);
         buffer.endBatch(RenderType.lines());
         RenderSystem.lineWidth(1.0F);
         RenderSystem.depthMask(true);
@@ -119,27 +120,30 @@ public final class WrenchSelectionOutlineRenderer {
         }
     }
 
-    private static void renderCurveRails(PoseStack ms, VertexConsumer lines,
-                                         List<BlockPos> left, List<BlockPos> right, List<Integer> groups) {
-        int offset = 0;
-        for (Integer group : groups) {
-            int count = Math.min(group, left.size() - offset);
-            count = Math.min(count, right.size() - offset);
-            for (int i = 0; i < count; i++) {
-                BlockPos l = left.get(offset + i);
-                BlockPos r = right.get(offset + i);
-                drawLine(ms, lines, center(l), center(r));
-                if (i > 0) {
-                    drawLine(ms, lines, center(left.get(offset + i - 1)), center(l));
-                    drawLine(ms, lines, center(right.get(offset + i - 1)), center(r));
+    private static void renderCurveBoxes(PoseStack ms, VertexConsumer lines, List<CurveOutlineBox> boxes) {
+        Vec3[] corners = new Vec3[8];
+        for (CurveOutlineBox box : boxes) {
+            for (int i = 0; i < 8; i++) {
+                double sx = (i & 1) == 0 ? -1.0 : 1.0;
+                double sy = (i & 2) == 0 ? -1.0 : 1.0;
+                double sz = (i & 4) == 0 ? -1.0 : 1.0;
+                corners[i] = new Vec3(
+                        box.centerX() + sx * box.axisXx() + sy * box.axisYx() + sz * box.axisZx(),
+                        box.centerY() + sx * box.axisXy() + sy * box.axisYy() + sz * box.axisZy(),
+                        box.centerZ() + sx * box.axisXz() + sy * box.axisYz() + sz * box.axisZz());
+            }
+            for (int i = 0; i < 8; i++) {
+                if ((i & 1) == 0) {
+                    drawLine(ms, lines, corners[i], corners[i | 1]);
+                }
+                if ((i & 2) == 0) {
+                    drawLine(ms, lines, corners[i], corners[i | 2]);
+                }
+                if ((i & 4) == 0) {
+                    drawLine(ms, lines, corners[i], corners[i | 4]);
                 }
             }
-            offset += count;
         }
-    }
-
-    private static Vec3 center(BlockPos pos) {
-        return new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
     }
 
     private static void drawLine(PoseStack ms, VertexConsumer lines, Vec3 a, Vec3 b) {

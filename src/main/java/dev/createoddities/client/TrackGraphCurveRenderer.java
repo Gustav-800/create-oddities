@@ -66,6 +66,8 @@ public final class TrackGraphCurveRenderer {
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static int createoddities$cachedLoadedChunks = -1;
     private static List<CurveMesh> createoddities$cachedCurves = List.of();
+    private static final List<CurveMesh> createoddities$visibleScratch = new ArrayList<>();
+    private static final Matrix4f createoddities$modelViewScratch = new Matrix4f();
     private static Map<ChunkPos, Set<BezierConnection>> createoddities$curveSourcesByChunk = Map.of();
     private static volatile boolean createoddities$geometryDirty;
 
@@ -126,7 +128,8 @@ public final class TrackGraphCurveRenderer {
         Vec3 cameraPos = camera.getPosition();
         Frustum frustum = event.getFrustum();
 
-        List<CurveMesh> visible = new ArrayList<>();
+        List<CurveMesh> visible = createoddities$visibleScratch;
+        visible.clear();
         for (CurveMesh mesh : createoddities$cachedCurves) {
             if (!chunkReady(level, mesh.chunk)) {
                 continue;
@@ -158,7 +161,7 @@ public final class TrackGraphCurveRenderer {
             // program outside RenderSystem, so force a real glUseProgram.
             shader.clear();
             for (CurveMesh mesh : visible) {
-                Matrix4f modelView = new Matrix4f(baseModelView);
+                Matrix4f modelView = createoddities$modelViewScratch.set(baseModelView);
                 modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
                         mesh.origin.getY() - (float) cameraPos.y,
                         mesh.origin.getZ() - (float) cameraPos.z);
@@ -196,7 +199,8 @@ public final class TrackGraphCurveRenderer {
         }
         double maxDistance = getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
-        List<CurveMesh> visible = new ArrayList<>();
+        List<CurveMesh> visible = createoddities$visibleScratch;
+        visible.clear();
         for (CurveMesh mesh : createoddities$cachedCurves) {
             if (chunkReady(level, mesh.chunk)) {
                 continue;
@@ -220,7 +224,7 @@ public final class TrackGraphCurveRenderer {
             // program outside RenderSystem, so force a real glUseProgram.
             shader.clear();
             for (CurveMesh mesh : visible) {
-                Matrix4f modelView = new Matrix4f(baseModelView);
+                Matrix4f modelView = createoddities$modelViewScratch.set(baseModelView);
                 modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
                         mesh.origin.getY() - (float) cameraPos.y,
                         mesh.origin.getZ() - (float) cameraPos.z);
@@ -392,7 +396,7 @@ public final class TrackGraphCurveRenderer {
                             .mulPose(segments.tieTransform[i].pose())
                             .mulNormal(segments.tieTransform[i].normal())
                             .light(light)
-                            .renderInto(ms, new StaticShadeVertexConsumer(builder, "curve.tie"));
+                            .renderInto(ms, new StaticShadeVertexConsumer(builder));
                     for (boolean first : Iterate.trueAndFalse) {
                         PoseStack.Pose transform = segments.railTransforms[i].get(first);
                         CachedBuffers.partial(first ? modelHolder.leftSegment() : modelHolder.rightSegment(), air)
@@ -400,7 +404,7 @@ public final class TrackGraphCurveRenderer {
                                 .mulPose(transform.pose())
                                 .mulNormal(transform.normal())
                                 .light(light)
-                                .renderInto(ms, new StaticShadeVertexConsumer(builder, "curve.rail"));
+                                .renderInto(ms, new StaticShadeVertexConsumer(builder));
                     }
                 }
                 MeshData mesh = builder.build();
@@ -439,7 +443,7 @@ public final class TrackGraphCurveRenderer {
                                     .mulPose(beamTransform.pose())
                                     .mulNormal(beamTransform.normal())
                                     .light(light)
-                                    .renderInto(ms, new StaticShadeVertexConsumer(builder, "curve.girder"));
+                                    .renderInto(ms, new StaticShadeVertexConsumer(builder));
                             for (boolean top : Iterate.trueAndFalse) {
                                 PoseStack.Pose beamCapTransform = girders.beamCaps[i].get(top).get(first);
                                 CachedBuffers.partial(top ? GIRDER_SEGMENT_TOP : GIRDER_SEGMENT_BOTTOM, air)
@@ -447,7 +451,7 @@ public final class TrackGraphCurveRenderer {
                                         .mulPose(beamCapTransform.pose())
                                         .mulNormal(beamCapTransform.normal())
                                         .light(light)
-                                        .renderInto(ms, new StaticShadeVertexConsumer(builder, "curve.girder.cap"));
+                                        .renderInto(ms, new StaticShadeVertexConsumer(builder));
                             }
                         }
                     }

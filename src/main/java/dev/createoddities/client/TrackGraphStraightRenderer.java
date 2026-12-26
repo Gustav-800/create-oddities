@@ -78,6 +78,8 @@ public final class TrackGraphStraightRenderer {
     private static Map<ChunkPos, List<StraightBlock>> createoddities$longBlocksByChunk = Map.of();
     private static Map<ChunkPos, List<ChainSource>> createoddities$chainSourcesByChunk = Map.of();
     private static List<Mesh> createoddities$cachedMeshes = List.of();
+    private static final List<Mesh> createoddities$visibleScratch = new ArrayList<>();
+    private static final Matrix4f createoddities$modelViewScratch = new Matrix4f();
     private static int createoddities$cachedChains;
     private static int createoddities$cachedBlocks;
     private static volatile boolean createoddities$geometryDirty;
@@ -118,7 +120,8 @@ public final class TrackGraphStraightRenderer {
         Vec3 cameraPos = camera.getPosition();
         Frustum frustum = event.getFrustum();
 
-        List<Mesh> visible = new ArrayList<>();
+        List<Mesh> visible = createoddities$visibleScratch;
+        visible.clear();
         for (Mesh mesh : createoddities$cachedMeshes) {
             if (!createoddities$chunkReady(level, mesh.chunk)) {
                 continue;
@@ -145,7 +148,7 @@ public final class TrackGraphStraightRenderer {
             // program outside RenderSystem, so force a real glUseProgram.
             shader.clear();
             for (Mesh mesh : visible) {
-                Matrix4f modelView = new Matrix4f(baseModelView);
+                Matrix4f modelView = createoddities$modelViewScratch.set(baseModelView);
                 modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
                         mesh.origin.getY() - (float) cameraPos.y,
                         mesh.origin.getZ() - (float) cameraPos.z);
@@ -188,7 +191,8 @@ public final class TrackGraphStraightRenderer {
         }
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
-        List<Mesh> visible = new ArrayList<>();
+        List<Mesh> visible = createoddities$visibleScratch;
+        visible.clear();
         for (Mesh mesh : createoddities$cachedMeshes) {
             if (createoddities$chunkReady(level, mesh.chunk)) {
                 continue;
@@ -212,7 +216,7 @@ public final class TrackGraphStraightRenderer {
             // program outside RenderSystem, so force a real glUseProgram.
             shader.clear();
             for (Mesh mesh : visible) {
-                Matrix4f modelView = new Matrix4f(baseModelView);
+                Matrix4f modelView = createoddities$modelViewScratch.set(baseModelView);
                 modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
                         mesh.origin.getY() - (float) cameraPos.y,
                         mesh.origin.getZ() - (float) cameraPos.z);
@@ -474,7 +478,7 @@ public final class TrackGraphStraightRenderer {
                         .mulPose(segments.tieTransform[i].pose())
                         .mulNormal(segments.tieTransform[i].normal())
                         .light(light)
-                        .renderInto(ms, new StaticShadeVertexConsumer(builder, "aligned.tie"));
+                        .renderInto(ms, new StaticShadeVertexConsumer(builder));
                 for (boolean first : Iterate.trueAndFalse) {
                     PoseStack.Pose transform = segments.railTransforms[i].get(first);
                     CachedBuffers.partial(first ? holder.leftSegment() : holder.rightSegment(), air)
@@ -482,7 +486,7 @@ public final class TrackGraphStraightRenderer {
                             .mulPose(transform.pose())
                             .mulNormal(transform.normal())
                             .light(light)
-                            .renderInto(ms, new StaticShadeVertexConsumer(builder, "aligned.rail"));
+                            .renderInto(ms, new StaticShadeVertexConsumer(builder));
                 }
             }
             MeshData mesh = builder.build();
@@ -549,7 +553,7 @@ public final class TrackGraphStraightRenderer {
                 minX + 18.0, maxY + 3.0, minZ + 18.0);
         RenderType type = RenderType.cutoutMipped();
         BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-        StaticShadeVertexConsumer shaped = new StaticShadeVertexConsumer(builder, "long.train");
+        StaticShadeVertexConsumer shaped = new StaticShadeVertexConsumer(builder);
         MultiBufferSource source = renderType -> shaped;
         PoseStack ms = new PoseStack();
         TrackRenderSuppression.beginBake();

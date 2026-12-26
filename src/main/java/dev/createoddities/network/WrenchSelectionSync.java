@@ -18,7 +18,7 @@ import java.util.List;
  */
 public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, BlockPos second,
                                   List<BlockPos> blocks, List<Integer> blockStates,
-                                  List<BlockPos> curveLeft, List<BlockPos> curveRight, List<Integer> curveGroups)
+                                  List<CurveOutlineBox> curveBoxes)
         implements CustomPacketPayload {
     public static final Type<WrenchSelectionSync> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(CreateOddities.MODID, "wrench_selection"));
@@ -31,9 +31,21 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         writeOptionalPos(buf, payload.second);
         writePosList(buf, payload.blocks);
         writeIntList(buf, payload.blockStates);
-        writePosList(buf, payload.curveLeft);
-        writePosList(buf, payload.curveRight);
-        writeIntList(buf, payload.curveGroups);
+        buf.writeVarInt(payload.curveBoxes.size());
+        for (CurveOutlineBox box : payload.curveBoxes) {
+            buf.writeFloat(box.centerX());
+            buf.writeFloat(box.centerY());
+            buf.writeFloat(box.centerZ());
+            buf.writeFloat(box.axisXx());
+            buf.writeFloat(box.axisXy());
+            buf.writeFloat(box.axisXz());
+            buf.writeFloat(box.axisYx());
+            buf.writeFloat(box.axisYy());
+            buf.writeFloat(box.axisYz());
+            buf.writeFloat(box.axisZx());
+            buf.writeFloat(box.axisZy());
+            buf.writeFloat(box.axisZz());
+        }
     }
 
     private static WrenchSelectionSync decode(RegistryFriendlyByteBuf buf) {
@@ -42,11 +54,20 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         BlockPos second = readOptionalPos(buf);
         List<BlockPos> blocks = readPosList(buf);
         List<Integer> blockStates = readIntList(buf);
-        List<BlockPos> curveLeft = readPosList(buf);
-        List<BlockPos> curveRight = readPosList(buf);
-        List<Integer> curveGroups = readIntList(buf);
+        int boxCount = buf.readVarInt();
+        if (boxCount < 0 || boxCount > 20000) {
+            throw new IllegalArgumentException("Invalid curve outline box count " + boxCount);
+        }
+        List<CurveOutlineBox> curveBoxes = new ArrayList<>(boxCount);
+        for (int i = 0; i < boxCount; i++) {
+            curveBoxes.add(new CurveOutlineBox(
+                    buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                    buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                    buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                    buf.readFloat(), buf.readFloat(), buf.readFloat()));
+        }
         return new WrenchSelectionSync(dimension, first, second, blocks, blockStates,
-                curveLeft, curveRight, curveGroups);
+                List.copyOf(curveBoxes));
     }
 
     private static void writeOptionalPos(FriendlyByteBuf buf, BlockPos pos) {
