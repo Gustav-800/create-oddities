@@ -6,7 +6,6 @@ import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.content.fence.FenceEncasedShaftHandler;
 import dev.createoddities.content.fence.OdditiesBlocks;
 import dev.createoddities.content.track.TrackPlacementChunkLoader;
-import dev.createoddities.content.track.TrackLegacyGraphHealer;
 import dev.createoddities.module.ModuleManager;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
@@ -39,7 +38,6 @@ public final class CreateOddities {
                 FenceEncasedShaftHandler::onRightClick);
         NeoForge.EVENT_BUS.addListener(TrackPlacementChunkLoader::onServerTick);
         NeoForge.EVENT_BUS.addListener(TrackPlacementChunkLoader::onServerStopped);
-        NeoForge.EVENT_BUS.register(TrackLegacyGraphHealer.class);
         modEventBus.addListener(CreateOddities::onBuildCreativeTabs);
         modContainer.registerConfig(ModConfig.Type.COMMON, OdditiesCommonConfig.SPEC);
         modContainer.registerConfig(ModConfig.Type.SERVER, OdditiesServerConfig.SPEC);
