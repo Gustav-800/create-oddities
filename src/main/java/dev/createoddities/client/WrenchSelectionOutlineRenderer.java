@@ -52,6 +52,7 @@ import java.util.Map;
 public final class WrenchSelectionOutlineRenderer {
     private static final float HALF_THICKNESS = 0.5F / 16.0F;
     private static final float CURVE_TIE_RAISE = 3.0F / 16.0F;
+    private static final float FRAME_DOWN_EXTRA = 2.0F / 16.0F;
     private static final PoseStack IDENTITY_STACK = new PoseStack();
     private static final PoseStack.Pose IDENTITY_POSE = IDENTITY_STACK.last();
 
@@ -166,6 +167,9 @@ public final class WrenchSelectionOutlineRenderer {
                 Vector3f base = new Vector3f(center)
                         .add(sx * ax.x, sx * ax.y, sx * ax.z)
                         .add(sy * ay.x, sy * ay.y, sy * ay.z);
+                if (sy < 0.0F) {
+                    base.y -= FRAME_DOWN_EXTRA;
+                }
                 back[i] = new Vector3f(base).sub(az);
                 forward[i] = new Vector3f(base).add(az);
                 drawThickLine(quads, back[i], forward[i]);
@@ -237,6 +241,7 @@ public final class WrenchSelectionOutlineRenderer {
                                          int transverseMode, boolean longitudinalIsX,
                                          float innerX, float innerZ, double centerX, double centerZ) {
         Matrix4f transform = ms.last().pose();
+        double shapeMinY = shape.bounds().minY;
         shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
             double dx = Math.abs(x2 - x1);
             double dy = Math.abs(y2 - y1);
@@ -254,6 +259,12 @@ public final class WrenchSelectionOutlineRenderer {
             }
             Vector3f a = transform.transformPosition((float) x1, (float) y1, (float) z1, new Vector3f());
             Vector3f b = transform.transformPosition((float) x2, (float) y2, (float) z2, new Vector3f());
+            if (Math.abs(y1 - shapeMinY) < 1.0E-4) {
+                a.y -= FRAME_DOWN_EXTRA;
+            }
+            if (Math.abs(y2 - shapeMinY) < 1.0E-4) {
+                b.y -= FRAME_DOWN_EXTRA;
+            }
             if (nonLongitudinal && transverseMode == 2) {
                 float midX = (a.x + b.x) * 0.5F - (float) centerX;
                 float midZ = (a.z + b.z) * 0.5F - (float) centerZ;
