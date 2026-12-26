@@ -75,8 +75,7 @@ public final class DistantHorizonsTrackHook {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null
-                || !DistantHorizonsTrackLod.isFarRenderingEnabled()
-                || parameter.renderPass == EDhApiRenderPass.TRANSPARENT) {
+                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             return;
         }
         try {
