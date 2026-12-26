@@ -176,7 +176,7 @@ public final class TrackGraphCurveRenderer {
         type.clearRenderState();
     }
 
-    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos) {
+    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos, Frustum frustum) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null
@@ -200,7 +200,8 @@ public final class TrackGraphCurveRenderer {
             if (chunkReady(level, mesh.chunk)) {
                 continue;
             }
-            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
+            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr
+                    && (frustum == null || frustum.isVisible(mesh.bounds))) {
                 visible.add(mesh);
             }
         }
