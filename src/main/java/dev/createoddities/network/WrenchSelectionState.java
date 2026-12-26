@@ -34,7 +34,7 @@ public final class WrenchSelectionState {
                            List<BlockPos> blocks, List<Integer> blockStates,
                            List<Integer> blockOutlineModes,
                            List<Float> blockInnerX, List<Float> blockInnerZ,
-                           List<CurveOutlinePose> curveOutlines) {
+                           List<CurveOutlineBox> curveOutlines) {
         public static Snapshot empty() {
             return new Snapshot(null, null, null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         }

@@ -13,7 +13,7 @@ import com.simibubi.create.content.trains.track.TrackRenderer;
 import com.simibubi.create.content.trains.track.TrackShape;
 import dev.createoddities.CreateOddities;
 import dev.createoddities.config.OdditiesServerConfig;
-import dev.createoddities.network.CurveOutlinePose;
+import dev.createoddities.network.CurveOutlineBox;
 import dev.createoddities.network.WrenchSelectionSync;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -40,6 +40,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -213,8 +215,9 @@ public final class WrenchTrackRemoval {
 
     private static void createoddities$sendPreview(ServerLevel level, ServerPlayer player, Selection selection) {
         List<BlockPos> blocks = new ArrayList<>();
-        List<CurveOutlinePose> curveOutlines = new ArrayList<>();
+        List<CurveOutlineBox> curveOutlines = new ArrayList<>();
         List<BezierConnection> removalCurves = new ArrayList<>();
+        boolean singleSelection = selection.second() == null;
         if (selection.second() != null) {
             RemovalPlan plan = createoddities$findRemovalPlan(level, selection.first(), selection.second());
             if (plan != null) {
@@ -241,18 +244,46 @@ public final class WrenchTrackRemoval {
         List<Float> innerX = new ArrayList<>(blocks.size());
         List<Float> innerZ = new ArrayList<>(blocks.size());
         Set<BlockPos> selectedBlocks = new HashSet<>(blocks);
-        boolean singleSelection = selection.second() == null;
+        Set<BlockPos> curveEndpoints = new HashSet<>();
+        for (BezierConnection curve : removalCurves) {
+            curveEndpoints.add(curve.bePositions.getFirst());
+            curveEndpoints.add(curve.bePositions.getSecond());
+        }
+        Set<BlockPos> retainedCurveOpposites = new HashSet<>();
+        for (BezierConnection curve : removalCurves) {
+            BlockPos a = curve.bePositions.getFirst();
+            BlockPos b = curve.bePositions.getSecond();
+            if ((a.equals(selection.first()) || a.equals(selection.second())) && !b.equals(selection.second())) {
+                if (!b.equals(selection.first())) {
+                    retainedCurveOpposites.add(b);
+                }
+            }
+            if ((b.equals(selection.first()) || b.equals(selection.second())) && !a.equals(selection.second())) {
+                if (!a.equals(selection.first())) {
+                    retainedCurveOpposites.add(a);
+                }
+            }
+        }
         for (BlockPos pos : blocks) {
             if (singleSelection) {
                 outlineModes.add(0);
                 innerX.add(0.0F);
                 innerZ.add(0.0F);
             } else if (pos.equals(selection.first()) || pos.equals(selection.second())) {
-                outlineModes.add(2);
+                // A selected block that is itself a curve endpoint drops all
+                // crossbar/vertical segments. Other selected endpoints only
+                // drop the half facing into the removal path.
+                outlineModes.add(curveEndpoints.contains(pos) ? 1 : 2);
                 Vec3 inward = createoddities$inwardDirection(pos, selection.first(), selection.second(),
                         selectedBlocks, removalCurves);
                 innerX.add((float) inward.x);
                 innerZ.add((float) inward.z);
+            } else if (retainedCurveOpposites.contains(pos)) {
+                // Keep the closing frame at the far end of a curve when that
+                // end is not the other selected track block.
+                outlineModes.add(0);
+                innerX.add(0.0F);
+                innerZ.add(0.0F);
             } else {
                 outlineModes.add(1);
                 innerX.add(0.0F);
@@ -333,33 +364,61 @@ public final class WrenchTrackRemoval {
                         List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
     }
 
+    private static final float[] TIE_MIN = {-0.872F, -0.191F, -0.109F};
+    private static final float[] TIE_MAX = {1.872F, 0.078F, 0.609F};
+    private static final float[] RAIL_MIN = {-0.13125F, 0.0F, 0.0F};
+    private static final float[] RAIL_MAX = {0.13125F, 0.28358F, 0.5F};
+    private static final int MAX_CURVE_BOX_SAMPLES = 64;
+
     private static void createoddities$addCurveHighlight(BezierConnection curve,
-                                                         List<CurveOutlinePose> outlines,
+                                                         List<CurveOutlineBox> outlines,
                                                          boolean removeAllTransverse, int curveGroup) {
-        // Reproduce TrackBlockOutline.pickCurves() exactly for every curve
-        // point that Create can select. The black selection box is rendered
-        // from these (position, angles) pairs, so using the same LUT formula
-        // makes our red preview coincide with it at every selectable segment.
-        float[] lut = curve.getStepLUT();
-        int n = (int) (curve.getLength() * 2.0);
-        if (n <= 0 || lut.length < 3) {
+        BezierConnection.SegmentAngles segments = curve.getBakedSegments();
+        int length = segments.length;
+        if (length <= 1) {
             return;
         }
-        int count = Math.min(lut.length - 2, 512);
-        for (int i = 0; i < count; i++) {
-            boolean keepTransverse = !removeAllTransverse;
-            double t0 = lut[i] * i / (float) n;
-            double t1 = lut[i + 1] * (i + 1) / (float) n;
-            double t2 = lut[i + 2] * (i + 2) / (float) n;
-            Vec3 p0 = curve.getPosition(t0);
-            Vec3 p2 = curve.getPosition(t2);
-            Vec3 delta = p2.subtract(p0);
-            Vec3 position = p0.add(delta.scale(0.5));
-            Vec3 angles = TrackRenderer.getModelAngles(curve.getNormal(t1), delta);
-            outlines.add(new CurveOutlinePose(
-                    (float) position.x, (float) position.y, (float) position.z,
-                    (float) angles.x, (float) angles.y, keepTransverse, curveGroup));
+        int samples = Math.min(length - 1, MAX_CURVE_BOX_SAMPLES);
+        float stride = samples <= 1 ? 1.0F : (float) (length - 2) / (samples - 1);
+        Vec3 origin = Vec3.atLowerCornerOf(curve.bePositions.getFirst());
+        boolean keepAll = !removeAllTransverse;
+        for (int sample = 0; sample < samples; sample++) {
+            int index = samples == 1 ? 1
+                    : 1 + Math.round(sample * (length - 2.0F) / (samples - 1));
+            addOrientedBox(outlines, segments.tieTransform[index], TIE_MIN, TIE_MAX, stride, origin,
+                    curveGroup, 0, keepAll);
+            addOrientedBox(outlines, segments.railTransforms[index].get(true), RAIL_MIN, RAIL_MAX, stride, origin,
+                    curveGroup, 1, keepAll);
+            addOrientedBox(outlines, segments.railTransforms[index].get(false), RAIL_MIN, RAIL_MAX, stride, origin,
+                    curveGroup, 2, keepAll);
         }
+    }
+
+    private static void addOrientedBox(List<CurveOutlineBox> boxes,
+                                       com.mojang.blaze3d.vertex.PoseStack.Pose pose,
+                                       float[] min, float[] max, float stride, Vec3 origin,
+                                       int curveGroup, int part, boolean keepAll) {
+        Matrix4f matrix = pose.pose();
+        Vector3f localCenter = new Vector3f(
+                (min[0] + max[0]) * 0.5F, (min[1] + max[1]) * 0.5F, (min[2] + max[2]) * 0.5F);
+        float halfX = (max[0] - min[0]) * 0.5F;
+        float halfY = (max[1] - min[1]) * 0.5F;
+        float halfZ = (max[2] - min[2]) * 0.5F;
+        Vector3f center = matrix.transformPosition(localCenter, new Vector3f());
+        Vector3f axisX = matrix.transformPosition(
+                new Vector3f(localCenter.x + halfX, localCenter.y, localCenter.z), new Vector3f()).sub(center);
+        Vector3f axisY = matrix.transformPosition(
+                new Vector3f(localCenter.x, localCenter.y + halfY, localCenter.z), new Vector3f()).sub(center);
+        Vector3f axisZ = matrix.transformPosition(
+                new Vector3f(localCenter.x, localCenter.y, localCenter.z + halfZ), new Vector3f()).sub(center);
+        axisZ.mul(stride);
+        center.add((float) origin.x, (float) origin.y, (float) origin.z);
+        boxes.add(new CurveOutlineBox(
+                center.x, center.y, center.z,
+                axisX.x, axisX.y, axisX.z,
+                axisY.x, axisY.y, axisY.z,
+                axisZ.x, axisZ.y, axisZ.z,
+                curveGroup, part, keepAll));
     }
 
     private static int createoddities$execute(ServerLevel level, ServerPlayer player, RemovalPlan plan) {

@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.createoddities.CreateOddities;
 import dev.createoddities.network.WrenchSelectionState;
 import com.simibubi.create.content.equipment.wrench.WrenchItem;
-import dev.createoddities.network.CurveOutlinePose;
+import dev.createoddities.network.CurveOutlineBox;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -41,7 +41,9 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Red wireframe preview for the server-selected wrench removal path.
@@ -51,8 +53,6 @@ public final class WrenchSelectionOutlineRenderer {
     private static final float HALF_THICKNESS = 0.5F / 16.0F;
     private static final PoseStack IDENTITY_STACK = new PoseStack();
     private static final PoseStack.Pose IDENTITY_POSE = IDENTITY_STACK.last();
-    private static final VoxelShape CURVE_TRACK_SHAPE = AllShapes.TRACK_ORTHO.get(Direction.SOUTH);
-    private static final List<float[]> CURVE_LONGITUDINAL_EDGES = collectCurveLongitudinalEdges();
 
     private WrenchSelectionOutlineRenderer() {
     }
@@ -104,7 +104,7 @@ public final class WrenchSelectionOutlineRenderer {
                     ms.mulPose(Axis.YP.rotation(LongTrainTrackBlock.getOutlineRotation(state)));
                     ms.translate(-0.5, 0.0, -0.5);
                     renderShapeLocal(ms, lines, LongTrainTrackBlock.getOutlineShape(), transverseMode,
-                            false, innerX, innerZ, centerX, centerZ);
+                            true, innerX, innerZ, centerX, centerZ);
                 } else {
                     renderCreateTrackShape(ms, lines, state.getValue(TrackBlock.SHAPE), transverseMode,
                             innerX, innerZ, centerX, centerZ);
@@ -115,7 +115,7 @@ public final class WrenchSelectionOutlineRenderer {
             LevelRenderer.renderLineBox(ms, lines, new AABB(pos).inflate(0.06),
                     1.0F, 0.12F, 0.12F, 1.0F);
         }
-        renderCurveOutlines(ms, lines, snapshot.curveOutlines());
+        renderCurveBoxes(lines, snapshot.curveOutlines(), camera);
         ms.popPose();
 
         RenderSystem.disableDepthTest();
@@ -141,59 +141,55 @@ public final class WrenchSelectionOutlineRenderer {
         }
     }
 
-    private static List<float[]> collectCurveLongitudinalEdges() {
-        List<float[]> edges = new ArrayList<>();
-        CURVE_TRACK_SHAPE.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
-            double dx = Math.abs(x2 - x1);
-            double dy = Math.abs(y2 - y1);
-            double dz = Math.abs(z2 - z1);
-            if (dz > 1.0E-6 && dz >= dx && dz >= dy) {
-                if (z1 <= z2) {
-                    edges.add(new float[]{(float) x1, (float) y1, (float) z1,
-                            (float) x2, (float) y2, (float) z2});
-                } else {
-                    edges.add(new float[]{(float) x2, (float) y2, (float) z2,
-                            (float) x1, (float) y1, (float) z1});
+    private static void renderCurveBoxes(VertexConsumer quads, List<CurveOutlineBox> boxes, Vec3 camera) {
+        // Each curve sample consists of three oriented boxes: tie, left rail
+        // and right rail. In two-selection mode only the four longitudinal
+        // beams of each box and matching part-to-part connectors are drawn.
+        Map<Long, Vector3f[]> previousForward = new HashMap<>();
+        for (CurveOutlineBox box : boxes) {
+            int group = box.curveGroup();
+            int part = box.part();
+            long key = ((long) group << 16) | (part & 0xFFFF);
+            Vector3f center = new Vector3f(
+                    box.centerX() - (float) camera.x,
+                    box.centerY() - (float) camera.y,
+                    box.centerZ() - (float) camera.z);
+            Vector3f ax = new Vector3f(box.axisXx(), box.axisXy(), box.axisXz());
+            Vector3f ay = new Vector3f(box.axisYx(), box.axisYy(), box.axisYz());
+            Vector3f az = new Vector3f(box.axisZx(), box.axisZy(), box.axisZz());
+            Vector3f[] back = new Vector3f[4];
+            Vector3f[] forward = new Vector3f[4];
+            for (int i = 0; i < 4; i++) {
+                float sx = (i & 1) == 0 ? -1.0F : 1.0F;
+                float sy = (i & 2) == 0 ? -1.0F : 1.0F;
+                Vector3f base = new Vector3f(center)
+                        .add(sx * ax.x, sx * ax.y, sx * ax.z)
+                        .add(sy * ay.x, sy * ay.y, sy * ay.z);
+                back[i] = new Vector3f(base).sub(az);
+                forward[i] = new Vector3f(base).add(az);
+                drawThickLine(quads, back[i], forward[i]);
+            }
+            Vector3f[] prior = previousForward.get(key);
+            if (prior != null) {
+                for (int i = 0; i < 4; i++) {
+                    drawThickLine(quads, prior[i], back[i]);
                 }
             }
-        });
-        return edges;
-    }
-
-    private static void renderCurveOutlines(PoseStack ms, VertexConsumer quads,
-                                            List<CurveOutlinePose> outlines) {
-        // Matches Create's TrackBlockOutline.drawCurveSelection transform:
-        // the black selection shape is TRACK_ORTHO rotated by the curve point's
-        // model angles. Draw the same shape as a red, world-thick outline at
-        // each sampled point along the curve.
-        List<Vector3f> previousForward = null;
-        int previousGroup = Integer.MIN_VALUE;
-        for (CurveOutlinePose outline : outlines) {
-            ms.pushPose();
-            ms.translate(outline.x(), outline.y() + 0.125 + 1.0 / 16.0, outline.z());
-            ms.mulPose(Axis.YP.rotation(outline.angleY()));
-            ms.mulPose(Axis.XP.rotation(outline.angleX()));
-            ms.translate(-0.5, -0.125, -0.5);
-            renderShapeLocal(ms, quads, CURVE_TRACK_SHAPE, outline.keepTransverse() ? 0 : 1,
-                    false, 0.0F, 0.0F, 0.0, 0.0);
-            // Bridge the matching longitudinal edges of consecutive frames in
-            // the same curve. Sharp bends otherwise show small breaks between
-            // adjacent oriented boxes.
-            Matrix4f poseMatrix = new Matrix4f(ms.last().pose());
-            List<Vector3f> currentForward = new ArrayList<>(CURVE_LONGITUDINAL_EDGES.size());
-            for (int i = 0; i < CURVE_LONGITUDINAL_EDGES.size(); i++) {
-                float[] edge = CURVE_LONGITUDINAL_EDGES.get(i);
-                Vector3f back = poseMatrix.transformPosition(edge[0], edge[1], edge[2], new Vector3f());
-                Vector3f forward = poseMatrix.transformPosition(edge[3], edge[4], edge[5], new Vector3f());
-                if (previousForward != null && outline.curveGroup() == previousGroup
-                        && i < previousForward.size()) {
-                    drawThickLine(quads, previousForward.get(i), back);
+            if (box.keepAll()) {
+                // Full box: draw the two end-face perimeters. The four
+                // longitudinal edges were already drawn above.
+                for (int i = 0; i < 4; i++) {
+                    if ((i & 1) == 0) {
+                        drawThickLine(quads, back[i], back[i | 1]);
+                        drawThickLine(quads, forward[i], forward[i | 1]);
+                    }
+                    if ((i & 2) == 0) {
+                        drawThickLine(quads, back[i], back[i | 2]);
+                        drawThickLine(quads, forward[i], forward[i | 2]);
+                    }
                 }
-                currentForward.add(forward);
             }
-            previousForward = currentForward;
-            previousGroup = outline.curveGroup();
-            ms.popPose();
+            previousForward.put(key, forward);
         }
     }
 

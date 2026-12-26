@@ -20,7 +20,7 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
                                   List<BlockPos> blocks, List<Integer> blockStates,
                                   List<Integer> blockOutlineModes,
                                   List<Float> blockInnerX, List<Float> blockInnerZ,
-                                  List<CurveOutlinePose> curveOutlines)
+                                  List<CurveOutlineBox> curveOutlines)
         implements CustomPacketPayload {
     public static final Type<WrenchSelectionSync> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(CreateOddities.MODID, "wrench_selection"));
@@ -46,14 +46,22 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
             buf.writeFloat(value);
         }
         buf.writeVarInt(payload.curveOutlines.size());
-        for (CurveOutlinePose pose : payload.curveOutlines) {
-            buf.writeFloat(pose.x());
-            buf.writeFloat(pose.y());
-            buf.writeFloat(pose.z());
-            buf.writeFloat(pose.angleX());
-            buf.writeFloat(pose.angleY());
-            buf.writeBoolean(pose.keepTransverse());
-            buf.writeVarInt(pose.curveGroup());
+        for (CurveOutlineBox box : payload.curveOutlines) {
+            buf.writeFloat(box.centerX());
+            buf.writeFloat(box.centerY());
+            buf.writeFloat(box.centerZ());
+            buf.writeFloat(box.axisXx());
+            buf.writeFloat(box.axisXy());
+            buf.writeFloat(box.axisXz());
+            buf.writeFloat(box.axisYx());
+            buf.writeFloat(box.axisYy());
+            buf.writeFloat(box.axisYz());
+            buf.writeFloat(box.axisZx());
+            buf.writeFloat(box.axisZy());
+            buf.writeFloat(box.axisZz());
+            buf.writeVarInt(box.curveGroup());
+            buf.writeVarInt(box.part());
+            buf.writeBoolean(box.keepAll());
         }
     }
 
@@ -84,11 +92,14 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         if (boxCount < 0 || boxCount > 20000) {
             throw new IllegalArgumentException("Invalid curve outline pose count " + boxCount);
         }
-        List<CurveOutlinePose> curveOutlines = new ArrayList<>(boxCount);
+        List<CurveOutlineBox> curveOutlines = new ArrayList<>(boxCount);
         for (int i = 0; i < boxCount; i++) {
-            curveOutlines.add(new CurveOutlinePose(
+            curveOutlines.add(new CurveOutlineBox(
                     buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readVarInt()));
+                    buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                    buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                    buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                    buf.readVarInt(), buf.readVarInt(), buf.readBoolean()));
         }
         return new WrenchSelectionSync(dimension, first, second, blocks, blockStates,
                 blockOutlineModes, List.copyOf(blockInnerX), List.copyOf(blockInnerZ),
