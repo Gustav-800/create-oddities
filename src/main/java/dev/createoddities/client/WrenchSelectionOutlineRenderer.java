@@ -76,7 +76,7 @@ public final class WrenchSelectionOutlineRenderer {
         Vec3 camera = event.getCamera().getPosition();
         MultiBufferSource.BufferSource buffer = mc.renderBuffers().bufferSource();
         // Actual world-space geometry: every outline edge is a square prism
-        // with a 1/16 x 1/16 block cross-section and six faces.
+        // with a 1/16 x 1/16 block cross-section; beams meet in shared corner cubes.
         VertexConsumer lines = buffer.getBuffer(RenderType.debugQuads());
 
         ms.pushPose();
@@ -137,7 +137,7 @@ public final class WrenchSelectionOutlineRenderer {
         // each sampled point along the curve.
         for (CurveOutlinePose outline : outlines) {
             ms.pushPose();
-            ms.translate(outline.x(), outline.y() + 0.125, outline.z());
+            ms.translate(outline.x(), outline.y() + 0.125 + 1.0 / 16.0, outline.z());
             ms.mulPose(Axis.YP.rotation(outline.angleY()));
             ms.mulPose(Axis.XP.rotation(outline.angleX()));
             ms.translate(-0.5, -0.125, -0.5);
@@ -207,20 +207,24 @@ public final class WrenchSelectionOutlineRenderer {
                 ? new Vector3f(1.0F, 0.0F, 0.0F) : new Vector3f(0.0F, 1.0F, 0.0F);
         Vector3f u = direction.cross(up, new Vector3f()).normalize().mul(HALF_THICKNESS);
         Vector3f v = direction.cross(u, new Vector3f()).normalize().mul(HALF_THICKNESS);
-        Vector3f aPP = new Vector3f(a).add(u).add(v);
-        Vector3f aPN = new Vector3f(a).add(u).sub(v);
-        Vector3f aNN = new Vector3f(a).sub(u).sub(v);
-        Vector3f aNP = new Vector3f(a).sub(u).add(v);
-        Vector3f bPP = new Vector3f(b).add(u).add(v);
-        Vector3f bPN = new Vector3f(b).add(u).sub(v);
-        Vector3f bNN = new Vector3f(b).sub(u).sub(v);
-        Vector3f bNP = new Vector3f(b).sub(u).add(v);
+        // Extend each edge by half its thickness at both ends so the three
+        // perpendicular beams at every cuboid corner occupy the same corner
+        // cube. No end caps are emitted: the joints overlap completely and
+        // the frame reads as one clean cuboid with only its 8 corner nodes.
+        Vector3f start = new Vector3f(a).sub(new Vector3f(direction).mul(HALF_THICKNESS));
+        Vector3f end = new Vector3f(b).add(new Vector3f(direction).mul(HALF_THICKNESS));
+        Vector3f aPP = new Vector3f(start).add(u).add(v);
+        Vector3f aPN = new Vector3f(start).add(u).sub(v);
+        Vector3f aNN = new Vector3f(start).sub(u).sub(v);
+        Vector3f aNP = new Vector3f(start).sub(u).add(v);
+        Vector3f bPP = new Vector3f(end).add(u).add(v);
+        Vector3f bPN = new Vector3f(end).add(u).sub(v);
+        Vector3f bNN = new Vector3f(end).sub(u).sub(v);
+        Vector3f bNP = new Vector3f(end).sub(u).add(v);
         emitQuad(quads, aPP, bPP, bPN, aPN);
         emitQuad(quads, aPN, bPN, bNN, aNN);
         emitQuad(quads, aNN, bNN, bNP, aNP);
         emitQuad(quads, aNP, bNP, bPP, aPP);
-        emitQuad(quads, aPP, aPN, aNN, aNP);
-        emitQuad(quads, bPP, bNP, bNN, bPN);
     }
 
     private static void emitQuad(VertexConsumer quads, Vector3f p1, Vector3f p2,
