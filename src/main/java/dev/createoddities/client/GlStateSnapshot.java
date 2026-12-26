@@ -21,41 +21,46 @@ public final class GlStateSnapshot {
     private static final DoubleBuffer DEPTH_RANGE_BUFFER = org.lwjgl.BufferUtils.createDoubleBuffer(2);
     private static final ByteBuffer COLOR_MASK_BUFFER = ByteBuffer.allocateDirect(4);
 
-    private final int drawFramebuffer;
-    private final int readFramebuffer;
-    private final int program;
-    private final int vertexArray;
-    private final int arrayBuffer;
-    private final int elementArrayBuffer;
-    private final int activeTexture;
-    private final int[] textureBindings = new int[TEXTURE_UNITS];
+    private int drawFramebuffer;
+    private int readFramebuffer;
+    private int program;
+    private int vertexArray;
+    private int arrayBuffer;
+    private int elementArrayBuffer;
+    private int activeTexture;
+    private int[] textureBindings = new int[TEXTURE_UNITS];
 
-    private final boolean blend;
-    private final int blendSrcRgb;
-    private final int blendDstRgb;
-    private final int blendSrcAlpha;
-    private final int blendDstAlpha;
-    private final int blendEquationRgb;
-    private final int blendEquationAlpha;
+    private boolean blend;
+    private int blendSrcRgb;
+    private int blendDstRgb;
+    private int blendSrcAlpha;
+    private int blendDstAlpha;
+    private int blendEquationRgb;
+    private int blendEquationAlpha;
 
-    private final boolean depthTest;
-    private final int depthFunc;
-    private final boolean depthMask;
-    private final boolean cullFace;
-    private final int cullFaceMode;
-    private final int frontFace;
-    private final boolean colorLogic;
-    private final int colorLogicMode;
-    private final boolean scissorTest;
-    private final int[] scissorBox = new int[4];
-    private final int[] viewport = new int[4];
-    private final int polygonMode;
-    private final boolean framebufferSrgb;
-    private final boolean[] colorMask = new boolean[4];
-    private final double depthRangeNear;
-    private final double depthRangeFar;
+    private boolean depthTest;
+    private int depthFunc;
+    private boolean depthMask;
+    private boolean cullFace;
+    private int cullFaceMode;
+    private int frontFace;
+    private boolean colorLogic;
+    private int colorLogicMode;
+    private boolean scissorTest;
+    private int[] scissorBox = new int[4];
+    private int[] viewport = new int[4];
+    private int polygonMode;
+    private boolean framebufferSrgb;
+    private boolean[] colorMask = new boolean[4];
+    private double depthRangeNear;
+    private double depthRangeFar;
+
+    private static final GlStateSnapshot INSTANCE = new GlStateSnapshot();
 
     private GlStateSnapshot() {
+    }
+
+    private void captureState() {
         drawFramebuffer = GL30.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         readFramebuffer = GL30.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         program = GL20.glGetInteger(GL20.GL_CURRENT_PROGRAM);
@@ -104,7 +109,8 @@ public final class GlStateSnapshot {
     }
 
     public static GlStateSnapshot capture() {
-        return new GlStateSnapshot();
+        INSTANCE.captureState();
+        return INSTANCE;
     }
 
     public void restore() {

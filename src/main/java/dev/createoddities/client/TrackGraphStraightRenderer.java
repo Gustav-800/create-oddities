@@ -1,11 +1,13 @@
 package dev.createoddities.client;
 
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.simibubi.create.CreateClient;
 import com.simibubi.create.content.trains.graph.TrackEdge;
 import com.simibubi.create.content.trains.graph.TrackGraph;
@@ -145,18 +147,25 @@ public final class TrackGraphStraightRenderer {
         DistantHorizonsTrackHook.applyNearTrackGlState();
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
-            // ShaderInstance caches lastProgramId statically; DH changes GL
-            // program outside RenderSystem, so force a real glUseProgram.
+            Matrix4f modelView = createoddities$modelViewScratch.set(baseModelView);
             shader.clear();
-            for (Mesh mesh : visible) {
-                Matrix4f modelView = createoddities$modelViewScratch.set(baseModelView);
-                modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
-                        mesh.origin.getY() - (float) cameraPos.y,
-                        mesh.origin.getZ() - (float) cameraPos.z);
-                mesh.buffer.bind();
-                mesh.buffer.drawWithShader(modelView, projection, shader);
+            try {
+                shader.setDefaultUniforms(VertexFormat.Mode.QUADS, modelView, projection, mc.getWindow());
+                shader.apply();
+                for (Mesh mesh : visible) {
+                    modelView.set(baseModelView);
+                    modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
+                            mesh.origin.getY() - (float) cameraPos.y,
+                            mesh.origin.getZ() - (float) cameraPos.z);
+                    shader.MODEL_VIEW_MATRIX.set(modelView);
+                    shader.MODEL_VIEW_MATRIX.upload();
+                    mesh.buffer.bind();
+                    mesh.buffer.draw();
+                }
+            } finally {
+                VertexBuffer.unbind();
+                shader.clear();
             }
-            VertexBuffer.unbind();
         }
         long now = System.currentTimeMillis();
         if (now - createoddities$lastLogMs >= 5000L) {
@@ -216,18 +225,25 @@ public final class TrackGraphStraightRenderer {
         DistantHorizonsTrackHook.applyDepthStateForDh();
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
-            // ShaderInstance caches lastProgramId statically; DH changes GL
-            // program outside RenderSystem, so force a real glUseProgram.
+            Matrix4f modelView = createoddities$modelViewScratch.set(baseModelView);
             shader.clear();
-            for (Mesh mesh : visible) {
-                Matrix4f modelView = createoddities$modelViewScratch.set(baseModelView);
-                modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
-                        mesh.origin.getY() - (float) cameraPos.y,
-                        mesh.origin.getZ() - (float) cameraPos.z);
-                mesh.buffer.bind();
-                mesh.buffer.drawWithShader(modelView, projection, shader);
+            try {
+                shader.setDefaultUniforms(VertexFormat.Mode.QUADS, modelView, projection, mc.getWindow());
+                shader.apply();
+                for (Mesh mesh : visible) {
+                    modelView.set(baseModelView);
+                    modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
+                            mesh.origin.getY() - (float) cameraPos.y,
+                            mesh.origin.getZ() - (float) cameraPos.z);
+                    shader.MODEL_VIEW_MATRIX.set(modelView);
+                    shader.MODEL_VIEW_MATRIX.upload();
+                    mesh.buffer.bind();
+                    mesh.buffer.draw();
+                }
+            } finally {
+                VertexBuffer.unbind();
+                shader.clear();
             }
-            VertexBuffer.unbind();
         }
         long diagNow = System.currentTimeMillis();
         if (diagNow - createoddities$lastFarDiagMs >= 5000L) {
@@ -236,12 +252,6 @@ public final class TrackGraphStraightRenderer {
                     visible.size(), RenderSystem.getShaderTexture(2), shader == null ? -1 : shader.getId());
         }
         type.clearRenderState();
-        // ShaderInstance caches the last bound program id. We changed the raw
-        // program inside DH and restore it afterwards, so invalidate the cache
-        // on the actual shader object before handing control back.
-        if (shader != null) {
-            shader.clear();
-        }
     }
 
     private static void createoddities$closeCachedMeshes() {
