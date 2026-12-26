@@ -97,6 +97,9 @@ public final class TrackGraphStraightRenderer {
         if (!farActive) {
             return;
         }
+        if (DistantHorizonsTrackHook.hasRenderedThisFrame()) {
+            return;
+        }
 
         if (createoddities$geometryDirty) {
             createoddities$closeCachedMeshes();
@@ -157,6 +160,56 @@ public final class TrackGraphStraightRenderer {
                     createoddities$cachedChains, createoddities$cachedBlocks, visible.size(), farActive,
                     (int) maxDistance);
         }
+    }
+
+    /**
+     * Draws the same VBO meshes from inside Distant Horizons' generic-object
+     * render pass, while DH's framebuffer and depth buffer are bound.
+     */
+    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null || mc.player == null
+                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+            return;
+        }
+        if (createoddities$geometryDirty) {
+            createoddities$closeCachedMeshes();
+            createoddities$cachedVersion = Integer.MIN_VALUE;
+            createoddities$geometryDirty = false;
+        }
+        createoddities$refreshCache(level);
+        if (createoddities$cachedMeshes.isEmpty()) {
+            return;
+        }
+        double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
+        double maxDistanceSqr = maxDistance * maxDistance;
+        List<Mesh> visible = new ArrayList<>();
+        for (Mesh mesh : createoddities$cachedMeshes) {
+            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
+                visible.add(mesh);
+            }
+        }
+        if (visible.isEmpty()) {
+            return;
+        }
+        RenderType type = RenderType.cutoutMipped();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        type.setupRenderState();
+        ShaderInstance shader = RenderSystem.getShader();
+        if (shader != null) {
+            for (Mesh mesh : visible) {
+                Matrix4f modelView = new Matrix4f(baseModelView);
+                modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
+                        mesh.origin.getY() - (float) cameraPos.y,
+                        mesh.origin.getZ() - (float) cameraPos.z);
+                mesh.buffer.bind();
+                mesh.buffer.drawWithShader(modelView, projection, shader);
+            }
+            VertexBuffer.unbind();
+        }
+        type.clearRenderState();
     }
 
     private static void createoddities$closeCachedMeshes() {
