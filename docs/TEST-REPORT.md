@@ -1,4 +1,19 @@
-﻿# Test report / 测试记录
+# Test report / 测试记录
+
+## 0.3.2 in-game verification (2026-12-26)
+
+| | |
+| --- | --- |
+| Artifact | `create-oddities-0.3.2.jar` |
+| SHA-256 | `3B8CDAAD83E97FFDD8BA4AD522BC1C858250AF0F340AB61DA752A103C40A8A88` |
+| Result | No Create Oddities errors or crashes in the current test run |
+
+- DH LOD: `built 182 groups with 92068 boxes (nodes=188, edges=116, version=71)`
+- Long curve culling: length 1029, total segments 2059; visible segments ranged from 134 to 1015 as the player moved, confirming segment culling works
+- Startup `DH renderer is not ready` was transient; the LOD built about one second later
+- The 10:13 crash report (`PrintSession` NoClassDefFoundError) came from a prior jar; the current jar contains `dev/createoddities/module/cable/PrintSession.class` and the current run has no such crash
+- Other log errors from dndecor/railways/tracks tags, Sable, WorldEdit and Quark are unrelated to Create Oddities
+- Performance note: 92,068 LOD boxes is high; DH LOD box-density optimization remains part of 0.3.2
 
 ## 0.3.2 DH track LOD prototype
 
