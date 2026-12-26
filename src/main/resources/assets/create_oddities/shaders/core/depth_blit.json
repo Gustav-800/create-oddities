@@ -1,7 +1,0 @@
-{
-  "vertex": "create_oddities:depth_blit",
-  "fragment": "create_oddities:depth_blit",
-  "attributes": ["Position"],
-  "samplers": [{"name": "Sampler0"}],
-  "uniforms": [{"name": "DepthInvert", "type": "float", "count": 1, "values": [0.0]}]
-}

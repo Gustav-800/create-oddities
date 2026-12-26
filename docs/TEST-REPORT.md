@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 244962 bytes |
-| SHA-256 | `7B2D7F86A7024DCF7B1BDB6CADFBC0F947A4FAF694CD25AE9DD3CF041F8B2881` |
+| Size | 237700 bytes |
+| SHA-256 | `5D4B1B8A52E40DBFDA992E95BCE3869D2F4477B167A7918842CC2DC3A19448DF` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -27,7 +27,7 @@
 - Added independent wrench continuous removal mode with red wireframe path preview, air-click and item-switch exit, weighted shortest-arc selection on loops
 - Wrench preview now syncs block states and outlines static diagonal/slope/long tracks with rotated Create long-track shapes; Bezier curves use sampled left/right rail polylines and cross ties instead of cubes
 - Wrench outline is drawn with 3px red lines, depth testing disabled while the mode is active, and the original block highlight is cancelled to avoid the black/double outline flicker
-- Reverted custom geometry to AFTER_WEATHER; added TrackDhDepthBridge that imports Distant Horizons depth texture into Minecraft depth before drawing custom tracks
+- Reverted to the early stable rendering path: static aligned tracks use the real blockstate VBO overlay and normal chunk models remain visible; removed the hidden-original TrackBlock mixin and the DH depth bridge
 - Wrench outline is 3px red, depth-test disabled while the mode is active, and the original block highlight is cancelled
 - Bezier curves use sampled left/right rail polylines plus cross ties instead of cubes
 
