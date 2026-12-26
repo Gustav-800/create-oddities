@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 233277 bytes |
-| SHA-256 | `23071A5D07AB21E4F1A7A6C86C4B86EFCD493EAA8689727047763630D8E51BA7` |
+| Size | 234005 bytes |
+| SHA-256 | `3705D5C271DC9C19F55DA039FEFCFB41212A672E771FBAADC3B07FD3E055B0B4` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -25,7 +25,8 @@
 - Straight graph edges are expanded along their block axis into every physical track-block position before rendering
 - Static far tracks are baked into per-chunk VBOs; loaded chunks beyond vanilla view distance are rendered to close the seam
 - Added independent wrench continuous removal mode with red wireframe path preview, air-click and item-switch exit, weighted shortest-arc selection on loops
-- Static far chunks overlap two chunks inside the vanilla render distance; far geometry is drawn as a translucent alpha overlay with polygon offset to avoid the z-fighting/black artifact
+- Static far chunks overlap deep inside the vanilla render distance: opaque far chunks cover from view-4 chunks onward, with a translucent fade band at view-6..view-4
+- Loaded overlap chunks are baked with the real level light and ambient occlusion so their appearance matches normal chunk-rendered tracks
 - 0.3.2 scope is now DH far-track rendering only; servo transmission deferred to 0.3.3
 
 ## 0.3.2 in-game verification (2026-12-26)
