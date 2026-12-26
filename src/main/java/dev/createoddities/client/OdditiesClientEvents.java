@@ -23,6 +23,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -93,6 +94,11 @@ public final class OdditiesClientEvents {
     public static void renderTrackGraphCurves(RenderLevelStageEvent event) {
         TrackGraphCurveRenderer.render(event);
         TrackGraphStraightRenderer.render(event);
+    }
+
+    @SubscribeEvent
+    public static void onModelsBaked(ModelEvent.BakingCompleted event) {
+        TrackGraphCurveRenderer.invalidateGeometry();
     }
 
     @SubscribeEvent

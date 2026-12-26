@@ -1,22 +1,24 @@
 package dev.createoddities.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.simibubi.create.CreateClient;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackMaterial;
 import net.createmod.catnip.data.Iterate;
 import net.createmod.catnip.render.CachedBuffers;
-import net.createmod.catnip.render.DefaultSuperRenderTypeBuffer;
-import net.createmod.catnip.render.SuperRenderTypeBuffer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -27,6 +29,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.fml.ModList;
+import org.joml.Matrix4f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,23 +45,30 @@ import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_TOP;
  * synced client track graph. Create's endpoint renderers are disabled through
  * CurveRenderVisibility while this renderer is active.
  *
- * <p>Visibility is bounded by Distant Horizons' LOD range and additionally
- * culled against the camera frustum. Segment light positions, bounds and baked
- * transforms are cached per graph version so the hot render path does not
- * rebuild them every frame. Sodium/Embeddium-compatible frustum culling is
- * used through the event's Frustum; Sodium's chunk pipeline cannot cull custom
- * geometry itself.</p>
+ * <p>Each whole curve is baked once into a static VertexBuffer. The hot path
+ * then uses only distance/frustum tests and one draw call per visible curve,
+ * instead of rebuilding thousands of segment transforms every frame. The VBO
+ * is rebuilt when the track graph changes or resources are reloaded.</p>
  *
- * <p>This renderer never loads chunks.</p>
+ * <p>Sodium/Embeddium still render their own chunk geometry; custom geometry
+ * uses the event's Frustum for matching camera culling.</p>
  */
 public final class TrackGraphCurveRenderer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
-    private static long createoddities$lastCullingLogMs;
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
-    private static List<CurveData> createoddities$cachedCurves = List.of();
+    private static List<CurveMesh> createoddities$cachedCurves = List.of();
+    private static volatile boolean createoddities$geometryDirty;
 
     private TrackGraphCurveRenderer() {
+    }
+
+    /**
+     * Marks cached GPU geometry stale after a resource/model reload. The
+     * buffers are closed and rebuilt on the next render-thread pass.
+     */
+    public static void invalidateGeometry() {
+        createoddities$geometryDirty = true;
     }
 
     /**
@@ -92,6 +102,11 @@ public final class TrackGraphCurveRenderer {
             return;
         }
 
+        if (createoddities$geometryDirty) {
+            createoddities$closeCachedCurves();
+            createoddities$cachedVersion = Integer.MIN_VALUE;
+            createoddities$geometryDirty = false;
+        }
         createoddities$refreshCache(level);
         if (createoddities$cachedCurves.isEmpty()) {
             return;
@@ -103,112 +118,51 @@ public final class TrackGraphCurveRenderer {
         double maxDistance = getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
 
-        PoseStack ms = event.getPoseStack();
-        SuperRenderTypeBuffer buffer = DefaultSuperRenderTypeBuffer.getInstance();
-        VertexConsumer vb = buffer.getBuffer(RenderType.cutoutMipped());
-        boolean rendered = false;
-
-        for (CurveData data : createoddities$cachedCurves) {
-            if (data.bounds.distanceToSqr(cameraPos) > maxDistanceSqr) {
+        List<CurveMesh> visible = new ArrayList<>();
+        for (CurveMesh mesh : createoddities$cachedCurves) {
+            if (mesh.bounds.distanceToSqr(cameraPos) > maxDistanceSqr) {
                 continue;
             }
-            if (frustum != null && !frustum.isVisible(data.bounds)) {
+            if (frustum != null && !frustum.isVisible(mesh.bounds)) {
                 continue;
             }
-
-            BlockPos origin = data.curve.bePositions.getFirst();
-            ms.pushPose();
-            ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
-                    origin.getZ() - cameraPos.z);
-            int visibleSegments = renderSegmentsWithin(level, data, ms, vb, cameraPos,
-                    maxDistanceSqr, frustum);
-            rendered |= visibleSegments > 0;
-            createoddities$logCulling(data.curve, visibleSegments);
-            ms.popPose();
+            visible.add(mesh);
+        }
+        if (visible.isEmpty()) {
+            return;
         }
 
-        if (rendered) {
-            RenderSystem.enableDepthTest();
-            RenderSystem.depthMask(true);
-            buffer.draw();
+        RenderType type = RenderType.cutoutMipped();
+        Matrix4f baseModelView = new Matrix4f(event.getPoseStack().last().pose());
+        Matrix4f projection = event.getProjectionMatrix();
+
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        type.setupRenderState();
+        ShaderInstance shader = RenderSystem.getShader();
+        if (shader != null) {
+            for (CurveMesh mesh : visible) {
+                Matrix4f modelView = new Matrix4f(baseModelView);
+                modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
+                        mesh.origin.getY() - (float) cameraPos.y,
+                        mesh.origin.getZ() - (float) cameraPos.z);
+                mesh.buffer.bind();
+                mesh.buffer.drawWithShader(modelView, projection, shader);
+            }
+            VertexBuffer.unbind();
         }
+        type.clearRenderState();
     }
 
-    public static int renderSegmentsWithin(Level level, CurveData data, PoseStack ms,
-                                           VertexConsumer vb, Vec3 cameraPos,
-                                           double maxDistanceSqr, Frustum frustum) {
-        BezierConnection curve = data.curve;
-        BlockState air = Blocks.AIR.defaultBlockState();
-        TrackMaterial.TrackModelHolder modelHolder = curve.getMaterial()
-                .getModelHolder();
-        BezierConnection.SegmentAngles segments = data.segments;
-        int visibleSegments = 0;
-
-        for (int i = 1; i < segments.length; i++) {
-            BlockPos lightPosition = data.segmentLights[i];
-            if (!createoddities$visible(lightPosition, data.segmentBoxes[i], cameraPos,
-                    maxDistanceSqr, frustum)) {
-                continue;
-            }
-            int light = createoddities$light(level, lightPosition);
-            CachedBuffers.partial(modelHolder.tie(), air)
-                    .mulPose(segments.tieTransform[i].pose())
-                    .mulNormal(segments.tieTransform[i].normal())
-                    .light(light)
-                    .renderInto(ms, vb);
-
-            for (boolean first : Iterate.trueAndFalse) {
-                PoseStack.Pose transform = segments.railTransforms[i].get(first);
-                CachedBuffers.partial(first ? modelHolder.leftSegment() : modelHolder.rightSegment(), air)
-                        .mulPose(transform.pose())
-                        .mulNormal(transform.normal())
-                        .light(light)
-                        .renderInto(ms, vb);
-            }
-            visibleSegments++;
-        }
-
-        if (curve.hasGirder && data.girders != null) {
-            BezierConnection.GirderAngles girders = data.girders;
-            for (int i = 1; i < girders.length; i++) {
-                BlockPos lightPosition = data.girderLights[i];
-                if (!createoddities$visible(lightPosition, data.girderBoxes[i], cameraPos,
-                        maxDistanceSqr, frustum)) {
-                    continue;
-                }
-                int light = createoddities$light(level, lightPosition);
-                for (boolean first : Iterate.trueAndFalse) {
-                    PoseStack.Pose beamTransform = girders.beams[i].get(first);
-                    CachedBuffers.partial(GIRDER_SEGMENT_MIDDLE, air)
-                            .mulPose(beamTransform.pose())
-                            .mulNormal(beamTransform.normal())
-                            .light(light)
-                            .renderInto(ms, vb);
-
-                    for (boolean top : Iterate.trueAndFalse) {
-                        PoseStack.Pose beamCapTransform = girders.beamCaps[i].get(top).get(first);
-                        CachedBuffers.partial(top ? GIRDER_SEGMENT_TOP : GIRDER_SEGMENT_BOTTOM, air)
-                                .mulPose(beamCapTransform.pose())
-                                .mulNormal(beamCapTransform.normal())
-                                .light(light)
-                                .renderInto(ms, vb);
-                    }
-                }
-                visibleSegments++;
+    private static void createoddities$closeCachedCurves() {
+        for (CurveMesh mesh : createoddities$cachedCurves) {
+            try {
+                mesh.buffer.close();
+            } catch (Throwable ignored) {
+                // GL context may already be gone during shutdown/reload.
             }
         }
-        return visibleSegments;
-    }
-
-    private static boolean createoddities$visible(BlockPos position, AABB bounds, Vec3 cameraPos,
-                                                  double maxDistanceSqr, Frustum frustum) {
-        double dx = position.getX() + 0.5 - cameraPos.x;
-        double dy = position.getY() + 0.5 - cameraPos.y;
-        double dz = position.getZ() + 0.5 - cameraPos.z;
-        if (dx * dx + dy * dy + dz * dz > maxDistanceSqr) {
-            return false;
-        }
-        return frustum == null || frustum.isVisible(bounds);
+        createoddities$cachedCurves = List.of();
     }
 
     private static int createoddities$light(Level level, BlockPos position) {
@@ -220,19 +174,6 @@ public final class TrackGraphCurveRenderer {
         return LevelRenderer.getLightColor(level, position);
     }
 
-    private static void createoddities$logCulling(BezierConnection curve, int visibleSegments) {
-        if (curve.getLength() < 512.0) {
-            return;
-        }
-        long now = System.currentTimeMillis();
-        if (now - createoddities$lastCullingLogMs < 5000L) {
-            return;
-        }
-        createoddities$lastCullingLogMs = now;
-        LOGGER.info("Track curve segments: length={} totalSegments={} renderedSegments={}",
-                (long) curve.getLength(), curve.getSegmentCount(), visibleSegments);
-    }
-
     private static void createoddities$refreshCache(ClientLevel level) {
         int version = CreateClient.RAILWAYS.version;
         if (version == createoddities$cachedVersion
@@ -240,79 +181,109 @@ public final class TrackGraphCurveRenderer {
             return;
         }
 
+        createoddities$closeCachedCurves();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
-        List<CurveData> curves = new ArrayList<>();
+        List<CurveMesh> curves = new ArrayList<>();
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             graph.invalidateBounds();
             for (BezierConnection curve : graph.getBounds(level).beziers) {
-                curves.add(CurveData.create(curve));
+                CurveMesh mesh = CurveMesh.bake(curve, level);
+                if (mesh != null) {
+                    curves.add(mesh);
+                }
             }
         }
         createoddities$cachedCurves = curves;
+        LOGGER.info("Track curve meshes baked: curves={} segments={}",
+                curves.size(), curves.stream().mapToInt(mesh -> mesh.segments).sum());
     }
 
     /**
-     * Precomputed per-curve data. The graph already owns the baked segment
-     * transforms; this additionally caches world-space light positions,
-     * frustum bounds and the curve bounds used by the hot render path.
+     * A whole-curve VBO. Geometry is stored relative to the curve's first
+     * bePosition, so drawing only needs one translation to camera space.
      */
-    public static final class CurveData {
-        private final BezierConnection curve;
+    private static final class CurveMesh {
+        private final BlockPos origin;
         private final AABB bounds;
-        private final BezierConnection.SegmentAngles segments;
-        private final BlockPos[] segmentLights;
-        private final AABB[] segmentBoxes;
-        private final BezierConnection.GirderAngles girders;
-        private final BlockPos[] girderLights;
-        private final AABB[] girderBoxes;
+        private final VertexBuffer buffer;
+        private final int segments;
 
-        private CurveData(BezierConnection curve, AABB bounds,
-                          BezierConnection.SegmentAngles segments,
-                          BlockPos[] segmentLights, AABB[] segmentBoxes,
-                          BezierConnection.GirderAngles girders,
-                          BlockPos[] girderLights, AABB[] girderBoxes) {
-            this.curve = curve;
+        private CurveMesh(BlockPos origin, AABB bounds, VertexBuffer buffer, int segments) {
+            this.origin = origin;
             this.bounds = bounds;
+            this.buffer = buffer;
             this.segments = segments;
-            this.segmentLights = segmentLights;
-            this.segmentBoxes = segmentBoxes;
-            this.girders = girders;
-            this.girderLights = girderLights;
-            this.girderBoxes = girderBoxes;
         }
 
-        private static CurveData create(BezierConnection curve) {
+        private static CurveMesh bake(BezierConnection curve, Level level) {
             BlockPos origin = curve.bePositions.getFirst();
+            BlockState air = Blocks.AIR.defaultBlockState();
+            TrackMaterial.TrackModelHolder modelHolder = curve.getMaterial()
+                    .getModelHolder();
             BezierConnection.SegmentAngles segments = curve.getBakedSegments();
-            BlockPos[] segmentLights = new BlockPos[segments.length];
-            AABB[] segmentBoxes = new AABB[segments.length];
+            RenderType type = RenderType.cutoutMipped();
+
+            BufferBuilder builder = Tesselator.getInstance()
+                    .begin(type.mode, type.format);
+            PoseStack ms = new PoseStack();
+            int bakedSegments = 0;
+
             for (int i = 1; i < segments.length; i++) {
-                BlockPos light = segments.lightPosition[i].offset(origin);
-                segmentLights[i] = light;
-                segmentBoxes[i] = createoddities$box(light);
+                BlockPos lightPosition = segments.lightPosition[i].offset(origin);
+                int light = createoddities$light(level, lightPosition);
+                CachedBuffers.partial(modelHolder.tie(), air)
+                        .mulPose(segments.tieTransform[i].pose())
+                        .mulNormal(segments.tieTransform[i].normal())
+                        .light(light)
+                        .renderInto(ms, builder);
+
+                for (boolean first : Iterate.trueAndFalse) {
+                    PoseStack.Pose transform = segments.railTransforms[i].get(first);
+                    CachedBuffers.partial(first ? modelHolder.leftSegment() : modelHolder.rightSegment(), air)
+                            .mulPose(transform.pose())
+                            .mulNormal(transform.normal())
+                            .light(light)
+                            .renderInto(ms, builder);
+                }
+                bakedSegments++;
             }
 
-            BezierConnection.GirderAngles girders = null;
-            BlockPos[] girderLights = null;
-            AABB[] girderBoxes = null;
             if (curve.hasGirder) {
-                girders = curve.getBakedGirders();
-                girderLights = new BlockPos[girders.length];
-                girderBoxes = new AABB[girders.length];
+                BezierConnection.GirderAngles girders = curve.getBakedGirders();
                 for (int i = 1; i < girders.length; i++) {
-                    BlockPos light = girders.lightPosition[i].offset(origin);
-                    girderLights[i] = light;
-                    girderBoxes[i] = createoddities$box(light);
+                    BlockPos lightPosition = girders.lightPosition[i].offset(origin);
+                    int light = createoddities$light(level, lightPosition);
+                    for (boolean first : Iterate.trueAndFalse) {
+                        PoseStack.Pose beamTransform = girders.beams[i].get(first);
+                        CachedBuffers.partial(GIRDER_SEGMENT_MIDDLE, air)
+                                .mulPose(beamTransform.pose())
+                                .mulNormal(beamTransform.normal())
+                                .light(light)
+                                .renderInto(ms, builder);
+
+                        for (boolean top : Iterate.trueAndFalse) {
+                            PoseStack.Pose beamCapTransform = girders.beamCaps[i].get(top).get(first);
+                            CachedBuffers.partial(top ? GIRDER_SEGMENT_TOP : GIRDER_SEGMENT_BOTTOM, air)
+                                    .mulPose(beamCapTransform.pose())
+                                    .mulNormal(beamCapTransform.normal())
+                                    .light(light)
+                                    .renderInto(ms, builder);
+                        }
+                    }
+                    bakedSegments++;
                 }
             }
-            return new CurveData(curve, curve.getBounds().inflate(2.0), segments,
-                    segmentLights, segmentBoxes, girders, girderLights, girderBoxes);
-        }
 
-        private static AABB createoddities$box(BlockPos pos) {
-            return new AABB(pos.getX() - 2.0, pos.getY() - 2.0, pos.getZ() - 2.0,
-                    pos.getX() + 3.0, pos.getY() + 3.0, pos.getZ() + 3.0);
+            MeshData mesh = builder.build();
+            if (mesh == null) {
+                return null;
+            }
+            VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+            vertexBuffer.bind();
+            vertexBuffer.upload(mesh);
+            VertexBuffer.unbind();
+            return new CurveMesh(origin, curve.getBounds().inflate(2.0), vertexBuffer, bakedSegments);
         }
     }
 }
