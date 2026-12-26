@@ -1,32 +1,31 @@
 package dev.createoddities.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import com.simibubi.create.CreateClient;
 import com.simibubi.create.content.trains.graph.TrackEdge;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import com.simibubi.create.content.trains.graph.TrackNode;
 import com.simibubi.create.content.trains.graph.TrackNodeLocation;
-import com.simibubi.create.content.trains.track.BezierConnection;
+import com.simibubi.create.content.trains.track.TrackBlock;
 import com.simibubi.create.content.trains.track.TrackMaterial;
+import com.simibubi.create.content.trains.track.TrackShape;
 import dev.createoddities.config.OdditiesConfig;
-import net.createmod.catnip.data.Couple;
+import dev.createoddities.content.track.LongTrainTrackBlock;
 import net.createmod.catnip.render.DefaultSuperRenderTypeBuffer;
 import net.createmod.catnip.render.SuperRenderTypeBuffer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,17 +34,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Custom far-track renderer for straight Create tracks.
+ * Far renderer for Create's static / aligned track models.
  *
- * <p>Loaded chunks keep their normal block models. Unloaded straight track
- * edges are rendered from the synced client track graph using Create's own
- * tie/segment partial models, so they keep the original textures and can be
- * oriented along the track without DH's axis-aligned boxes.</p>
+ * <p>Straight, 45-degree diagonal, long 2:1 and slope track blocks are all
+ * rendered from their real block state models. Loaded chunks keep their normal
+ * chunk-baked models; unloaded track blocks are drawn from the synced client
+ * track graph, which never loads chunks or creates block entities.</p>
  */
 public final class TrackGraphStraightRenderer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
-    private static final double SEGMENT_LENGTH = 0.5;
-    private static final double RAIL_OFFSET = 0.965;
     private static long createoddities$lastLogMs;
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
@@ -77,44 +74,45 @@ public final class TrackGraphStraightRenderer {
 
         Camera camera = event.getCamera();
         Vec3 cameraPos = camera.getPosition();
-        int renderDistance = mc.options.getEffectiveRenderDistance();
-        double maxDistance = Math.max(64.0, renderDistance * 16.0 + 64.0);
+        double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
 
         PoseStack ms = event.getPoseStack();
         SuperRenderTypeBuffer buffer = DefaultSuperRenderTypeBuffer.getInstance();
-        VertexConsumer vb = buffer.getBuffer(RenderType.cutoutMipped());
         boolean rendered = false;
         int unloadedEdges = 0;
         int inRangeEdges = 0;
 
         for (StraightEdge edge : createoddities$cachedEdges) {
-            if (createoddities$chunkLoaded(level, edge.start) || createoddities$chunkLoaded(level, edge.end)) {
+            // Only the chunk containing the track block itself decides whether
+            // the normal chunk model or this far model owns the edge. Checking
+            // both endpoints used to drop entire long-track blocks at chunk
+            // borders and visibly truncated the line.
+            if (createoddities$chunkLoaded(level, edge.position)) {
                 continue;
             }
             unloadedEdges++;
 
-            Vec3 midpoint = edge.start.add(edge.end)
-                    .scale(0.5);
-            if (midpoint.distanceToSqr(cameraPos) > maxDistanceSqr) {
+            if (edge.midpoint.distanceToSqr(cameraPos) > maxDistanceSqr) {
                 continue;
             }
             inRangeEdges++;
 
-            BlockPos origin = edge.curve.bePositions.getFirst();
             ms.pushPose();
-            ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
-                    origin.getZ() - cameraPos.z);
-            rendered |= TrackGraphCurveRenderer.renderVisibleSegments(
-                    level, edge.curve, ms, vb, cameraPos, maxDistanceSqr) > 0;
+            ms.translate(edge.position.getX() - cameraPos.x, edge.position.getY() - cameraPos.y,
+                    edge.position.getZ() - cameraPos.z);
+            mc.getBlockRenderer()
+                    .renderSingleBlock(edge.state, ms, buffer,
+                            LevelRenderer.getLightColor(level, edge.position), OverlayTexture.NO_OVERLAY);
             ms.popPose();
+            rendered = true;
         }
 
         long now = System.currentTimeMillis();
         if (now - createoddities$lastLogMs >= 5000L) {
             createoddities$lastLogMs = now;
-            LOGGER.info("Straight far-track: cachedEdges={} unloadedEdges={} inRangeEdges={} rendered={}",
-                    createoddities$cachedEdges.size(), unloadedEdges, inRangeEdges, rendered);
+            LOGGER.info("Straight far-track: cachedEdges={} unloadedEdges={} inRangeEdges={} rendered={} maxDistance={}",
+                    createoddities$cachedEdges.size(), unloadedEdges, inRangeEdges, rendered, (int) maxDistance);
         }
 
         if (rendered) {
@@ -122,9 +120,9 @@ public final class TrackGraphStraightRenderer {
         }
     }
 
-    private static boolean createoddities$chunkLoaded(ClientLevel level, Vec3 position) {
+    private static boolean createoddities$chunkLoaded(ClientLevel level, BlockPos position) {
         return level.getChunkSource()
-                .getChunkNow((int) Math.floor(position.x) >> 4, (int) Math.floor(position.z) >> 4) != null;
+                .getChunkNow(position.getX() >> 4, position.getZ() >> 4) != null;
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
@@ -156,13 +154,15 @@ public final class TrackGraphStraightRenderer {
                     }
                     Vec3 start = node.getLocation().getLocation();
                     Vec3 end = other.getLocation().getLocation();
-                    if (start.distanceToSqr(end) > 1.0E-4) {
-                        BezierConnection curve = createoddities$createStraightCurve(start, end,
-                                edge.getTrackMaterial());
-                        if (curve != null) {
-                            edges.add(new StraightEdge(start, end, curve));
-                        }
+                    if (start.distanceToSqr(end) <= 1.0E-4) {
+                        continue;
                     }
+                    BlockState state = createoddities$stateForEdge(start, end, edge.getTrackMaterial());
+                    if (state == null) {
+                        continue;
+                    }
+                    Vec3 midpoint = start.add(end).scale(0.5);
+                    edges.add(new StraightEdge(midpoint, BlockPos.containing(midpoint), state));
                 }
             }
         }
@@ -170,25 +170,75 @@ public final class TrackGraphStraightRenderer {
         LOGGER.info("Straight far-track edges cached: {}", edges.size());
     }
 
-    private static BezierConnection createoddities$createStraightCurve(Vec3 start, Vec3 end,
-                                                                        TrackMaterial material) {
+    private static BlockState createoddities$stateForEdge(Vec3 start, Vec3 end, TrackMaterial material) {
         Vec3 direction = end.subtract(start);
         double length = direction.length();
         if (length < 1.0E-4) {
             return null;
         }
         Vec3 normalized = direction.scale(1.0 / length);
-        Vec3 up = new Vec3(0, 1, 0);
-        return new BezierConnection(
-                Couple.create(BlockPos.containing(start), BlockPos.containing(end)),
-                Couple.create(start, end),
-                Couple.create(normalized, normalized.scale(-1)),
-                Couple.create(up, up),
-                true,
-                false,
-                material);
+        Block block = material.getBlock();
+
+        if (block instanceof LongTrainTrackBlock) {
+            BlockState state = block.defaultBlockState();
+            if (state.hasProperty(TrackBlock.SHAPE)) {
+                state = state.setValue(TrackBlock.SHAPE, TrackShape.PD);
+            }
+            if (state.hasProperty(TrackBlock.HAS_BE)) {
+                state = state.setValue(TrackBlock.HAS_BE, false);
+            }
+            if (state.hasProperty(TrackBlock.WATERLOGGED)) {
+                state = state.setValue(TrackBlock.WATERLOGGED, false);
+            }
+            if (state.hasProperty(LongTrainTrackBlock.LONG_DIRECTION)) {
+                state = state.setValue(LongTrainTrackBlock.LONG_DIRECTION,
+                        LongTrainTrackBlock.directionIndex(direction));
+            }
+            return state;
+        }
+
+        if (block instanceof TrackBlock) {
+            TrackShape shape = createoddities$shapeForDirection(normalized);
+            if (shape == null) {
+                return null;
+            }
+            return block.defaultBlockState()
+                    .setValue(TrackBlock.SHAPE, shape)
+                    .setValue(TrackBlock.HAS_BE, false)
+                    .setValue(TrackBlock.WATERLOGGED, false);
+        }
+        return null;
     }
 
-    private record StraightEdge(Vec3 start, Vec3 end, BezierConnection curve) {
+    /**
+     * Maps a graph edge onto the static Create block state. This is the block
+     * model path, not the curved segment partial-model path.
+     */
+    private static TrackShape createoddities$shapeForDirection(Vec3 direction) {
+        double ax = Math.abs(direction.x);
+        double ay = Math.abs(direction.y);
+        double az = Math.abs(direction.z);
+
+        if (ay > 0.25) {
+            if (ax > az) {
+                return direction.x * direction.y > 0 ? TrackShape.AE : TrackShape.AW;
+            }
+            return direction.z * direction.y > 0 ? TrackShape.AS : TrackShape.AN;
+        }
+
+        if (ax < 0.15 && az > 0.15) {
+            return TrackShape.ZO;
+        }
+        if (az < 0.15 && ax > 0.15) {
+            return TrackShape.XO;
+        }
+        if (ax > 0.15 && az > 0.15
+                && Math.abs(ax - az) < 0.35 * Math.max(ax, az)) {
+            return direction.x * direction.z > 0 ? TrackShape.PD : TrackShape.ND;
+        }
+        return null;
+    }
+
+    private record StraightEdge(Vec3 midpoint, BlockPos position, BlockState state) {
     }
 }

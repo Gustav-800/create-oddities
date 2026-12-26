@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,6 +58,23 @@ public final class TrackGraphCurveRenderer {
     private TrackGraphCurveRenderer() {
     }
 
+    /**
+     * Use DH's LOD horizon when installed so custom track geometry is not
+     * truncated at the vanilla chunk render distance. A small margin keeps
+     * tracks from disappearing just before DH's terrain fade.
+     */
+    public static double getMaximumRenderDistance(Minecraft mc) {
+        int renderDistance = mc.options.getEffectiveRenderDistance();
+        double maxDistance = Math.max(64.0, renderDistance * 16.0 + 64.0);
+        if (ModList.get().isLoaded("distanthorizons")) {
+            double lodDistance = DistantHorizonsTrackLod.getLodRenderDistanceBlocks();
+            if (lodDistance > 0) {
+                maxDistance = Math.max(maxDistance, lodDistance + 64.0);
+            }
+        }
+        return maxDistance;
+    }
+
     public static void render(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             return;
@@ -75,8 +93,7 @@ public final class TrackGraphCurveRenderer {
 
         Camera camera = event.getCamera();
         Vec3 cameraPos = camera.getPosition();
-        int renderDistance = mc.options.getEffectiveRenderDistance();
-        double maxDistance = Math.max(64.0, renderDistance * 16.0 + 64.0);
+        double maxDistance = getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
 
         PoseStack ms = event.getPoseStack();

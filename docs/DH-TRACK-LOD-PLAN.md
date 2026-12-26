@@ -105,7 +105,9 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 - 数据源：客户端 `CreateClient.RAILWAYS` 轨道图（直轨与 `BezierConnection` 弯道）
 - 弯道：分段渲染，只提交相机附近的可见段；使用 Create 的 `tie`/`leftSegment`/`rightSegment` 原版模型与纹理
 - 渲染阶段：自定义弯道和直轨都在 AFTER_LEVEL 绘制，确保晚于 DH 在 translucent/tripwire 区块层中的渐变合成
-- 直轨：未加载区块中的直轨边使用 Create 原版 `tie`/`leftSegment`/`rightSegment` 模型，按轨道方向旋转和缩放，不再生成 DH 盒子
+- 静态轨道：未加载区块中的直轨、45° 斜轨、2:1 长轨和坡道使用对应的真实 `BlockState` 模型渲染，不再生成 DH 盒子
+- 裁剪距离：优先采用 DH 的 `chunkRenderDistance * 16 + 64`，不再受原版视距截断
+- 区块边界：按轨道方块中心所在区块判断，避免长轨在区块边界被整段截断
 - 原生去重：DH 存在且本模块启用时，将全部 `TrackBlock`（包括长轨）加入 DH 渲染期忽略方块列表，并清除 DH 渲染缓存；配置关闭时恢复
 - 旧版 92,068 盒子的 DH 盒子 LOD 已停用，代码保留为历史回退参考
 - 不放置代理方块、不额外加载区块；DH 未安装或 API 不兼容时自动跳过

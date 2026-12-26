@@ -200,7 +200,7 @@ public final class LongTrainTrackBlock extends TrackBlock {
      * Picks the nearest of the eight directed 2:1 axes. The sign is kept, so a
      * placement target inherits the direction selected from its source track.
      */
-    private static int directionIndex(Vec3 desired) {
+    public static int directionIndex(Vec3 desired) {
         double dx = desired.x;
         double dz = desired.z;
         double length = Math.sqrt(dx * dx + dz * dz);

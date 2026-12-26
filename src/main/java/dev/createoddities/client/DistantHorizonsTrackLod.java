@@ -104,6 +104,23 @@ public final class DistantHorizonsTrackLod {
     }
 
     /**
+     * Returns DH's configured LOD render distance in blocks, or -1 when the
+     * configuration is unavailable. The custom far-track renderers use the
+     * same horizon as DH instead of the much shorter vanilla chunk distance.
+     */
+    public static double getLodRenderDistanceBlocks() {
+        try {
+            Integer chunks = DhApi.Delayed.configs.graphics().chunkRenderDistance().getValue();
+            if (chunks == null || chunks <= 0) {
+                return -1;
+            }
+            return chunks * 16.0;
+        } catch (Throwable ignored) {
+            return -1;
+        }
+    }
+
+    /**
      * Hide Create's track blocks from DH's native voxel LOD rendering. The
      * custom track LOD in this class renders those blocks (aligned, long and
      * curved) instead. DH's CSV is changed in memory only and its ignored-block
