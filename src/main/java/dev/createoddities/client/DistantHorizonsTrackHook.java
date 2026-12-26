@@ -65,7 +65,6 @@ public final class DistantHorizonsTrackHook {
         try {
             if (DhApi.Delayed.renderProxy.getDepthDirection()
                     == com.seibel.distanthorizons.api.enums.config.EDhApiDepthDirection.REVERSE_Z) {
-                GL11.glDepthRange(1.0, 0.0);
                 GL11.glDepthFunc(GL11.GL_GEQUAL);
             }
         } catch (Throwable ignored) {
@@ -86,8 +85,8 @@ public final class DistantHorizonsTrackHook {
             return;
         }
         try {
-            Matrix4f modelView = new Matrix4f().set(parameter.mcModelViewMatrix.getValuesAsArray()).transpose();
-            Matrix4f projection = new Matrix4f().set(parameter.mcProjectionMatrix.getValuesAsArray()).transpose();
+            Matrix4f modelView = new Matrix4f().set(parameter.dhModelViewMatrix.getValuesAsArray()).transpose();
+            Matrix4f projection = new Matrix4f().set(parameter.dhProjectionMatrix.getValuesAsArray()).transpose();
             Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
             GlStateSnapshot snapshot = GlStateSnapshot.capture();
             try {
