@@ -1,4 +1,4 @@
-# 0.3.2 Distant Horizons 轨道 LOD 方案
+﻿# 0.3.2 Distant Horizons 轨道 LOD 方案
 
 状态：DH 盒子原型已被自定义远景渲染层替代；直轨远景使用 Create 原版 `tie`/`leftSegment`/`rightSegment` 模型，弯道继续使用客户端轨道图分段渲染。两者同属 0.3.2，不单独发版。
 
@@ -104,6 +104,7 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 - 可选依赖：仅 `DistantHorizonsApi 7.2.0` 编译时依赖；DH 本体不打包
 - 数据源：客户端 `CreateClient.RAILWAYS` 轨道图（直轨与 `BezierConnection` 弯道）
 - 弯道：分段渲染，只提交相机附近的可见段；使用 Create 的 `tie`/`leftSegment`/`rightSegment` 原版模型与纹理
+- 渲染阶段：自定义弯道和直轨都在 AFTER_LEVEL 绘制，确保晚于 DH 在 translucent/tripwire 区块层中的渐变合成
 - 直轨：未加载区块中的直轨边使用 Create 原版 `tie`/`leftSegment`/`rightSegment` 模型，按轨道方向旋转和缩放，不再生成 DH 盒子
 - 原生去重：DH 存在且本模块启用时，将全部 `TrackBlock`（包括长轨）加入 DH 渲染期忽略方块列表，并清除 DH 渲染缓存；配置关闭时恢复
 - 旧版 92,068 盒子的 DH 盒子 LOD 已停用，代码保留为历史回退参考
