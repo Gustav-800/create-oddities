@@ -31,6 +31,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.fml.ModList;
 import org.joml.Matrix4f;
+import net.minecraft.util.Mth;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -131,7 +132,7 @@ public final class TrackGraphCurveRenderer {
         List<CurveMesh> visible = createoddities$visibleScratch;
         visible.clear();
         for (CurveMesh mesh : createoddities$cachedCurves) {
-            if (!chunkReady(level, mesh.chunk)) {
+            if (!createoddities$renderReady(level, mesh.chunk, mesh.bounds)) {
                 continue;
             }
             if (frustum != null && !frustum.isVisible(mesh.bounds)) {
@@ -202,7 +203,7 @@ public final class TrackGraphCurveRenderer {
         List<CurveMesh> visible = createoddities$visibleScratch;
         visible.clear();
         for (CurveMesh mesh : createoddities$cachedCurves) {
-            if (chunkReady(level, mesh.chunk)) {
+            if (createoddities$renderReady(level, mesh.chunk, mesh.bounds)) {
                 continue;
             }
             if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr
@@ -269,8 +270,15 @@ public final class TrackGraphCurveRenderer {
         return light == 0 ? LightTexture.FULL_SKY : light;
     }
 
-    private static boolean chunkReady(ClientLevel level, ChunkPos chunk) {
-        return level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null;
+    private static boolean createoddities$renderReady(Level level, ChunkPos chunk, AABB bounds) {
+        if (!(level instanceof ClientLevel client)
+                || client.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) {
+            return false;
+        }
+        int y = Mth.clamp((int) Math.floor(bounds.minY),
+                client.getMinBuildHeight(), client.getMaxBuildHeight() - 1);
+        return Minecraft.getInstance().levelRenderer
+                .isSectionCompiled(new BlockPos(chunk.getMinBlockX(), y, chunk.getMinBlockZ()));
     }
 
     private static void createoddities$refreshDirtyChunks(ClientLevel level) {

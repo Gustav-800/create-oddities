@@ -43,6 +43,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
+import net.minecraft.util.Mth;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -123,7 +124,7 @@ public final class TrackGraphStraightRenderer {
         List<Mesh> visible = createoddities$visibleScratch;
         visible.clear();
         for (Mesh mesh : createoddities$cachedMeshes) {
-            if (!createoddities$chunkReady(level, mesh.chunk)) {
+            if (!createoddities$renderReady(level, mesh.chunk, mesh.bounds)) {
                 continue;
             }
             if (frustum != null && !frustum.isVisible(mesh.bounds)) {
@@ -194,7 +195,7 @@ public final class TrackGraphStraightRenderer {
         List<Mesh> visible = createoddities$visibleScratch;
         visible.clear();
         for (Mesh mesh : createoddities$cachedMeshes) {
-            if (createoddities$chunkReady(level, mesh.chunk)) {
+            if (createoddities$renderReady(level, mesh.chunk, mesh.bounds)) {
                 continue;
             }
             if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr
@@ -256,8 +257,14 @@ public final class TrackGraphStraightRenderer {
                 .getChunkNow(position.getX() >> 4, position.getZ() >> 4) != null;
     }
 
-    private static boolean createoddities$chunkReady(ClientLevel level, ChunkPos chunk) {
-        return level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null;
+    private static boolean createoddities$renderReady(ClientLevel level, ChunkPos chunk, AABB bounds) {
+        if (level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) {
+            return false;
+        }
+        int y = Mth.clamp((int) Math.floor(bounds.minY),
+                level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
+        return Minecraft.getInstance().levelRenderer
+                .isSectionCompiled(new BlockPos(chunk.getMinBlockX(), y, chunk.getMinBlockZ()));
     }
 
     private static int createoddities$light(ClientLevel level, BlockPos position) {
@@ -553,7 +560,7 @@ public final class TrackGraphStraightRenderer {
                 minX + 18.0, maxY + 3.0, minZ + 18.0);
         RenderType type = RenderType.cutoutMipped();
         BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-        StaticShadeVertexConsumer shaped = new StaticShadeVertexConsumer(builder, 1.12F);
+        StaticShadeVertexConsumer shaped = new StaticShadeVertexConsumer(builder);
         MultiBufferSource source = renderType -> shaped;
         PoseStack ms = new PoseStack();
         TrackRenderSuppression.beginBake();
@@ -564,8 +571,12 @@ public final class TrackGraphStraightRenderer {
                         block.position.getY() - origin.getY(),
                         block.position.getZ() - origin.getZ());
                 if (createoddities$chunkLoaded(level, block.position)) {
+                    // renderBatched already applies Minecraft's directional
+                    // shade to loaded chunks; wrapping it again double-darkened
+                    // long-track sides. Only the unloaded renderSingleBlock
+                    // path needs the fixed StaticShade wrapper.
                     Minecraft.getInstance().getBlockRenderer().renderBatched(
-                            block.state, block.position, level, ms, shaped, true,
+                            block.state, block.position, level, ms, builder, true,
                             RandomSource.create(block.position.asLong()), ModelData.EMPTY, type);
                 } else {
                     Minecraft.getInstance().getBlockRenderer()
