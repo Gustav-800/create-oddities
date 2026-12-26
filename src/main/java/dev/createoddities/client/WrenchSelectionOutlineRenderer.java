@@ -86,6 +86,8 @@ public final class WrenchSelectionOutlineRenderer {
         for (int i = 0; i < blocks.size(); i++) {
             BlockPos pos = blocks.get(i);
             BlockState state = i < states.size() ? Block.stateById(states.get(i)) : null;
+            List<Boolean> keepFlags = snapshot.blockKeepTransverse();
+            boolean keepTransverse = i >= keepFlags.size() || keepFlags.get(i);
             if (state != null && !state.isAir() && state.getBlock() instanceof TrackBlock trackBlock) {
                 ms.pushPose();
                 ms.translate(pos.getX(), pos.getY() + 1.0 / 16.0, pos.getZ());
@@ -93,9 +95,9 @@ public final class WrenchSelectionOutlineRenderer {
                     ms.translate(0.5, 0.0, 0.5);
                     ms.mulPose(Axis.YP.rotation(LongTrainTrackBlock.getOutlineRotation(state)));
                     ms.translate(-0.5, 0.0, -0.5);
-                    renderShapeLocal(ms, lines, LongTrainTrackBlock.getOutlineShape(), true);
+                    renderShapeLocal(ms, lines, LongTrainTrackBlock.getOutlineShape(), keepTransverse, false);
                 } else {
-                    renderCreateTrackShape(ms, lines, state.getValue(TrackBlock.SHAPE));
+                    renderCreateTrackShape(ms, lines, state.getValue(TrackBlock.SHAPE), keepTransverse);
                 }
                 ms.popPose();
                 continue;
@@ -141,7 +143,7 @@ public final class WrenchSelectionOutlineRenderer {
             ms.mulPose(Axis.YP.rotation(outline.angleY()));
             ms.mulPose(Axis.XP.rotation(outline.angleX()));
             ms.translate(-0.5, -0.125, -0.5);
-            renderShapeLocal(ms, quads, CURVE_TRACK_SHAPE, outline.keepTransverse());
+            renderShapeLocal(ms, quads, CURVE_TRACK_SHAPE, outline.keepTransverse(), false);
             ms.popPose();
         }
     }
@@ -151,45 +153,48 @@ public final class WrenchSelectionOutlineRenderer {
     private static final VoxelShape LONG_ORTHO = TrackVoxelShapes.longOrthogonalZ();
     private static final VoxelShape LONG_ORTHO_OFFSET = TrackVoxelShapes.longOrthogonalZOffset();
 
-    private static void renderCreateTrackShape(PoseStack ms, VertexConsumer lines, TrackShape shape) {
+    private static void renderCreateTrackShape(PoseStack ms, VertexConsumer lines, TrackShape shape,
+                                                boolean includeTransverse) {
         float angle45 = Mth.PI / 4;
         TransformStack<?> msr = TransformStack.of(ms);
         if (shape == TrackShape.XO || shape == TrackShape.CR_NDX || shape == TrackShape.CR_PDX) {
-            renderShapeLocal(ms, lines, AllShapes.TRACK_ORTHO.get(Direction.EAST), true);
+            renderShapeLocal(ms, lines, AllShapes.TRACK_ORTHO.get(Direction.EAST), includeTransverse, true);
         } else if (shape == TrackShape.ZO || shape == TrackShape.CR_NDZ || shape == TrackShape.CR_PDZ) {
-            renderShapeLocal(ms, lines, AllShapes.TRACK_ORTHO.get(Direction.SOUTH), true);
+            renderShapeLocal(ms, lines, AllShapes.TRACK_ORTHO.get(Direction.SOUTH), includeTransverse, false);
         }
         if (shape == TrackShape.PD || shape == TrackShape.CR_PDX || shape == TrackShape.CR_PDZ) {
             msr.rotateCentered(angle45, Direction.UP);
-            renderShapeLocal(ms, lines, LONG_ORTHO, true);
+            renderShapeLocal(ms, lines, LONG_ORTHO, includeTransverse, false);
         } else if (shape == TrackShape.ND || shape == TrackShape.CR_NDX || shape == TrackShape.CR_NDZ) {
             msr.rotateCentered((float) (-Math.PI / 4), Direction.UP);
-            renderShapeLocal(ms, lines, LONG_ORTHO, true);
+            renderShapeLocal(ms, lines, LONG_ORTHO, includeTransverse, false);
         }
         if (shape == TrackShape.CR_O) {
-            renderShapeLocal(ms, lines, AllShapes.TRACK_CROSS, true);
+            renderShapeLocal(ms, lines, AllShapes.TRACK_CROSS, true, false);
         } else if (shape == TrackShape.CR_D) {
             msr.rotateCentered(angle45, Direction.UP);
-            renderShapeLocal(ms, lines, LONG_CROSS, true);
+            renderShapeLocal(ms, lines, LONG_CROSS, true, false);
         }
         if (shape == TrackShape.AE || shape == TrackShape.AN || shape == TrackShape.AW || shape == TrackShape.AS) {
             msr.translate(0, 1, 0);
             msr.rotateCentered(Mth.PI - AngleHelper.rad(shape.getModelRotation()), Direction.UP);
             msr.rotateX(angle45);
             msr.translate(0, -3 / 16f, 1 / 16f);
-            renderShapeLocal(ms, lines, LONG_ORTHO, true);
+            renderShapeLocal(ms, lines, LONG_ORTHO, includeTransverse, false);
         }
     }
 
     private static void renderShapeLocal(PoseStack ms, VertexConsumer quads, VoxelShape shape,
-                                         boolean includeTransverse) {
+                                         boolean includeTransverse, boolean longitudinalIsX) {
         Matrix4f transform = ms.last().pose();
         shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
             double dx = Math.abs(x2 - x1);
             double dz = Math.abs(z2 - z1);
-            // Local X is cross-track: drop repeated horizontal rungs between
-            // frames, while the first/last frame keeps its closing crossbars.
-            if (!includeTransverse && dx > dz && dx > 1.0E-6) {
+            double along = longitudinalIsX ? dx : dz;
+            double cross = longitudinalIsX ? dz : dx;
+            // Drop repeated horizontal rungs between frames, while the
+            // first/last block of each continuous run keeps its end bars.
+            if (!includeTransverse && cross > along && cross > 1.0E-6) {
                 return;
             }
             Vector3f a = transform.transformPosition((float) x1, (float) y1, (float) z1, new Vector3f());

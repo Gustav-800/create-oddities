@@ -236,13 +236,34 @@ public final class WrenchTrackRemoval {
         }
         PacketDistributor.sendToPlayer(player,
                 new WrenchSelectionSync(level.dimension().location(), selection.first(), selection.second(),
-                        List.copyOf(blocks), List.copyOf(blockStates), List.copyOf(curveOutlines)));
+                        List.copyOf(blocks), List.copyOf(blockStates),
+                        createoddities$blockKeepTransverse(blocks), List.copyOf(curveOutlines)));
+    }
+
+    private static List<Boolean> createoddities$blockKeepTransverse(List<BlockPos> blocks) {
+        Set<BlockPos> selected = new HashSet<>(blocks);
+        List<Boolean> result = new ArrayList<>(blocks.size());
+        for (BlockPos pos : blocks) {
+            int neighbours = 0;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        if ((dx != 0 || dy != 0 || dz != 0)
+                                && selected.contains(pos.offset(dx, dy, dz))) {
+                            neighbours++;
+                        }
+                    }
+                }
+            }
+            result.add(neighbours <= 1);
+        }
+        return List.copyOf(result);
     }
 
     private static void createoddities$sendClear(ServerLevel level, ServerPlayer player) {
         PacketDistributor.sendToPlayer(player,
                 new WrenchSelectionSync(level.dimension().location(), null, null,
-                        List.of(), List.of(), List.of()));
+                        List.of(), List.of(), List.of(), List.of()));
     }
 
     private static void createoddities$addCurveHighlight(BezierConnection curve,

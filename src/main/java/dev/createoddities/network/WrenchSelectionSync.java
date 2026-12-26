@@ -18,6 +18,7 @@ import java.util.List;
  */
 public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, BlockPos second,
                                   List<BlockPos> blocks, List<Integer> blockStates,
+                                  List<Boolean> blockKeepTransverse,
                                   List<CurveOutlinePose> curveOutlines)
         implements CustomPacketPayload {
     public static final Type<WrenchSelectionSync> TYPE = new Type<>(
@@ -31,6 +32,10 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         writeOptionalPos(buf, payload.second);
         writePosList(buf, payload.blocks);
         writeIntList(buf, payload.blockStates);
+        buf.writeVarInt(payload.blockKeepTransverse.size());
+        for (Boolean keep : payload.blockKeepTransverse) {
+            buf.writeBoolean(keep);
+        }
         buf.writeVarInt(payload.curveOutlines.size());
         for (CurveOutlinePose pose : payload.curveOutlines) {
             buf.writeFloat(pose.x());
@@ -48,6 +53,14 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         BlockPos second = readOptionalPos(buf);
         List<BlockPos> blocks = readPosList(buf);
         List<Integer> blockStates = readIntList(buf);
+        int keepCount = buf.readVarInt();
+        if (keepCount < 0 || keepCount > 20000) {
+            throw new IllegalArgumentException("Invalid keep-transverse count " + keepCount);
+        }
+        List<Boolean> blockKeepTransverse = new ArrayList<>(keepCount);
+        for (int i = 0; i < keepCount; i++) {
+            blockKeepTransverse.add(buf.readBoolean());
+        }
         int boxCount = buf.readVarInt();
         if (boxCount < 0 || boxCount > 20000) {
             throw new IllegalArgumentException("Invalid curve outline pose count " + boxCount);
@@ -59,7 +72,7 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
                     buf.readFloat(), buf.readFloat(), buf.readBoolean()));
         }
         return new WrenchSelectionSync(dimension, first, second, blocks, blockStates,
-                List.copyOf(curveOutlines));
+                List.copyOf(blockKeepTransverse), List.copyOf(curveOutlines));
     }
 
     private static void writeOptionalPos(FriendlyByteBuf buf, BlockPos pos) {
