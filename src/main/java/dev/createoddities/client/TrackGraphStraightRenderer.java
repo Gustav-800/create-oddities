@@ -30,6 +30,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -135,6 +136,7 @@ public final class TrackGraphStraightRenderer {
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
         List<StraightEdge> edges = new ArrayList<>();
+        Map<String, Integer> stateCounts = new HashMap<>();
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             for (TrackNodeLocation location : graph.getNodes()) {
                 if (!level.dimension().equals(location.dimension)) {
@@ -163,11 +165,51 @@ public final class TrackGraphStraightRenderer {
                     }
                     Vec3 midpoint = start.add(end).scale(0.5);
                     edges.add(new StraightEdge(midpoint, BlockPos.containing(midpoint), state));
+                    stateCounts.merge(createoddities$stateLabel(state), 1, Integer::sum);
+                }
+            }
+        }
+        int checked = 0;
+        int mismatches = 0;
+        for (StraightEdge edge : edges) {
+            if (createoddities$chunkLoaded(level, edge.position)) {
+                checked++;
+                if (!createoddities$sameTrackState(level.getBlockState(edge.position), edge.state)) {
+                    mismatches++;
                 }
             }
         }
         createoddities$cachedEdges = edges;
-        LOGGER.info("Straight far-track edges cached: {}", edges.size());
+        LOGGER.info("Straight far-track edges cached: {} states={} loadedStateChecked={} stateMismatches={}",
+                edges.size(), stateCounts, checked, mismatches);
+    }
+
+    private static String createoddities$stateLabel(BlockState state) {
+        Block block = state.getBlock();
+        if (block instanceof LongTrainTrackBlock) {
+            return block.builtInRegistryHolder().key().location() + "[long]";
+        }
+        if (state.hasProperty(TrackBlock.SHAPE)) {
+            return block.builtInRegistryHolder().key().location() + "[" + state.getValue(TrackBlock.SHAPE) + "]";
+        }
+        return block.builtInRegistryHolder().key().location().toString();
+    }
+
+    private static boolean createoddities$sameTrackState(BlockState actual, BlockState expected) {
+        if (!actual.is(expected.getBlock())) {
+            return false;
+        }
+        if (actual.hasProperty(TrackBlock.SHAPE) && expected.hasProperty(TrackBlock.SHAPE)
+                && actual.getValue(TrackBlock.SHAPE) != expected.getValue(TrackBlock.SHAPE)) {
+            return false;
+        }
+        if (actual.hasProperty(LongTrainTrackBlock.LONG_DIRECTION)
+                && expected.hasProperty(LongTrainTrackBlock.LONG_DIRECTION)
+                && actual.getValue(LongTrainTrackBlock.LONG_DIRECTION)
+                        != expected.getValue(LongTrainTrackBlock.LONG_DIRECTION)) {
+            return false;
+        }
+        return true;
     }
 
     private static BlockState createoddities$stateForEdge(Vec3 start, Vec3 end, TrackMaterial material) {

@@ -163,14 +163,19 @@ public final class DistantHorizonsTrackLod {
                 return;
             }
 
-            Set<String> trackIds = new LinkedHashSet<>();
+            // DH's ignoredRenderBlockCsv is matched against block TAGS, not
+            // block IDs. All Create-family tracks are collected into
+            // create:tracks, including addon tracks.
+            Set<String> trackTags = new LinkedHashSet<>();
+            trackTags.add("create:tracks");
             for (Block block : BuiltInRegistries.BLOCK) {
                 if (block instanceof TrackBlock) {
-                    trackIds.add(BuiltInRegistries.BLOCK.getKey(block).toString());
+                    block.defaultBlockState()
+                            .getTags()
+                            .map(tag -> tag.location().toString())
+                            .filter(id -> id.endsWith(":tracks"))
+                            .forEach(trackTags::add);
                 }
-            }
-            if (trackIds.isEmpty()) {
-                return;
             }
 
             Class<?> cullingClass = Class.forName(
@@ -192,7 +197,7 @@ public final class DistantHorizonsTrackLod {
                 }
             }
 
-            boolean changed = wanted ? entries.addAll(trackIds) : entries.removeAll(trackIds);
+            boolean changed = wanted ? entries.addAll(trackTags) : entries.removeAll(trackTags);
             if (changed) {
                 setWithoutSaving.invoke(csvEntry, String.join(",", entries));
                 Class<?> wrapperClass = Class.forName(
@@ -203,6 +208,7 @@ public final class DistantHorizonsTrackLod {
             }
             createoddities$nativeExclusionSynced = true;
             createoddities$nativeExclusionWanted = wanted;
+            LOGGER.info("Distant Horizons native track exclusion: enabled={} tags={}", wanted, trackTags);
             if (!createoddities$renderCacheCleared) {
                 clearDhRenderCache();
             }

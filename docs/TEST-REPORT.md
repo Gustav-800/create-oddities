@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 188868 bytes |
-| SHA-256 | `277056BFF8753551EF313421897489F4AA16BF4B7BABB72D46CCD7F296DA04B2` |
+| Size | 190492 bytes |
+| SHA-256 | `1E6D2560F7181FC2E8E97B2407BA61E0034F357A39D769CD7F75A77F3FE59BF3` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -14,6 +14,7 @@
 - Old DH box LOD builder no longer runs; `DistantHorizonsTrackLod` only keeps the native-track exclusion logic
 - Far rendering is now gated by DH availability, module config, DH LOD rendering enabled and a valid DH render distance
 - Far static tracks and curve segments are bounded by DH render distance; unloaded models use full-sky lighting
+- Fixed DH native track exclusion to write the create:tracks block tag instead of block IDs
 
 ## 0.3.2 in-game verification (2026-12-26)
 
