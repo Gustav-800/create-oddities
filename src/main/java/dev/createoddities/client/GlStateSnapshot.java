@@ -49,6 +49,8 @@ public final class GlStateSnapshot {
     private final int polygonMode;
     private final boolean framebufferSrgb;
     private final boolean[] colorMask = new boolean[4];
+    private final double depthRangeNear;
+    private final double depthRangeFar;
 
     private GlStateSnapshot() {
         drawFramebuffer = GL30.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
@@ -85,6 +87,10 @@ public final class GlStateSnapshot {
         readInts(GL11.GL_VIEWPORT, viewport);
         polygonMode = GL11.glGetInteger(GL11.GL_POLYGON_MODE);
         framebufferSrgb = GL30.glIsEnabled(GL30.GL_FRAMEBUFFER_SRGB);
+        java.nio.DoubleBuffer range = org.lwjgl.BufferUtils.createDoubleBuffer(2);
+        GL11.glGetDoublev(GL11.GL_DEPTH_RANGE, range);
+        depthRangeNear = range.get(0);
+        depthRangeFar = range.get(1);
         ByteBuffer mask = ByteBuffer.allocateDirect(4);
         GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, mask);
         for (int i = 0; i < 4; i++) {
@@ -126,6 +132,7 @@ public final class GlStateSnapshot {
         GL11.glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
         GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, polygonMode);
         setEnabled(GL30.GL_FRAMEBUFFER_SRGB, framebufferSrgb);
+        GL11.glDepthRange(depthRangeNear, depthRangeFar);
         GL11.glColorMask(colorMask[0], colorMask[1], colorMask[2], colorMask[3]);
     }
 

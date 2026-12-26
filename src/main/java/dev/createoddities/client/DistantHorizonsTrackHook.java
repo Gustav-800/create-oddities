@@ -11,6 +11,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -55,6 +56,18 @@ public final class DistantHorizonsTrackHook {
                 loggedFailure = true;
                 LOGGER.warn("Could not register Distant Horizons track render hook: {}", throwable.toString());
             }
+        }
+    }
+
+    public static void applyDepthStateForDh() {
+        try {
+            if (DhApi.Delayed.renderProxy.getDepthDirection()
+                    == com.seibel.distanthorizons.api.enums.config.EDhApiDepthDirection.REVERSE_Z) {
+                GL11.glDepthRange(1.0, 0.0);
+                GL11.glDepthFunc(GL11.GL_GEQUAL);
+            }
+        } catch (Throwable ignored) {
+            // Fall back to Minecraft's default forward depth state.
         }
     }
 

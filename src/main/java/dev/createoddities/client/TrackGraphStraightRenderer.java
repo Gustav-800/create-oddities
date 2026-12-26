@@ -197,6 +197,7 @@ public final class TrackGraphStraightRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
         type.setupRenderState();
+        DistantHorizonsTrackHook.applyDepthStateForDh();
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
             for (Mesh mesh : visible) {
