@@ -77,6 +77,7 @@ public final class TrackGraphStraightRenderer {
     private static int createoddities$cachedLoadedChunks = -1;
     private static long createoddities$rebuildAfterNanos;
     private static Map<ChunkPos, List<StraightBlock>> createoddities$longBlocksByChunk = Map.of();
+    private static Map<ChunkPos, List<ChainSource>> createoddities$chainSourcesByChunk = Map.of();
     private static List<Mesh> createoddities$cachedMeshes = List.of();
     private static int createoddities$cachedChains;
     private static int createoddities$cachedBlocks;
@@ -289,48 +290,30 @@ public final class TrackGraphStraightRenderer {
                 updated.add(mesh);
             }
         }
-        for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
-            for (TrackNodeLocation location : graph.getNodes()) {
-                if (!level.dimension().equals(location.dimension)) {
-                    continue;
-                }
-                TrackNode node = graph.locateNode(location);
-                Map<TrackNode, TrackEdge> connections = graph.getConnectionsFrom(node);
-                int hashCode = node.hashCode();
-                for (Map.Entry<TrackNode, TrackEdge> entry : connections.entrySet()) {
-                    TrackNode other = entry.getKey();
-                    if (other.hashCode() > hashCode) {
-                        continue;
-                    }
-                    TrackEdge edge = entry.getValue();
-                    if (edge.getTurn() != null || edge.isInterDimensional()) {
-                        continue;
-                    }
-                    Vec3 start = node.getLocation().getLocation();
-                    Vec3 end = other.getLocation().getLocation();
-                    if (start.distanceToSqr(end) <= 1.0E-4) {
-                        continue;
-                    }
-                    ChainPlan plan = createoddities$planForEdge(start, end, edge.getTrackMaterial());
-                    if (plan == null || edge.getTrackMaterial().getBlock() instanceof LongTrainTrackBlock) {
-                        continue;
-                    }
-                    updated.addAll(createoddities$bakeChain(level, start, end, edge,
-                            node.getNormal(), other.getNormal(), dirty));
-                }
-            }
+        Set<ChainSource> sources = new LinkedHashSet<>();
+        for (ChunkPos chunk : dirty) {
+            sources.addAll(createoddities$chainSourcesByChunk.getOrDefault(chunk, List.of()));
         }
-        for (Map.Entry<ChunkPos, List<StraightBlock>> entry : createoddities$longBlocksByChunk.entrySet()) {
-            if (!dirty.contains(entry.getKey())) {
+        int rebuilt = 0;
+        for (ChainSource source : sources) {
+            List<Mesh> meshes = createoddities$bakeChain(level, source, dirty, null);
+            updated.addAll(meshes);
+            rebuilt += meshes.size();
+        }
+        for (ChunkPos chunk : dirty) {
+            List<StraightBlock> blocks = createoddities$longBlocksByChunk.get(chunk);
+            if (blocks == null || blocks.isEmpty()) {
                 continue;
             }
-            Mesh mesh = createoddities$bakeBlockstateChunk(level, entry.getKey(), entry.getValue());
+            Mesh mesh = createoddities$bakeBlockstateChunk(level, chunk, blocks);
             if (mesh != null) {
                 updated.add(mesh);
+                rebuilt++;
             }
         }
         createoddities$cachedMeshes = updated;
-        LOGGER.info("Aligned track dirty chunks rebuilt: chunks={} meshes={}", dirty.size(), updated.size());
+        LOGGER.info("Aligned track dirty chunks rebuilt: chunks={} rebuilt={} total={}",
+                dirty.size(), rebuilt, updated.size());
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
@@ -353,6 +336,7 @@ public final class TrackGraphStraightRenderer {
         Map<BlockPos, BlockState> uniqueBlocks = new LinkedHashMap<>();
         Map<String, Integer> stateCounts = new LinkedHashMap<>();
         Map<ChunkPos, List<StraightBlock>> longBlocksByChunk = new LinkedHashMap<>();
+        Map<ChunkPos, List<ChainSource>> chainSourcesByChunk = new LinkedHashMap<>();
         List<Mesh> meshes = new ArrayList<>();
         int chains = 0;
 
@@ -386,8 +370,9 @@ public final class TrackGraphStraightRenderer {
                     Block materialBlock = edge.getTrackMaterial().getBlock();
                     boolean longTrack = materialBlock instanceof LongTrainTrackBlock;
                     if (!longTrack) {
-                        List<Mesh> chainMeshes = createoddities$bakeChain(level, start, end, edge,
-                                node.getNormal(), other.getNormal(), null);
+                        ChainSource source = new ChainSource(start, end, edge,
+                                node.getNormal(), other.getNormal());
+                        List<Mesh> chainMeshes = createoddities$bakeChain(level, source, null, chainSourcesByChunk);
                         meshes.addAll(chainMeshes);
                     }
 
@@ -427,6 +412,7 @@ public final class TrackGraphStraightRenderer {
         createoddities$cachedChains = chains;
         createoddities$cachedBlocks = uniqueBlocks.size();
         createoddities$longBlocksByChunk = longBlocksByChunk;
+        createoddities$chainSourcesByChunk = chainSourcesByChunk;
         TrackLightingEvents.clearStraight();
         LOGGER.info("Aligned track meshes baked: chains={} blocks={} meshes={} states={}",
                 chains, uniqueBlocks.size(), meshes.size(), stateCounts);
@@ -437,8 +423,14 @@ public final class TrackGraphStraightRenderer {
      * renderer's own partial models. The normal and tangent are chosen so the
      * generated segment is a straight track, not a curved one.
      */
-    private static List<Mesh> createoddities$bakeChain(ClientLevel level, Vec3 start, Vec3 end, TrackEdge edge,
-                                                         Vec3 startNormal, Vec3 endNormal, Set<ChunkPos> onlyChunks) {
+    private static List<Mesh> createoddities$bakeChain(ClientLevel level, ChainSource source,
+                                                         Set<ChunkPos> onlyChunks,
+                                                         Map<ChunkPos, List<ChainSource>> sourceMap) {
+        Vec3 start = source.start;
+        Vec3 end = source.end;
+        TrackEdge edge = source.edge;
+        Vec3 startNormal = source.startNormal;
+        Vec3 endNormal = source.endNormal;
         Vec3 delta = end.subtract(start);
         double length = delta.length();
         if (length < 1.0E-4) {
@@ -468,6 +460,9 @@ public final class TrackGraphStraightRenderer {
         for (Map.Entry<ChunkPos, List<Integer>> group : groups.entrySet()) {
             if (onlyChunks != null && !onlyChunks.contains(group.getKey())) {
                 continue;
+            }
+            if (sourceMap != null) {
+                sourceMap.computeIfAbsent(group.getKey(), key -> new ArrayList<>()).add(source);
             }
             BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
             PoseStack ms = new PoseStack();
@@ -675,6 +670,10 @@ public final class TrackGraphStraightRenderer {
     }
 
     private record StraightBlock(BlockPos position, BlockState state) {
+    }
+
+    private record ChainSource(Vec3 start, Vec3 end, TrackEdge edge,
+                               Vec3 startNormal, Vec3 endNormal) {
     }
 
     private record Mesh(BlockPos origin, AABB bounds, ChunkPos chunk, boolean longTrack, VertexBuffer buffer) {

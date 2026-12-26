@@ -67,6 +67,7 @@ public final class TrackGraphCurveRenderer {
     private static int createoddities$cachedLoadedChunks = -1;
     private static long createoddities$rebuildAfterNanos;
     private static List<CurveMesh> createoddities$cachedCurves = List.of();
+    private static Map<ChunkPos, Set<BezierConnection>> createoddities$curveSourcesByChunk = Map.of();
     private static volatile boolean createoddities$geometryDirty;
 
     private TrackGraphCurveRenderer() {
@@ -294,14 +295,19 @@ public final class TrackGraphCurveRenderer {
                 updated.add(mesh);
             }
         }
-        for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
-            graph.invalidateBounds();
-            for (BezierConnection curve : graph.getBounds(level).beziers) {
-                updated.addAll(CurveMesh.bake(curve, level, dirty));
-            }
+        Set<BezierConnection> sources = new LinkedHashSet<>();
+        for (ChunkPos chunk : dirty) {
+            sources.addAll(createoddities$curveSourcesByChunk.getOrDefault(chunk, Set.of()));
+        }
+        int rebuilt = 0;
+        for (BezierConnection curve : sources) {
+            List<CurveMesh> meshes = CurveMesh.bake(curve, level, dirty);
+            updated.addAll(meshes);
+            rebuilt += meshes.size();
         }
         createoddities$cachedCurves = updated;
-        LOGGER.info("Track curve dirty chunks rebuilt: chunks={} meshes={}", dirty.size(), updated.size());
+        LOGGER.info("Track curve dirty chunks rebuilt: chunks={} rebuilt={} total={}",
+                dirty.size(), rebuilt, updated.size());
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
@@ -322,13 +328,19 @@ public final class TrackGraphCurveRenderer {
         createoddities$cachedLoadedChunks = loadedChunks;
         createoddities$rebuildAfterNanos = changed ? now + 1_000_000_000L : 0L;
         List<CurveMesh> curves = new ArrayList<>();
+        Map<ChunkPos, Set<BezierConnection>> curveSourcesByChunk = new LinkedHashMap<>();
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             graph.invalidateBounds();
             for (BezierConnection curve : graph.getBounds(level).beziers) {
-                curves.addAll(CurveMesh.bake(curve, level, null));
+                List<CurveMesh> baked = CurveMesh.bake(curve, level, null);
+                curves.addAll(baked);
+                for (CurveMesh mesh : baked) {
+                    curveSourcesByChunk.computeIfAbsent(mesh.chunk, key -> new LinkedHashSet<>()).add(curve);
+                }
             }
         }
         createoddities$cachedCurves = curves;
+        createoddities$curveSourcesByChunk = curveSourcesByChunk;
         TrackLightingEvents.clearCurve();
         LOGGER.info("Track curve meshes baked: curves={} segments={}",
                 curves.size(), curves.stream().mapToInt(mesh -> mesh.segments).sum());
