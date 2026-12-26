@@ -14,7 +14,6 @@
     "LongTrainTrackOutlineMixin",
     "TrackPlacementPreviewMixin",
     "TrackRendererCurveMixin",
-    "TrackRenderShapeMixin",
     "TrackVisualCurveMixin",
     "TrainMapLongTrackMixin"
   ],
