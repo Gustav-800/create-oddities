@@ -6,6 +6,7 @@
 
 - Optional Distant Horizons integration: when Distant Horizons is installed, simplified track-graph geometry is rendered as custom DH LOD boxes beyond the normal client view distance. This covers aligned tracks, 2:1 Long Train Tracks and Bezier curves from the synced client track graph.
 - Client config `modules.distant_horizons_track_lod.enabled` can disable the DH track LOD integration.
+- Replaced the DH box LOD for straight tracks with a custom far-track renderer that reuses Create's original 	ie/leftSegment/ightSegment models and textures; broken/old DH box groups are no longer built.
 - Distant Horizons is an optional client-side dependency; the module is skipped when DH is absent or incompatible.
 - When the module is enabled, DH's native voxel LOD is told to ignore all Create `TrackBlock` entries (including Long Train Track), so aligned and curved tracks are rendered only by the custom LOD geometry.
 

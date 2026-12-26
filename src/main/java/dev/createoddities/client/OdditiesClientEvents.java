@@ -82,13 +82,14 @@ public final class OdditiesClientEvents {
     @SubscribeEvent
     public static void renderTrackGraphCurves(RenderLevelStageEvent event) {
         TrackGraphCurveRenderer.render(event);
+        TrackGraphStraightRenderer.render(event);
     }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         if (ModList.get().isLoaded("distanthorizons")) {
             try {
-                DistantHorizonsTrackLod.tick();
+                DistantHorizonsTrackLod.syncNativeTrackExclusion();
             } catch (Throwable ignored) {
                 // A missing/incompatible DH API must never prevent the rest of the client from running.
             }

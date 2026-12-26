@@ -1,6 +1,6 @@
 # 0.3.2 Distant Horizons 轨道 LOD 方案
 
-状态：原型已实现，作为 0.3.2 的先行内容；伺服传动箱在 DH 轨道 LOD 完成后继续，两者同一版本发布，不单独发版。
+状态：DH 盒子原型已被自定义远景渲染层替代；直轨远景使用 Create 原版 `tie`/`leftSegment`/`rightSegment` 模型，弯道继续使用客户端轨道图分段渲染。两者同属 0.3.2，不单独发版。
 
 ## 问题
 
@@ -99,18 +99,14 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 
 ## 当前原型
 
-- 客户端类：`DistantHorizonsTrackLod`
+- 客户端类：`TrackGraphCurveRenderer`（弯道）、`TrackGraphStraightRenderer`（直轨）、`DistantHorizonsTrackLod`（仅负责 DH 原生轨道排除）
 - 配置：`modules.distant_horizons_track_lod.enabled`（默认启用）
 - 可选依赖：仅 `DistantHorizonsApi 7.2.0` 编译时依赖；DH 本体不打包
 - 数据源：客户端 `CreateClient.RAILWAYS` 轨道图（直轨与 `BezierConnection` 弯道）
-- 分组：按 16×16 区块列生成 `IDhApiRenderableBoxGroup`
-- 轨距：按 `BezierConnection` 的钢轨偏移 `0.965` 格，实际轨距 `1.93` 格
-- 简化几何：双钢轨约 0.25 格采样，锈褐钢轨、银色轨顶亮条、石质枕木；枕木间距 0.5 格、宽度 0.25 格
-- 颜色：从 Create `standard_track.png` 提取锈褐钢轨与石质枕木色阶
-- 活跃范围：从正常视距边界前 64 格开始 smoothstep 渐入，96 级透明度交叉淡化
-- 距离判定包含 Y 轴（按 LOD 组的 Y 范围计算），玩家位于轨道正上方高空时仍能正常激活 LOD
-- 长弯道（>=512 格）每 5 秒输出一条弯道裁剪诊断日志，包含总段数与可见段数
-- 原生去重：DH 存在且本模块启用时，将全部 `TrackBlock`（包括长轨）加入 DH 渲染期忽略方块列表，并清除 DH 渲染缓存，避免原生方块 LOD 与自定义轨道重叠；配置关闭时恢复
+- 弯道：分段渲染，只提交相机附近的可见段；使用 Create 的 `tie`/`leftSegment`/`rightSegment` 原版模型与纹理
+- 直轨：未加载区块中的直轨边使用 Create 原版 `tie`/`leftSegment`/`rightSegment` 模型，按轨道方向旋转和缩放，不再生成 DH 盒子
+- 原生去重：DH 存在且本模块启用时，将全部 `TrackBlock`（包括长轨）加入 DH 渲染期忽略方块列表，并清除 DH 渲染缓存；配置关闭时恢复
+- 旧版 92,068 盒子的 DH 盒子 LOD 已停用，代码保留为历史回退参考
 - 不放置代理方块、不额外加载区块；DH 未安装或 API 不兼容时自动跳过
 
 ### 待验证
