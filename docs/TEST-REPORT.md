@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 238484 bytes |
-| SHA-256 | `E18BE22C42E8501A8D7A7FEA58296403D527261157F3CE9FC0E242E92B380E1B` |
+| Size | 238489 bytes |
+| SHA-256 | `19E88ACCB6AF457B83DE155A4023EB694F275357C32C50041F5745FFE2E4DCD6` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
