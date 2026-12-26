@@ -33,5 +33,22 @@
   "create_oddities.config.modules.cable_blueprint": "蓝图电线节点保留",
   "create_oddities.config.modules.cable_blueprint.enabled": "启用蓝图电线节点保留",
   "create_oddities.config.modules.fence_encased_shaft": "栅栏包壳传动杆",
-  "create_oddities.config.modules.fence_encased_shaft.enabled": "启用栅栏包壳传动杆"
+  "create_oddities.config.modules.fence_encased_shaft.enabled": "启用栅栏包壳传动杆",
+  "create_oddities.configuration.enabled": "启用",
+  "create_oddities.configuration.modules.typewriter_keyguard": "打字机按键保护",
+  "create_oddities.configuration.modules.typewriter_keyguard.enabled": "启用打字机按键保护",
+  "create_oddities.configuration.modules.speed_display": "速度单位显示",
+  "create_oddities.configuration.modules.speed_display.enabled": "启用速度单位显示",
+  "create_oddities.configuration.modules.speed_display.default_unit": "默认速度单位",
+  "create_oddities.configuration.modules.speed_display.unit.METERS_PER_SECOND": "米/秒 (m/s)",
+  "create_oddities.configuration.modules.speed_display.unit.KILOMETERS_PER_HOUR": "千米/时 (km/h)",
+  "create_oddities.configuration.modules.speed_display.unit.KNOTS": "节 (kn)",
+  "create_oddities.configuration.modules.cable_blueprint": "蓝图电线节点保留",
+  "create_oddities.configuration.modules.cable_blueprint.enabled": "启用蓝图电线节点保留",
+  "create_oddities.configuration.modules.fence_encased_shaft": "栅栏包壳传动杆",
+  "create_oddities.configuration.modules.fence_encased_shaft.enabled": "启用栅栏包壳传动杆",
+  "create_oddities.configuration.modules.wrench_track_removal": "扳手连续拆除轨道",
+  "create_oddities.configuration.modules.wrench_track_removal.enabled": "启用扳手连续拆除轨道",
+  "create_oddities.configuration.modules.distant_horizons_track_lod": "远景轨道 LOD（Distant Horizons）",
+  "create_oddities.configuration.modules.distant_horizons_track_lod.enabled": "启用远景轨道 LOD"
 }

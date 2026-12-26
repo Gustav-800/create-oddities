@@ -33,7 +33,14 @@ public abstract class ConfigLabelMixin {
         if (!"create_oddities".equals(ConfigScreen.modID)) {
             return;
         }
-        String key = switch (name) {
+        String key = translationKeyFor(name);
+        if (key != null) {
+            label.withText(Component.translatable(key));
+        }
+    }
+
+    public static String translationKeyFor(String name) {
+        return switch (name) {
             case "Speed Display" -> "create_oddities.config.modules.speed_display";
             case "Typewriter Keyguard" -> "create_oddities.config.modules.typewriter_keyguard";
             case "Default Unit" -> "create_oddities.config.modules.speed_display.default_unit";
@@ -52,8 +59,5 @@ public abstract class ConfigLabelMixin {
             case "Enabled" -> "create_oddities.config.enabled";
             default -> null;
         };
-        if (key != null) {
-            label.withText(Component.translatable(key));
-        }
     }
 }

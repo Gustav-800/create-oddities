@@ -112,7 +112,8 @@ public final class DistantHorizonsTrackHook {
                     level != null, mc.player != null,
                     DistantHorizonsTrackLod.isFarRenderingEnabled(), parameter.renderPass);
         }
-        if (level == null || mc.player == null) {
+        if (level == null || mc.player == null
+                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             return;
         }
         try {

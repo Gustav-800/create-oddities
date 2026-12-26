@@ -174,6 +174,9 @@ public final class TrackGraphStraightRenderer {
      */
     public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos,
                                       Matrix4f clipFromWorld) {
+        if (!DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null

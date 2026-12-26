@@ -4,7 +4,8 @@
   "package": "dev.createoddities.mixin.config",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ConfigLabelMixin"
+    "ConfigLabelMixin",
+    "ConfigValueLabelMixin"
   ],
   "injectors": {
     "defaultRequire": 1
