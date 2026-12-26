@@ -255,9 +255,12 @@ public final class WrenchTrackRemoval {
     }
 
     private static int createoddities$execute(ServerLevel level, ServerPlayer player, RemovalPlan plan) {
-        // Return curve items first, then remove connections from both endpoints.
-        for (BezierConnection curve : plan.curves.values()) {
-            curve.addItemsToPlayer(player);
+        boolean returnItems = !player.isCreative();
+        // Creative mode should remove without duplicating items.
+        if (returnItems) {
+            for (BezierConnection curve : plan.curves.values()) {
+                curve.addItemsToPlayer(player);
+            }
         }
         for (BezierConnection curve : plan.curves.values()) {
             BlockPos a = curve.bePositions.getFirst();
@@ -276,9 +279,11 @@ public final class WrenchTrackRemoval {
             if (!(state.getBlock() instanceof TrackBlock)) {
                 continue;
             }
-            ItemStack item = new ItemStack(state.getBlock().asItem());
-            if (!item.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(item);
+            if (returnItems) {
+                ItemStack item = new ItemStack(state.getBlock().asItem());
+                if (!item.isEmpty()) {
+                    player.getInventory().placeItemBackInInventory(item);
+                }
             }
             removedBlocks++;
         }

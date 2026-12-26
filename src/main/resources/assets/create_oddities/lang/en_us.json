@@ -26,5 +26,6 @@
   "create_oddities.wrench_track_removal.incomplete": "Select two aligned tracks first",
   "create_oddities.wrench_track_removal.no_path": "No continuous track path found between the selected tracks",
   "create_oddities.wrench_track_removal.unloaded": "The path contains unloaded chunks and cannot be removed",
-  "create_oddities.wrench_track_removal.removed": "Removed %s track blocks and returned the items"
+  "create_oddities.wrench_track_removal.removed": "Removed %s track blocks and returned the items",
+  "create_oddities.wrench_track_removal.exited": "Exited track removal mode"
 }

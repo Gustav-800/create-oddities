@@ -26,5 +26,6 @@
   "create_oddities.wrench_track_removal.incomplete": "请先选择两段对齐轨道",
   "create_oddities.wrench_track_removal.no_path": "未找到两段轨道之间的连续轨道",
   "create_oddities.wrench_track_removal.unloaded": "路径包含未加载区块，无法拆除",
-  "create_oddities.wrench_track_removal.removed": "已拆除 %s 个轨道方块并返还物品"
+  "create_oddities.wrench_track_removal.removed": "已拆除 %s 个轨道方块并返还物品",
+  "create_oddities.wrench_track_removal.exited": "已退出轨道拆除模式"
 }

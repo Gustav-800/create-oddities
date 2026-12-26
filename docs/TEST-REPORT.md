@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 234217 bytes |
-| SHA-256 | `BB72BAA5ECE66E2D66BC6CE335D7894F425A6D8BD2E438A199D940AC970C60A3` |
+| Size | 238484 bytes |
+| SHA-256 | `E18BE22C42E8501A8D7A7FEA58296403D527261157F3CE9FC0E242E92B380E1B` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -25,9 +25,11 @@
 - Straight graph edges are expanded along their block axis into every physical track-block position before rendering
 - Static far tracks are baked into per-chunk VBOs; loaded chunks beyond vanilla view distance are rendered to close the seam
 - Added independent wrench continuous removal mode with red wireframe path preview, air-click and item-switch exit, weighted shortest-arc selection on loops
-- Wrench preview now syncs block states and outlines each track block using its VoxelShape edges (Create's track outline/collision frame) instead of full-block boxes
-- All aligned track chunks are now drawn by the custom VBO whenever the DH far renderer is active; the opaque custom copy covers Create's normal chunk model everywhere instead of relying on a fade band
-- Loaded chunks are baked with real level light and ambient occlusion so the custom copy matches normal chunk-rendered tracks
+- Wrench preview now syncs block states and outlines each track block using its VoxelShape edges; 45-degree, slope and long-track outlines use rotated Create long-track shapes
+- Wrench preview now syncs block states and outlines each track block using its VoxelShape edges
+- Aligned tracks now use the same synthetic straight-Bezier partial-model geometry as curves; normal chunk TrackBlock models are hidden client-side while the custom renderer owns them
+- Long Train Tracks keep their 2:1 blockstate meshes; all other static shapes use the partial-model path
+- Creative-mode wrench removal returns no items
 - 0.3.2 scope is now DH far-track rendering only; servo transmission deferred to 0.3.3
 
 ## 0.3.2 in-game verification (2026-12-26)
