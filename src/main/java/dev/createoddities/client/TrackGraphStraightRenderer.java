@@ -82,6 +82,8 @@ public final class TrackGraphStraightRenderer {
     private static Map<ChunkPos, List<ChainSource>> createoddities$chainSourcesByChunk = Map.of();
     private static List<Mesh> createoddities$cachedMeshes = List.of();
     private static final List<Mesh> createoddities$visibleScratch = new ArrayList<>();
+    private static final List<FarBatch> createoddities$farVisibleScratch = new ArrayList<>();
+    private static final Map<ChunkPos, FarBatch> createoddities$farBatches = new LinkedHashMap<>();
     private static final Matrix4f createoddities$modelViewScratch = new Matrix4f();
     private static int createoddities$cachedChains;
     private static int createoddities$cachedBlocks;
@@ -202,17 +204,18 @@ public final class TrackGraphStraightRenderer {
         if (createoddities$cachedMeshes.isEmpty()) {
             return;
         }
+        createoddities$refreshFarBatches(level);
+        if (createoddities$farBatches.isEmpty()) {
+            return;
+        }
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
-        List<Mesh> visible = createoddities$visibleScratch;
+        List<FarBatch> visible = createoddities$farVisibleScratch;
         visible.clear();
-        for (Mesh mesh : createoddities$cachedMeshes) {
-            if (createoddities$renderReady(level, mesh.chunk, mesh.bounds)) {
-                continue;
-            }
-            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr
-                    && (clipFromWorld == null || FarTrackCuller.isVisible(clipFromWorld, mesh.bounds))) {
-                visible.add(mesh);
+        for (FarBatch batch : createoddities$farBatches.values()) {
+            if (batch.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr
+                    && (clipFromWorld == null || FarTrackCuller.isVisible(clipFromWorld, batch.bounds))) {
+                visible.add(batch);
             }
         }
         if (visible.isEmpty()) {
@@ -230,15 +233,15 @@ public final class TrackGraphStraightRenderer {
             try {
                 shader.setDefaultUniforms(VertexFormat.Mode.QUADS, modelView, projection, mc.getWindow());
                 shader.apply();
-                for (Mesh mesh : visible) {
+                for (FarBatch batch : visible) {
                     modelView.set(baseModelView);
-                    modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
-                            mesh.origin.getY() - (float) cameraPos.y,
-                            mesh.origin.getZ() - (float) cameraPos.z);
+                    modelView.translate(batch.origin.getX() - (float) cameraPos.x,
+                            batch.origin.getY() - (float) cameraPos.y,
+                            batch.origin.getZ() - (float) cameraPos.z);
                     shader.MODEL_VIEW_MATRIX.set(modelView);
                     shader.MODEL_VIEW_MATRIX.upload();
-                    mesh.buffer.bind();
-                    mesh.buffer.draw();
+                    batch.buffer.bind();
+                    batch.buffer.draw();
                 }
             } finally {
                 VertexBuffer.unbind();
@@ -248,8 +251,10 @@ public final class TrackGraphStraightRenderer {
         long diagNow = System.currentTimeMillis();
         if (diagNow - createoddities$lastFarDiagMs >= 5000L) {
             createoddities$lastFarDiagMs = diagNow;
-            LOGGER.info("Aligned track renderer far: meshes={} lightmapTex={} shader={}",
-                    visible.size(), RenderSystem.getShaderTexture(2), shader == null ? -1 : shader.getId());
+            int farMeshes = visible.stream().mapToInt(batch -> batch.members.size()).sum();
+            LOGGER.info("Aligned track renderer far: batches={} meshes={} lightmapTex={} shader={}",
+                    visible.size(), farMeshes, RenderSystem.getShaderTexture(2),
+                    shader == null ? -1 : shader.getId());
         }
         type.clearRenderState();
     }
@@ -263,6 +268,70 @@ public final class TrackGraphStraightRenderer {
             }
         }
         createoddities$cachedMeshes = List.of();
+        for (FarBatch batch : createoddities$farBatches.values()) {
+            try {
+                batch.buffer.close();
+            } catch (Throwable ignored) {
+                // GL context may already be gone during reload/shutdown.
+            }
+        }
+        createoddities$farBatches.clear();
+    }
+
+    private static void createoddities$refreshFarBatches(ClientLevel level) {
+        Map<ChunkPos, List<Mesh>> unready = new LinkedHashMap<>();
+        for (Mesh mesh : createoddities$cachedMeshes) {
+            if (!createoddities$renderReady(level, mesh.chunk, mesh.bounds)) {
+                ChunkPos region = TrackFarBatchBuilder.regionOf(mesh.chunk);
+                unready.computeIfAbsent(region, key -> new ArrayList<>()).add(mesh);
+            }
+        }
+        var iterator = createoddities$farBatches.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            if (!unready.containsKey(entry.getKey())) {
+                try {
+                    entry.getValue().buffer.close();
+                } catch (Throwable ignored) {
+                }
+                iterator.remove();
+            }
+        }
+        for (Map.Entry<ChunkPos, List<Mesh>> entry : unready.entrySet()) {
+            FarBatch old = createoddities$farBatches.get(entry.getKey());
+            List<Mesh> members = entry.getValue();
+            if (old != null && old.members.equals(members)) {
+                continue;
+            }
+            if (old != null) {
+                try {
+                    old.buffer.close();
+                } catch (Throwable ignored) {
+                }
+                createoddities$farBatches.remove(entry.getKey());
+            }
+            BlockPos origin = TrackFarBatchBuilder.regionOrigin(entry.getKey());
+            List<TrackFarBatchBuilder.RawMesh> raws = new ArrayList<>(members.size());
+            List<BlockPos> origins = new ArrayList<>(members.size());
+            double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE;
+            double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+            for (Mesh mesh : members) {
+                raws.add(mesh.raw);
+                origins.add(mesh.origin);
+                minX = Math.min(minX, mesh.bounds.minX);
+                minY = Math.min(minY, mesh.bounds.minY);
+                minZ = Math.min(minZ, mesh.bounds.minZ);
+                maxX = Math.max(maxX, mesh.bounds.maxX);
+                maxY = Math.max(maxY, mesh.bounds.maxY);
+                maxZ = Math.max(maxZ, mesh.bounds.maxZ);
+            }
+            VertexBuffer buffer = TrackFarBatchBuilder.build(raws, origins, origin);
+            if (buffer != null) {
+                createoddities$farBatches.put(entry.getKey(), new FarBatch(entry.getKey(),
+                        List.copyOf(members), new AABB(minX, minY, minZ, maxX, maxY, maxZ),
+                        origin, buffer));
+            }
+        }
     }
 
     private static boolean createoddities$chunkLoaded(ClientLevel level, BlockPos position) {
@@ -503,13 +572,14 @@ public final class TrackGraphStraightRenderer {
             if (mesh == null) {
                 continue;
             }
+            TrackFarBatchBuilder.RawMesh raw = TrackFarBatchBuilder.capture(mesh);
             VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
             buffer.bind();
             buffer.upload(mesh);
             VertexBuffer.unbind();
             meshes.add(new Mesh(origin,
                     createoddities$groupBounds(origin, segments.lightPosition, group.getValue()),
-                    group.getKey(), false, buffer));
+                    group.getKey(), false, raw, buffer));
         }
         return meshes;
     }
@@ -595,11 +665,12 @@ public final class TrackGraphStraightRenderer {
         if (mesh == null) {
             return null;
         }
+        TrackFarBatchBuilder.RawMesh raw = TrackFarBatchBuilder.capture(mesh);
         VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
         buffer.bind();
         buffer.upload(mesh);
         VertexBuffer.unbind();
-        return new Mesh(origin, bounds, chunkPos, true, buffer);
+        return new Mesh(origin, bounds, chunkPos, true, raw, buffer);
     }
 
     private static ChainPlan createoddities$planForEdge(Vec3 start, Vec3 end, TrackMaterial material) {
@@ -694,6 +765,11 @@ public final class TrackGraphStraightRenderer {
                                Vec3 startNormal, Vec3 endNormal) {
     }
 
-    private record Mesh(BlockPos origin, AABB bounds, ChunkPos chunk, boolean longTrack, VertexBuffer buffer) {
+    private record Mesh(BlockPos origin, AABB bounds, ChunkPos chunk, boolean longTrack,
+                        TrackFarBatchBuilder.RawMesh raw, VertexBuffer buffer) {
+    }
+
+    private record FarBatch(ChunkPos region, List<Mesh> members, AABB bounds,
+                            BlockPos origin, VertexBuffer buffer) {
     }
 }

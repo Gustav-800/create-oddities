@@ -70,6 +70,8 @@ public final class TrackGraphCurveRenderer {
     private static int createoddities$cachedLoadedChunks = -1;
     private static List<CurveMesh> createoddities$cachedCurves = List.of();
     private static final List<CurveMesh> createoddities$visibleScratch = new ArrayList<>();
+    private static final List<FarBatch> createoddities$farVisibleScratch = new ArrayList<>();
+    private static final Map<ChunkPos, FarBatch> createoddities$farBatches = new LinkedHashMap<>();
     private static final Matrix4f createoddities$modelViewScratch = new Matrix4f();
     private static Map<ChunkPos, Set<BezierConnection>> createoddities$curveSourcesByChunk = Map.of();
     private static volatile boolean createoddities$geometryDirty;
@@ -210,17 +212,18 @@ public final class TrackGraphCurveRenderer {
         if (createoddities$cachedCurves.isEmpty()) {
             return;
         }
+        createoddities$refreshFarBatches(level);
+        if (createoddities$farBatches.isEmpty()) {
+            return;
+        }
         double maxDistance = getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
-        List<CurveMesh> visible = createoddities$visibleScratch;
+        List<FarBatch> visible = createoddities$farVisibleScratch;
         visible.clear();
-        for (CurveMesh mesh : createoddities$cachedCurves) {
-            if (createoddities$renderReady(level, mesh.chunk, mesh.bounds)) {
-                continue;
-            }
-            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr
-                    && (clipFromWorld == null || FarTrackCuller.isVisible(clipFromWorld, mesh.bounds))) {
-                visible.add(mesh);
+        for (FarBatch batch : createoddities$farBatches.values()) {
+            if (batch.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr
+                    && (clipFromWorld == null || FarTrackCuller.isVisible(clipFromWorld, batch.bounds))) {
+                visible.add(batch);
             }
         }
         if (visible.isEmpty()) {
@@ -238,15 +241,15 @@ public final class TrackGraphCurveRenderer {
             try {
                 shader.setDefaultUniforms(VertexFormat.Mode.QUADS, modelView, projection, mc.getWindow());
                 shader.apply();
-                for (CurveMesh mesh : visible) {
+                for (FarBatch batch : visible) {
                     modelView.set(baseModelView);
-                    modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
-                            mesh.origin.getY() - (float) cameraPos.y,
-                            mesh.origin.getZ() - (float) cameraPos.z);
+                    modelView.translate(batch.origin.getX() - (float) cameraPos.x,
+                            batch.origin.getY() - (float) cameraPos.y,
+                            batch.origin.getZ() - (float) cameraPos.z);
                     shader.MODEL_VIEW_MATRIX.set(modelView);
                     shader.MODEL_VIEW_MATRIX.upload();
-                    mesh.buffer.bind();
-                    mesh.buffer.draw();
+                    batch.buffer.bind();
+                    batch.buffer.draw();
                 }
             } finally {
                 VertexBuffer.unbind();
@@ -256,8 +259,10 @@ public final class TrackGraphCurveRenderer {
         long diagNow = System.currentTimeMillis();
         if (diagNow - createoddities$lastFarDiagMs >= 5000L) {
             createoddities$lastFarDiagMs = diagNow;
-            LOGGER.info("Curve track renderer far: meshes={} lightmapTex={} shader={}",
-                    visible.size(), RenderSystem.getShaderTexture(2), shader == null ? -1 : shader.getId());
+            int farMeshes = visible.stream().mapToInt(batch -> batch.members.size()).sum();
+            LOGGER.info("Curve track renderer far: batches={} meshes={} lightmapTex={} shader={}",
+                    visible.size(), farMeshes, RenderSystem.getShaderTexture(2),
+                    shader == null ? -1 : shader.getId());
         }
         type.clearRenderState();
     }
@@ -271,6 +276,70 @@ public final class TrackGraphCurveRenderer {
             }
         }
         createoddities$cachedCurves = List.of();
+        for (FarBatch batch : createoddities$farBatches.values()) {
+            try {
+                batch.buffer.close();
+            } catch (Throwable ignored) {
+                // GL context may already be gone during reload/shutdown.
+            }
+        }
+        createoddities$farBatches.clear();
+    }
+
+    private static void createoddities$refreshFarBatches(ClientLevel level) {
+        Map<ChunkPos, List<CurveMesh>> unready = new LinkedHashMap<>();
+        for (CurveMesh mesh : createoddities$cachedCurves) {
+            if (!createoddities$renderReady(level, mesh.chunk, mesh.bounds)) {
+                ChunkPos region = TrackFarBatchBuilder.regionOf(mesh.chunk);
+                unready.computeIfAbsent(region, key -> new ArrayList<>()).add(mesh);
+            }
+        }
+        var iterator = createoddities$farBatches.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            if (!unready.containsKey(entry.getKey())) {
+                try {
+                    entry.getValue().buffer.close();
+                } catch (Throwable ignored) {
+                }
+                iterator.remove();
+            }
+        }
+        for (Map.Entry<ChunkPos, List<CurveMesh>> entry : unready.entrySet()) {
+            FarBatch old = createoddities$farBatches.get(entry.getKey());
+            List<CurveMesh> members = entry.getValue();
+            if (old != null && old.members.equals(members)) {
+                continue;
+            }
+            if (old != null) {
+                try {
+                    old.buffer.close();
+                } catch (Throwable ignored) {
+                }
+                createoddities$farBatches.remove(entry.getKey());
+            }
+            BlockPos origin = TrackFarBatchBuilder.regionOrigin(entry.getKey());
+            List<TrackFarBatchBuilder.RawMesh> raws = new ArrayList<>(members.size());
+            List<BlockPos> origins = new ArrayList<>(members.size());
+            double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE;
+            double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+            for (CurveMesh mesh : members) {
+                raws.add(mesh.raw);
+                origins.add(mesh.origin);
+                minX = Math.min(minX, mesh.bounds.minX);
+                minY = Math.min(minY, mesh.bounds.minY);
+                minZ = Math.min(minZ, mesh.bounds.minZ);
+                maxX = Math.max(maxX, mesh.bounds.maxX);
+                maxY = Math.max(maxY, mesh.bounds.maxY);
+                maxZ = Math.max(maxZ, mesh.bounds.maxZ);
+            }
+            VertexBuffer buffer = TrackFarBatchBuilder.build(raws, origins, origin);
+            if (buffer != null) {
+                createoddities$farBatches.put(entry.getKey(), new FarBatch(entry.getKey(),
+                        List.copyOf(members), new AABB(minX, minY, minZ, maxX, maxY, maxZ),
+                        origin, buffer));
+            }
+        }
     }
 
     private static int createoddities$light(Level level, BlockPos position) {
@@ -369,13 +438,16 @@ public final class TrackGraphCurveRenderer {
         private final BlockPos origin;
         private final AABB bounds;
         private final ChunkPos chunk;
+        private final TrackFarBatchBuilder.RawMesh raw;
         private final VertexBuffer buffer;
         private final int segments;
 
-        private CurveMesh(BlockPos origin, AABB bounds, ChunkPos chunk, VertexBuffer buffer, int segments) {
+        private CurveMesh(BlockPos origin, AABB bounds, ChunkPos chunk,
+                          TrackFarBatchBuilder.RawMesh raw, VertexBuffer buffer, int segments) {
             this.origin = origin;
             this.bounds = bounds;
             this.chunk = chunk;
+            this.raw = raw;
             this.buffer = buffer;
             this.segments = segments;
         }
@@ -422,13 +494,14 @@ public final class TrackGraphCurveRenderer {
                 if (mesh == null) {
                     continue;
                 }
+                TrackFarBatchBuilder.RawMesh raw = TrackFarBatchBuilder.capture(mesh);
                 VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
                 vertexBuffer.bind();
                 vertexBuffer.upload(mesh);
                 VertexBuffer.unbind();
                 meshes.add(new CurveMesh(origin,
                         groupBounds(origin, segments.lightPosition, group.getValue()),
-                        group.getKey(), vertexBuffer, group.getValue().size()));
+                        group.getKey(), raw, vertexBuffer, group.getValue().size()));
             }
 
             if (curve.hasGirder) {
@@ -470,13 +543,14 @@ public final class TrackGraphCurveRenderer {
                     if (mesh == null) {
                         continue;
                     }
+                    TrackFarBatchBuilder.RawMesh raw = TrackFarBatchBuilder.capture(mesh);
                     VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
                     vertexBuffer.bind();
                     vertexBuffer.upload(mesh);
                     VertexBuffer.unbind();
                     meshes.add(new CurveMesh(origin,
                             groupBounds(origin, girders.lightPosition, group.getValue()),
-                            group.getKey(), vertexBuffer, group.getValue().size()));
+                            group.getKey(), raw, vertexBuffer, group.getValue().size()));
                 }
             }
             return meshes;
@@ -500,5 +574,9 @@ public final class TrackGraphCurveRenderer {
             return new AABB(minX - 3.0, minY - 3.0, minZ - 3.0,
                     maxX + 3.0, maxY + 3.0, maxZ + 3.0);
         }
+    }
+
+    private record FarBatch(ChunkPos region, List<CurveMesh> members, AABB bounds,
+                            BlockPos origin, VertexBuffer buffer) {
     }
 }
