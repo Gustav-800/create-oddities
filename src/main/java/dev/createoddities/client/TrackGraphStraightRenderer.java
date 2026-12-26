@@ -72,6 +72,7 @@ public final class TrackGraphStraightRenderer {
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static int createoddities$cachedLoadedChunks = -1;
+    private static long createoddities$rebuildAfterNanos;
     private static List<Mesh> createoddities$cachedMeshes = List.of();
     private static int createoddities$cachedChains;
     private static int createoddities$cachedBlocks;
@@ -112,7 +113,7 @@ public final class TrackGraphStraightRenderer {
         Camera camera = event.getCamera();
         Vec3 cameraPos = camera.getPosition();
         Frustum frustum = event.getFrustum();
-        double maxDistance = Math.max(64.0, mc.options.getEffectiveRenderDistance() * 16.0 + 64.0);
+        double maxDistance = Math.max(64.0, (mc.options.getEffectiveRenderDistance() - 2) * 16.0);
         double maxDistanceSqr = maxDistance * maxDistance;
 
         List<Mesh> visible = new ArrayList<>();
@@ -180,7 +181,7 @@ public final class TrackGraphStraightRenderer {
         }
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
-        double farThreshold = Math.max(0.0, (mc.options.getEffectiveRenderDistance() - 2) * 16.0);
+        double farThreshold = Math.max(64.0, (mc.options.getEffectiveRenderDistance() - 2) * 16.0);
         double farThresholdSqr = farThreshold * farThreshold;
         List<Mesh> visible = new ArrayList<>();
         for (Mesh mesh : createoddities$cachedMeshes) {
@@ -238,15 +239,19 @@ public final class TrackGraphStraightRenderer {
         if (!createoddities$chunkLoaded(level, position)) {
             return LightTexture.FULL_SKY;
         }
-        return LevelRenderer.getLightColor(level, position);
+        int light = LevelRenderer.getLightColor(level, position);
+        return light == 0 ? LightTexture.FULL_SKY : light;
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
         int version = CreateClient.RAILWAYS.version;
         int loadedChunks = level.getChunkSource().getLoadedChunksCount();
-        if (version == createoddities$cachedVersion
-                && level.dimension() == createoddities$cachedDimension
-                && loadedChunks == createoddities$cachedLoadedChunks) {
+        boolean changed = version != createoddities$cachedVersion
+                || level.dimension() != createoddities$cachedDimension
+                || loadedChunks != createoddities$cachedLoadedChunks;
+        long now = System.nanoTime();
+        if (!changed && (createoddities$rebuildAfterNanos == 0L
+                || now < createoddities$rebuildAfterNanos)) {
             return;
         }
 
@@ -254,6 +259,7 @@ public final class TrackGraphStraightRenderer {
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
         createoddities$cachedLoadedChunks = loadedChunks;
+        createoddities$rebuildAfterNanos = changed ? now + 1_000_000_000L : 0L;
         Map<BlockPos, BlockState> uniqueBlocks = new LinkedHashMap<>();
         Map<String, Integer> stateCounts = new LinkedHashMap<>();
         Map<ChunkPos, List<StraightBlock>> longBlocksByChunk = new LinkedHashMap<>();

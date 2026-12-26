@@ -61,6 +61,7 @@ public final class TrackGraphCurveRenderer {
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static int createoddities$cachedLoadedChunks = -1;
+    private static long createoddities$rebuildAfterNanos;
     private static List<CurveMesh> createoddities$cachedCurves = List.of();
     private static volatile boolean createoddities$geometryDirty;
 
@@ -180,7 +181,7 @@ public final class TrackGraphCurveRenderer {
         }
         double maxDistance = getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
-        double farThreshold = Math.max(0.0, (mc.options.getEffectiveRenderDistance() - 2) * 16.0);
+        double farThreshold = Math.max(64.0, (mc.options.getEffectiveRenderDistance() - 2) * 16.0);
         double farThresholdSqr = farThreshold * farThreshold;
         List<CurveMesh> visible = new ArrayList<>();
         for (CurveMesh mesh : createoddities$cachedCurves) {
@@ -235,15 +236,19 @@ public final class TrackGraphCurveRenderer {
                         .getChunkNow(position.getX() >> 4, position.getZ() >> 4) == null) {
             return LightTexture.FULL_SKY;
         }
-        return LevelRenderer.getLightColor(level, position);
+        int light = LevelRenderer.getLightColor(level, position);
+        return light == 0 ? LightTexture.FULL_SKY : light;
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
         int version = CreateClient.RAILWAYS.version;
         int loadedChunks = level.getChunkSource().getLoadedChunksCount();
-        if (version == createoddities$cachedVersion
-                && level.dimension() == createoddities$cachedDimension
-                && loadedChunks == createoddities$cachedLoadedChunks) {
+        boolean changed = version != createoddities$cachedVersion
+                || level.dimension() != createoddities$cachedDimension
+                || loadedChunks != createoddities$cachedLoadedChunks;
+        long now = System.nanoTime();
+        if (!changed && (createoddities$rebuildAfterNanos == 0L
+                || now < createoddities$rebuildAfterNanos)) {
             return;
         }
 
@@ -251,6 +256,7 @@ public final class TrackGraphCurveRenderer {
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
         createoddities$cachedLoadedChunks = loadedChunks;
+        createoddities$rebuildAfterNanos = changed ? now + 1_000_000_000L : 0L;
         List<CurveMesh> curves = new ArrayList<>();
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             graph.invalidateBounds();
