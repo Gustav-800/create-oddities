@@ -14,6 +14,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
  */
 public final class StaticShadeVertexConsumer implements VertexConsumer {
     private final VertexConsumer delegate;
+    private final float brightness;
     private int red;
     private int green;
     private int blue;
@@ -26,7 +27,12 @@ public final class StaticShadeVertexConsumer implements VertexConsumer {
     private float normalZ;
 
     public StaticShadeVertexConsumer(VertexConsumer delegate) {
+        this(delegate, 1.0F);
+    }
+
+    public StaticShadeVertexConsumer(VertexConsumer delegate, float brightness) {
         this.delegate = delegate;
+        this.brightness = brightness;
     }
 
     @Override
@@ -92,9 +98,9 @@ public final class StaticShadeVertexConsumer implements VertexConsumer {
             return;
         }
         float shade = shadeForNormal(normalX, normalY, normalZ);
-        int outRed = scale(red, shade);
-        int outGreen = scale(green, shade);
-        int outBlue = scale(blue, shade);
+        int outRed = scale(red, shade * brightness);
+        int outGreen = scale(green, shade * brightness);
+        int outBlue = scale(blue, shade * brightness);
         // Catnip's buffer stores colors as signed bytes. White (255) arrives
         // as -1, so always interpret the channel as unsigned before scaling.
         delegate.setColor(outRed, outGreen, outBlue, alpha & 0xFF);

@@ -553,7 +553,7 @@ public final class TrackGraphStraightRenderer {
                 minX + 18.0, maxY + 3.0, minZ + 18.0);
         RenderType type = RenderType.cutoutMipped();
         BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-        StaticShadeVertexConsumer shaped = new StaticShadeVertexConsumer(builder);
+        StaticShadeVertexConsumer shaped = new StaticShadeVertexConsumer(builder, 1.12F);
         MultiBufferSource source = renderType -> shaped;
         PoseStack ms = new PoseStack();
         TrackRenderSuppression.beginBake();
