@@ -20,7 +20,7 @@ public final class TrackLightingEvents {
     private static final Set<ChunkPos> CURVE_DIRTY = ConcurrentHashMap.newKeySet();
     private static final Set<ChunkPos> LOAD_SETTLE = ConcurrentHashMap.newKeySet();
     private static volatile long loadSettleDeadlineNanos;
-    private static final long LOAD_SETTLE_DELAY_NANOS = 1_200_000_000L;
+    private static final long LOAD_SETTLE_DELAY_NANOS = 150_000_000L;
 
     private TrackLightingEvents() {
     }
