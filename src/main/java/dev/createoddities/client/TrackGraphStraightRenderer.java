@@ -195,10 +195,6 @@ public final class TrackGraphStraightRenderer {
             if (createoddities$chunkReady(level, mesh.chunk)) {
                 continue;
             }
-            // DIAGNOSTIC: skip long-train blockstate VBOs in the far pass only.
-            if (mesh.longTrack) {
-                continue;
-            }
             if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
                 visible.add(mesh);
             }
@@ -528,7 +524,8 @@ public final class TrackGraphStraightRenderer {
                 minX + 18.0, maxY + 3.0, minZ + 18.0);
         RenderType type = RenderType.cutoutMipped();
         BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-        MultiBufferSource source = renderType -> builder;
+        StaticShadeVertexConsumer shaped = new StaticShadeVertexConsumer(builder, "long.train");
+        MultiBufferSource source = renderType -> shaped;
         PoseStack ms = new PoseStack();
         TrackRenderSuppression.beginBake();
         try {
@@ -539,7 +536,7 @@ public final class TrackGraphStraightRenderer {
                         block.position.getZ() - origin.getZ());
                 if (createoddities$chunkLoaded(level, block.position)) {
                     Minecraft.getInstance().getBlockRenderer().renderBatched(
-                            block.state, block.position, level, ms, builder, true,
+                            block.state, block.position, level, ms, shaped, true,
                             RandomSource.create(block.position.asLong()), ModelData.EMPTY, type);
                 } else {
                     Minecraft.getInstance().getBlockRenderer()
