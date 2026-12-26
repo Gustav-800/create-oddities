@@ -60,6 +60,7 @@ public final class TrackGraphCurveRenderer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
+    private static int createoddities$cachedLoadedChunks = -1;
     private static List<CurveMesh> createoddities$cachedCurves = List.of();
     private static volatile boolean createoddities$geometryDirty;
 
@@ -239,14 +240,17 @@ public final class TrackGraphCurveRenderer {
 
     private static void createoddities$refreshCache(ClientLevel level) {
         int version = CreateClient.RAILWAYS.version;
+        int loadedChunks = level.getChunkSource().getLoadedChunksCount();
         if (version == createoddities$cachedVersion
-                && level.dimension() == createoddities$cachedDimension) {
+                && level.dimension() == createoddities$cachedDimension
+                && loadedChunks == createoddities$cachedLoadedChunks) {
             return;
         }
 
         createoddities$closeCachedCurves();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
+        createoddities$cachedLoadedChunks = loadedChunks;
         List<CurveMesh> curves = new ArrayList<>();
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             graph.invalidateBounds();
@@ -372,9 +376,9 @@ public final class TrackGraphCurveRenderer {
             double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
             for (int i : indices) {
                 BlockPos p = positions[i];
-                double x = p.getX();
-                double y = p.getY();
-                double z = p.getZ();
+                double x = origin.getX() + p.getX();
+                double y = origin.getY() + p.getY();
+                double z = origin.getZ() + p.getZ();
                 minX = Math.min(minX, x);
                 minY = Math.min(minY, y);
                 minZ = Math.min(minZ, z);
