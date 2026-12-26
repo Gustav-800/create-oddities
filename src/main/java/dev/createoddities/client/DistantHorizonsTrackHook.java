@@ -3,8 +3,8 @@ package dev.createoddities.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.rendering.EDhApiRenderPass;
-import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeApplyShaderRenderEvent;
-import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiCancelableEventParam;
+import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeGenericRenderCleanupEvent;
+import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiEventParam;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -43,10 +43,10 @@ public final class DistantHorizonsTrackHook {
             return;
         }
         try {
-            DhApi.events.bind(DhApiBeforeApplyShaderRenderEvent.class,
-                    new DhApiBeforeApplyShaderRenderEvent() {
+            DhApi.events.bind(DhApiBeforeGenericRenderCleanupEvent.class,
+                    new DhApiBeforeGenericRenderCleanupEvent() {
                         @Override
-                        public void beforeRender(DhApiCancelableEventParam<DhApiRenderParam> event) {
+                        public void beforeCleanup(DhApiEventParam<DhApiRenderParam> event) {
                             renderTracks(event.value);
                         }
                     });
