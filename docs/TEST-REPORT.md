@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 240201 bytes |
-| SHA-256 | `65448592F06AE33F4530E763BD1739F26E24D759A2FDBB236A05D461CC57CEE8` |
+| Size | 244962 bytes |
+| SHA-256 | `7B2D7F86A7024DCF7B1BDB6CADFBC0F947A4FAF694CD25AE9DD3CF041F8B2881` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -27,7 +27,9 @@
 - Added independent wrench continuous removal mode with red wireframe path preview, air-click and item-switch exit, weighted shortest-arc selection on loops
 - Wrench preview now syncs block states and outlines static diagonal/slope/long tracks with rotated Create long-track shapes; Bezier curves use sampled left/right rail polylines and cross ties instead of cubes
 - Wrench outline is drawn with 3px red lines, depth testing disabled while the mode is active, and the original block highlight is cancelled to avoid the black/double outline flicker
-- Custom far geometry now renders at AFTER_SKY (before DH LOD/chunk layers) so DH LOD depth can occlude it
+- Reverted custom geometry to AFTER_WEATHER; added TrackDhDepthBridge that imports Distant Horizons depth texture into Minecraft depth before drawing custom tracks
+- Wrench outline is 3px red, depth-test disabled while the mode is active, and the original block highlight is cancelled
+- Bezier curves use sampled left/right rail polylines plus cross ties instead of cubes
 
 - Aligned tracks now use the same synthetic straight-Bezier partial-model geometry as curves; normal chunk TrackBlock models are hidden client-side while the custom renderer owns them
 - Long Train Tracks keep their 2:1 blockstate meshes; all other static shapes use the partial-model path

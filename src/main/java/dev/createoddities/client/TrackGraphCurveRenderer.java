@@ -88,7 +88,7 @@ public final class TrackGraphCurveRenderer {
     }
 
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             return;
         }
         if (!ModList.get().isLoaded("distanthorizons")

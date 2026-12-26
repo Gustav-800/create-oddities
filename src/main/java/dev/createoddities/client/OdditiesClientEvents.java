@@ -92,6 +92,9 @@ public final class OdditiesClientEvents {
 
     @SubscribeEvent
     public static void renderTrackGraphCurves(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            TrackDhDepthBridge.apply();
+        }
         TrackGraphCurveRenderer.render(event);
         TrackGraphStraightRenderer.render(event);
     }
