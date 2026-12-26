@@ -18,7 +18,7 @@ import java.util.List;
  */
 public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, BlockPos second,
                                   List<BlockPos> blocks, List<Integer> blockStates,
-                                  List<CurveOutlineBox> curveBoxes)
+                                  List<CurveOutlinePose> curveOutlines)
         implements CustomPacketPayload {
     public static final Type<WrenchSelectionSync> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(CreateOddities.MODID, "wrench_selection"));
@@ -31,20 +31,13 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         writeOptionalPos(buf, payload.second);
         writePosList(buf, payload.blocks);
         writeIntList(buf, payload.blockStates);
-        buf.writeVarInt(payload.curveBoxes.size());
-        for (CurveOutlineBox box : payload.curveBoxes) {
-            buf.writeFloat(box.centerX());
-            buf.writeFloat(box.centerY());
-            buf.writeFloat(box.centerZ());
-            buf.writeFloat(box.axisXx());
-            buf.writeFloat(box.axisXy());
-            buf.writeFloat(box.axisXz());
-            buf.writeFloat(box.axisYx());
-            buf.writeFloat(box.axisYy());
-            buf.writeFloat(box.axisYz());
-            buf.writeFloat(box.axisZx());
-            buf.writeFloat(box.axisZy());
-            buf.writeFloat(box.axisZz());
+        buf.writeVarInt(payload.curveOutlines.size());
+        for (CurveOutlinePose pose : payload.curveOutlines) {
+            buf.writeFloat(pose.x());
+            buf.writeFloat(pose.y());
+            buf.writeFloat(pose.z());
+            buf.writeFloat(pose.angleX());
+            buf.writeFloat(pose.angleY());
         }
     }
 
@@ -56,18 +49,16 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         List<Integer> blockStates = readIntList(buf);
         int boxCount = buf.readVarInt();
         if (boxCount < 0 || boxCount > 20000) {
-            throw new IllegalArgumentException("Invalid curve outline box count " + boxCount);
+            throw new IllegalArgumentException("Invalid curve outline pose count " + boxCount);
         }
-        List<CurveOutlineBox> curveBoxes = new ArrayList<>(boxCount);
+        List<CurveOutlinePose> curveOutlines = new ArrayList<>(boxCount);
         for (int i = 0; i < boxCount; i++) {
-            curveBoxes.add(new CurveOutlineBox(
+            curveOutlines.add(new CurveOutlinePose(
                     buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readFloat(), buf.readFloat()));
+                    buf.readFloat(), buf.readFloat()));
         }
         return new WrenchSelectionSync(dimension, first, second, blocks, blockStates,
-                List.copyOf(curveBoxes));
+                List.copyOf(curveOutlines));
     }
 
     private static void writeOptionalPos(FriendlyByteBuf buf, BlockPos pos) {

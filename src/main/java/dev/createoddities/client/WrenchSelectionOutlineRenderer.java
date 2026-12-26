@@ -6,7 +6,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.createoddities.CreateOddities;
 import dev.createoddities.network.WrenchSelectionState;
 import com.simibubi.create.content.equipment.wrench.WrenchItem;
-import dev.createoddities.network.CurveOutlineBox;
+import dev.createoddities.network.CurveOutlinePose;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -37,6 +37,8 @@ import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import com.mojang.math.Axis;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.List;
 
@@ -45,6 +47,11 @@ import java.util.List;
  */
 @EventBusSubscriber(modid = CreateOddities.MODID, value = Dist.CLIENT)
 public final class WrenchSelectionOutlineRenderer {
+    private static final float HALF_THICKNESS = 0.5F / 16.0F;
+    private static final PoseStack IDENTITY_STACK = new PoseStack();
+    private static final PoseStack.Pose IDENTITY_POSE = IDENTITY_STACK.last();
+    private static final VoxelShape CURVE_TRACK_SHAPE = AllShapes.TRACK_ORTHO.get(Direction.SOUTH);
+
     private WrenchSelectionOutlineRenderer() {
     }
 
@@ -61,14 +68,16 @@ public final class WrenchSelectionOutlineRenderer {
         WrenchSelectionState.Snapshot snapshot = WrenchSelectionState.snapshot();
         if (snapshot.dimension() == null
                 || !snapshot.dimension().equals(level.dimension().location())
-                || (snapshot.blocks().isEmpty() && snapshot.curveBoxes().isEmpty())) {
+                || (snapshot.blocks().isEmpty() && snapshot.curveOutlines().isEmpty())) {
             return;
         }
 
         PoseStack ms = event.getPoseStack();
         Vec3 camera = event.getCamera().getPosition();
         MultiBufferSource.BufferSource buffer = mc.renderBuffers().bufferSource();
-        VertexConsumer lines = buffer.getBuffer(RenderType.lines());
+        // World-space thick ribbons: each edge is drawn as a camera-facing
+        // quad exactly 1/16 block wide, independent of glLineWidth limits.
+        VertexConsumer lines = buffer.getBuffer(RenderType.debugQuads());
 
         ms.pushPose();
         ms.translate(-camera.x, -camera.y, -camera.z);
@@ -94,14 +103,12 @@ public final class WrenchSelectionOutlineRenderer {
             LevelRenderer.renderLineBox(ms, lines, new AABB(pos).inflate(0.06),
                     1.0F, 0.12F, 0.12F, 1.0F);
         }
-        renderCurveBoxes(ms, lines, snapshot.curveBoxes());
+        renderCurveOutlines(ms, lines, snapshot.curveOutlines());
         ms.popPose();
 
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
-        RenderSystem.lineWidth(4.0F);
-        buffer.endBatch(RenderType.lines());
-        RenderSystem.lineWidth(1.0F);
+        buffer.endBatch(RenderType.debugQuads());
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
     }
@@ -120,45 +127,21 @@ public final class WrenchSelectionOutlineRenderer {
         }
     }
 
-    private static void renderCurveBoxes(PoseStack ms, VertexConsumer lines, List<CurveOutlineBox> boxes) {
-        Vec3[] corners = new Vec3[8];
-        for (CurveOutlineBox box : boxes) {
-            for (int i = 0; i < 8; i++) {
-                double sx = (i & 1) == 0 ? -1.0 : 1.0;
-                double sy = (i & 2) == 0 ? -1.0 : 1.0;
-                double sz = (i & 4) == 0 ? -1.0 : 1.0;
-                corners[i] = new Vec3(
-                        box.centerX() + sx * box.axisXx() + sy * box.axisYx() + sz * box.axisZx(),
-                        box.centerY() + sx * box.axisXy() + sy * box.axisYy() + sz * box.axisZy(),
-                        box.centerZ() + sx * box.axisXz() + sy * box.axisYz() + sz * box.axisZz());
-            }
-            for (int i = 0; i < 8; i++) {
-                if ((i & 1) == 0) {
-                    drawLine(ms, lines, corners[i], corners[i | 1]);
-                }
-                if ((i & 2) == 0) {
-                    drawLine(ms, lines, corners[i], corners[i | 2]);
-                }
-                if ((i & 4) == 0) {
-                    drawLine(ms, lines, corners[i], corners[i | 4]);
-                }
-            }
+    private static void renderCurveOutlines(PoseStack ms, VertexConsumer quads,
+                                            List<CurveOutlinePose> outlines) {
+        // Matches Create's TrackBlockOutline.drawCurveSelection transform:
+        // the black selection shape is TRACK_ORTHO rotated by the curve point's
+        // model angles. Draw the same shape as a red, world-thick outline at
+        // each sampled point along the curve.
+        for (CurveOutlinePose outline : outlines) {
+            ms.pushPose();
+            ms.translate(outline.x(), outline.y() + 0.125, outline.z());
+            ms.mulPose(Axis.YP.rotation(outline.angleY()));
+            ms.mulPose(Axis.XP.rotation(outline.angleX()));
+            ms.translate(-0.5, -0.125, -0.5);
+            renderShapeLocal(ms, quads, CURVE_TRACK_SHAPE);
+            ms.popPose();
         }
-    }
-
-    private static void drawLine(PoseStack ms, VertexConsumer lines, Vec3 a, Vec3 b) {
-        Vec3 diff = b.subtract(a);
-        if (diff.lengthSqr() < 1.0E-6) {
-            return;
-        }
-        Vec3 normal = diff.normalize();
-        PoseStack.Pose transform = ms.last();
-        lines.addVertex(transform, (float) a.x, (float) a.y, (float) a.z)
-                .setColor(1.0F, 0.08F, 0.08F, 1.0F)
-                .setNormal(transform, (float) normal.x, (float) normal.y, (float) normal.z);
-        lines.addVertex(transform, (float) b.x, (float) b.y, (float) b.z)
-                .setColor(1.0F, 0.08F, 0.08F, 1.0F)
-                .setNormal(transform, (float) normal.x, (float) normal.y, (float) normal.z);
     }
 
     private static final VoxelShape LONG_CROSS = Shapes.or(
@@ -196,26 +179,53 @@ public final class WrenchSelectionOutlineRenderer {
         }
     }
 
-    private static void renderShapeLocal(PoseStack ms, VertexConsumer lines, VoxelShape shape) {
-        PoseStack.Pose transform = ms.last();
+    private static void renderShapeLocal(PoseStack ms, VertexConsumer quads, VoxelShape shape) {
+        Matrix4f transform = ms.last().pose();
         shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
-            float dx = (float) (x2 - x1);
-            float dy = (float) (y2 - y1);
-            float dz = (float) (z2 - z1);
-            float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (length < 1.0E-5F) {
-                return;
-            }
-            dx /= length;
-            dy /= length;
-            dz /= length;
-            lines.addVertex(transform, (float) x1, (float) y1, (float) z1)
-                    .setColor(1.0F, 0.1F, 0.1F, 1.0F)
-                    .setNormal(transform, dx, dy, dz);
-            lines.addVertex(transform, (float) x2, (float) y2, (float) z2)
-                    .setColor(1.0F, 0.1F, 0.1F, 1.0F)
-                    .setNormal(transform, dx, dy, dz);
+            Vector3f a = transform.transformPosition((float) x1, (float) y1, (float) z1, new Vector3f());
+            Vector3f b = transform.transformPosition((float) x2, (float) y2, (float) z2, new Vector3f());
+            drawThickLine(quads, a, b);
         });
+    }
+
+    /**
+     * Draws a camera-facing ribbon of world-space width 1/16 block. Vertices
+     * are already camera-relative because the caller translated the PoseStack
+     * by -camera, so the view vector from the midpoint is simply -midpoint.
+     */
+    private static void drawThickLine(VertexConsumer quads, Vector3f a, Vector3f b) {
+        Vector3f direction = new Vector3f(b).sub(a);
+        float length = direction.length();
+        if (length < 1.0E-5F) {
+            return;
+        }
+        direction.mul(1.0F / length);
+        Vector3f midpoint = new Vector3f(a).add(b).mul(0.5F);
+        Vector3f toCamera = new Vector3f(-midpoint.x, -midpoint.y, -midpoint.z);
+        if (toCamera.lengthSquared() < 1.0E-8F) {
+            toCamera.set(0.0F, 1.0F, 0.0F);
+        }
+        Vector3f side = direction.cross(toCamera, new Vector3f());
+        if (side.lengthSquared() < 1.0E-8F) {
+            side = new Vector3f(0.0F, 1.0F, 0.0F).cross(direction, new Vector3f());
+        }
+        if (side.lengthSquared() < 1.0E-8F) {
+            return;
+        }
+        side.normalize().mul(HALF_THICKNESS);
+        Vector3f a1 = new Vector3f(a).add(side);
+        Vector3f a2 = new Vector3f(a).sub(side);
+        Vector3f b1 = new Vector3f(b).add(side);
+        Vector3f b2 = new Vector3f(b).sub(side);
+        emit(quads, a1);
+        emit(quads, b1);
+        emit(quads, b2);
+        emit(quads, a2);
+    }
+
+    private static void emit(VertexConsumer quads, Vector3f point) {
+        quads.addVertex(IDENTITY_POSE, point.x, point.y, point.z)
+                .setColor(1.0F, 0.08F, 0.08F, 1.0F);
     }
 
     @SubscribeEvent
