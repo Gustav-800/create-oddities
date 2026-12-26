@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.createoddities.CreateOddities;
 import dev.createoddities.network.WrenchSelectionState;
+import com.simibubi.create.content.equipment.wrench.WrenchItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -19,6 +20,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -32,6 +34,7 @@ import net.createmod.catnip.math.AngleHelper;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import com.mojang.math.Axis;
 
 import java.util.List;
@@ -57,7 +60,7 @@ public final class WrenchSelectionOutlineRenderer {
         WrenchSelectionState.Snapshot snapshot = WrenchSelectionState.snapshot();
         if (snapshot.dimension() == null
                 || !snapshot.dimension().equals(level.dimension().location())
-                || (snapshot.blocks().isEmpty() && snapshot.curvePoints().isEmpty())) {
+                || (snapshot.blocks().isEmpty() && snapshot.curveLeft().isEmpty())) {
             return;
         }
 
@@ -90,16 +93,68 @@ public final class WrenchSelectionOutlineRenderer {
             LevelRenderer.renderLineBox(ms, lines, new AABB(pos).inflate(0.06),
                     1.0F, 0.12F, 0.12F, 1.0F);
         }
-        for (var pos : snapshot.curvePoints()) {
-            LevelRenderer.renderLineBox(ms, lines, new AABB(pos).inflate(0.35),
-                    1.0F, 0.08F, 0.08F, 1.0F);
-        }
+        renderCurveRails(ms, lines, snapshot.curveLeft(), snapshot.curveRight(), snapshot.curveGroups());
         ms.popPose();
 
-        RenderSystem.enableDepthTest();
+        RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
+        RenderSystem.lineWidth(3.0F);
         buffer.endBatch(RenderType.lines());
+        RenderSystem.lineWidth(1.0F);
         RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onBlockHighlight(RenderHighlightEvent.Block event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null
+                || !(mc.player.getMainHandItem().getItem() instanceof WrenchItem)) {
+            return;
+        }
+        WrenchSelectionState.Snapshot snapshot = WrenchSelectionState.snapshot();
+        if (snapshot.dimension() != null && snapshot.first() != null
+                && snapshot.dimension().equals(mc.level.dimension().location())) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static void renderCurveRails(PoseStack ms, VertexConsumer lines,
+                                         List<BlockPos> left, List<BlockPos> right, List<Integer> groups) {
+        int offset = 0;
+        for (Integer group : groups) {
+            int count = Math.min(group, left.size() - offset);
+            count = Math.min(count, right.size() - offset);
+            for (int i = 0; i < count; i++) {
+                BlockPos l = left.get(offset + i);
+                BlockPos r = right.get(offset + i);
+                drawLine(ms, lines, center(l), center(r));
+                if (i > 0) {
+                    drawLine(ms, lines, center(left.get(offset + i - 1)), center(l));
+                    drawLine(ms, lines, center(right.get(offset + i - 1)), center(r));
+                }
+            }
+            offset += count;
+        }
+    }
+
+    private static Vec3 center(BlockPos pos) {
+        return new Vec3(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+    }
+
+    private static void drawLine(PoseStack ms, VertexConsumer lines, Vec3 a, Vec3 b) {
+        Vec3 diff = b.subtract(a);
+        if (diff.lengthSqr() < 1.0E-6) {
+            return;
+        }
+        Vec3 normal = diff.normalize();
+        PoseStack.Pose transform = ms.last();
+        lines.addVertex(transform, (float) a.x, (float) a.y, (float) a.z)
+                .setColor(1.0F, 0.08F, 0.08F, 1.0F)
+                .setNormal(transform, (float) normal.x, (float) normal.y, (float) normal.z);
+        lines.addVertex(transform, (float) b.x, (float) b.y, (float) b.z)
+                .setColor(1.0F, 0.08F, 0.08F, 1.0F)
+                .setNormal(transform, (float) normal.x, (float) normal.y, (float) normal.z);
     }
 
     private static final VoxelShape LONG_CROSS = Shapes.or(

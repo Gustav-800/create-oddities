@@ -17,7 +17,8 @@ import java.util.List;
  * sends the highlighted block/curve positions for rendering.
  */
 public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, BlockPos second,
-                                  List<BlockPos> blocks, List<Integer> blockStates, List<BlockPos> curvePoints)
+                                  List<BlockPos> blocks, List<Integer> blockStates,
+                                  List<BlockPos> curveLeft, List<BlockPos> curveRight, List<Integer> curveGroups)
         implements CustomPacketPayload {
     public static final Type<WrenchSelectionSync> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(CreateOddities.MODID, "wrench_selection"));
@@ -30,7 +31,9 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         writeOptionalPos(buf, payload.second);
         writePosList(buf, payload.blocks);
         writeIntList(buf, payload.blockStates);
-        writePosList(buf, payload.curvePoints);
+        writePosList(buf, payload.curveLeft);
+        writePosList(buf, payload.curveRight);
+        writeIntList(buf, payload.curveGroups);
     }
 
     private static WrenchSelectionSync decode(RegistryFriendlyByteBuf buf) {
@@ -39,8 +42,11 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         BlockPos second = readOptionalPos(buf);
         List<BlockPos> blocks = readPosList(buf);
         List<Integer> blockStates = readIntList(buf);
-        List<BlockPos> curvePoints = readPosList(buf);
-        return new WrenchSelectionSync(dimension, first, second, blocks, blockStates, curvePoints);
+        List<BlockPos> curveLeft = readPosList(buf);
+        List<BlockPos> curveRight = readPosList(buf);
+        List<Integer> curveGroups = readIntList(buf);
+        return new WrenchSelectionSync(dimension, first, second, blocks, blockStates,
+                curveLeft, curveRight, curveGroups);
     }
 
     private static void writeOptionalPos(FriendlyByteBuf buf, BlockPos pos) {

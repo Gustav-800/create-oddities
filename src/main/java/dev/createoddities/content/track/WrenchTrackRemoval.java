@@ -211,13 +211,15 @@ public final class WrenchTrackRemoval {
 
     private static void createoddities$sendPreview(ServerLevel level, ServerPlayer player, Selection selection) {
         List<BlockPos> blocks = new ArrayList<>();
-        List<BlockPos> curvePoints = new ArrayList<>();
+        List<BlockPos> curveLeft = new ArrayList<>();
+        List<BlockPos> curveRight = new ArrayList<>();
+        List<Integer> curveGroups = new ArrayList<>();
         if (selection.second() != null) {
             RemovalPlan plan = createoddities$findRemovalPlan(level, selection.first(), selection.second());
             if (plan != null) {
                 blocks.addAll(plan.blocks);
                 for (BezierConnection curve : plan.curves.values()) {
-                    createoddities$addCurveHighlightPoints(curve, curvePoints);
+                    createoddities$addCurveHighlight(curve, curveLeft, curveRight, curveGroups);
                 }
             }
         }
@@ -234,23 +236,36 @@ public final class WrenchTrackRemoval {
         }
         PacketDistributor.sendToPlayer(player,
                 new WrenchSelectionSync(level.dimension().location(), selection.first(), selection.second(),
-                        List.copyOf(blocks), List.copyOf(blockStates), List.copyOf(curvePoints)));
+                        List.copyOf(blocks), List.copyOf(blockStates), List.copyOf(curveLeft),
+                        List.copyOf(curveRight), List.copyOf(curveGroups)));
     }
 
     private static void createoddities$sendClear(ServerLevel level, ServerPlayer player) {
         PacketDistributor.sendToPlayer(player,
-                new WrenchSelectionSync(level.dimension().location(), null, null, List.of(), List.of(), List.of()));
+                new WrenchSelectionSync(level.dimension().location(), null, null,
+                        List.of(), List.of(), List.of(), List.of(), List.of()));
     }
 
-    private static void createoddities$addCurveHighlightPoints(BezierConnection curve, List<BlockPos> points) {
+    private static void createoddities$addCurveHighlight(BezierConnection curve,
+                                                         List<BlockPos> left, List<BlockPos> right,
+                                                         List<Integer> groups) {
         Vec3 origin = Vec3.atLowerCornerOf(curve.bePositions.getFirst());
         int segmentCount = Math.max(1, curve.getSegmentCount());
         int stride = Math.max(1, segmentCount / 48);
         int index = 0;
+        int start = left.size();
         for (BezierConnection.Segment segment : curve) {
-            if (index++ % stride == 0) {
-                points.add(BlockPos.containing(segment.position.add(origin)));
+            if (index % stride == 0 || index == segmentCount) {
+                Vec3 center = segment.position.add(origin);
+                Vec3 railOffset = segment.normal.scale(0.965);
+                left.add(BlockPos.containing(center.add(railOffset)));
+                right.add(BlockPos.containing(center.subtract(railOffset)));
             }
+            index++;
+        }
+        int count = left.size() - start;
+        if (count > 0) {
+            groups.add(count);
         }
     }
 

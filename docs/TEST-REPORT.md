@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 238489 bytes |
-| SHA-256 | `19E88ACCB6AF457B83DE155A4023EB694F275357C32C50041F5745FFE2E4DCD6` |
+| Size | 240201 bytes |
+| SHA-256 | `65448592F06AE33F4530E763BD1739F26E24D759A2FDBB236A05D461CC57CEE8` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -25,8 +25,10 @@
 - Straight graph edges are expanded along their block axis into every physical track-block position before rendering
 - Static far tracks are baked into per-chunk VBOs; loaded chunks beyond vanilla view distance are rendered to close the seam
 - Added independent wrench continuous removal mode with red wireframe path preview, air-click and item-switch exit, weighted shortest-arc selection on loops
-- Wrench preview now syncs block states and outlines each track block using its VoxelShape edges; 45-degree, slope and long-track outlines use rotated Create long-track shapes
-- Wrench preview now syncs block states and outlines each track block using its VoxelShape edges
+- Wrench preview now syncs block states and outlines static diagonal/slope/long tracks with rotated Create long-track shapes; Bezier curves use sampled left/right rail polylines and cross ties instead of cubes
+- Wrench outline is drawn with 3px red lines, depth testing disabled while the mode is active, and the original block highlight is cancelled to avoid the black/double outline flicker
+- Custom far geometry now renders at AFTER_SKY (before DH LOD/chunk layers) so DH LOD depth can occlude it
+
 - Aligned tracks now use the same synthetic straight-Bezier partial-model geometry as curves; normal chunk TrackBlock models are hidden client-side while the custom renderer owns them
 - Long Train Tracks keep their 2:1 blockstate meshes; all other static shapes use the partial-model path
 - Creative-mode wrench removal returns no items

@@ -148,3 +148,6 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 ## 静态远景衔接
 
 对齐轨道由统一自定义渲染器处理：普通直轨、45° 斜轨和坡道使用与弯道相同的 Create tie/leftSegment/rightSegment 部分模型生成直线贝塞尔几何，正常区块内的 TrackBlock 模型在客户端被隐藏，因此前景与远景、直线与弯道使用同一套模型和光照。长列车轨道保留 2:1 方块模型，以按区块烘焙的 VBO 绘制。
+
+
+渲染阶段使用 `RenderLevelStageEvent.Stage.AFTER_SKY`，在 DH LOD 与区块层之前写入深度，使 DH 遮挡物可以正确覆盖轨道。
