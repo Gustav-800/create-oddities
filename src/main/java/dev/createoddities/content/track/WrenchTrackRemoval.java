@@ -245,21 +245,31 @@ public final class WrenchTrackRemoval {
         List<Float> innerX = new ArrayList<>(blocks.size());
         List<Float> innerZ = new ArrayList<>(blocks.size());
         Set<BlockPos> selectedBlocks = new HashSet<>(blocks);
-        Set<BlockPos> curveEndpoints = new HashSet<>();
-        for (BezierConnection curve : removalCurves) {
-            curveEndpoints.add(curve.bePositions.getFirst());
-            curveEndpoints.add(curve.bePositions.getSecond());
-        }
         for (BlockPos pos : blocks) {
             if (singleSelection) {
                 outlineModes.add(0);
                 innerX.add(0.0F);
                 innerZ.add(0.0F);
             } else if (pos.equals(selection.first()) || pos.equals(selection.second())) {
-                // A selected block that is itself a curve endpoint drops all
-                // crossbar/vertical segments. Other selected endpoints only
-                // drop the half facing into the removal path.
-                outlineModes.add(curveEndpoints.contains(pos) ? 1 : 2);
+                BlockPos otherSelection = pos.equals(selection.first()) ? selection.second() : selection.first();
+                boolean exclusiveCurveEndpoint = false;
+                for (BezierConnection curve : removalCurves) {
+                    if (curve.bePositions.getFirst().equals(pos)
+                            && !curve.bePositions.getSecond().equals(otherSelection)) {
+                        exclusiveCurveEndpoint = true;
+                        break;
+                    }
+                    if (curve.bePositions.getSecond().equals(pos)
+                            && !curve.bePositions.getFirst().equals(otherSelection)) {
+                        exclusiveCurveEndpoint = true;
+                        break;
+                    }
+                }
+                // If the two selected blocks are the two ends of the same
+                // curve, both are normal selected endpoints (keep outer half).
+                // Only a selected endpoint whose curve continues to a
+                // non-selected block drops all crossbars/verticals.
+                outlineModes.add(exclusiveCurveEndpoint ? 1 : 2);
                 Vec3 inward = createoddities$inwardDirection(pos, selection.first(), selection.second(),
                         selectedBlocks, removalCurves);
                 innerX.add((float) inward.x);
@@ -375,10 +385,6 @@ public final class WrenchTrackRemoval {
                     || (sample == samples - 1 && keepLastFrame);
             addOrientedBox(outlines, segments.tieTransform[index], TIE_MIN, TIE_MAX, stride, origin,
                     curveGroup, 0, keepAll);
-            addOrientedBox(outlines, segments.railTransforms[index].get(true), RAIL_MIN, RAIL_MAX, stride, origin,
-                    curveGroup, 1, keepAll);
-            addOrientedBox(outlines, segments.railTransforms[index].get(false), RAIL_MIN, RAIL_MAX, stride, origin,
-                    curveGroup, 2, keepAll);
         }
     }
 

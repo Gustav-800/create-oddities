@@ -51,6 +51,7 @@ import java.util.Map;
 @EventBusSubscriber(modid = CreateOddities.MODID, value = Dist.CLIENT)
 public final class WrenchSelectionOutlineRenderer {
     private static final float HALF_THICKNESS = 0.5F / 16.0F;
+    private static final float CURVE_TIE_RAISE = 3.0F / 16.0F;
     private static final PoseStack IDENTITY_STACK = new PoseStack();
     private static final PoseStack.Pose IDENTITY_POSE = IDENTITY_STACK.last();
 
@@ -152,7 +153,7 @@ public final class WrenchSelectionOutlineRenderer {
             long key = ((long) group << 16) | (part & 0xFFFF);
             Vector3f center = new Vector3f(
                     box.centerX() - (float) camera.x,
-                    box.centerY() - (float) camera.y,
+                    box.centerY() - (float) camera.y + CURVE_TIE_RAISE,
                     box.centerZ() - (float) camera.z);
             Vector3f ax = new Vector3f(box.axisXx(), box.axisXy(), box.axisXz());
             Vector3f ay = new Vector3f(box.axisYx(), box.axisYy(), box.axisYz());
