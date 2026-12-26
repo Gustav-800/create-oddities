@@ -1,6 +1,7 @@
 package dev.createoddities.client;
 
 import com.simibubi.create.content.trains.track.BezierConnection;
+import dev.createoddities.config.OdditiesConfig;
 import net.neoforged.fml.ModList;
 
 /**
@@ -14,7 +15,11 @@ public final class CurveRenderVisibility {
     }
 
     public static boolean shouldRender(BezierConnection connection) {
-        if (TrackRenderSuppression.isFarActive()) {
+        // Flywheel creates TrackVisuals once; a per-tick flag can be false
+        // during world load, leaving original track visuals alive forever.
+        // Suppress them for the whole time the DH track module is enabled.
+        if (ModList.get().isLoaded("distanthorizons")
+                && OdditiesConfig.isDistantHorizonsTrackLodEnabled()) {
             return false;
         }
         return connection.isPrimary();
