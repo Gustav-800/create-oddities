@@ -120,11 +120,13 @@ public final class DistantHorizonsTrackHook {
                 TrackGraphCurveRenderer.renderDeferred(modelView, projection, camera, clipFromWorld);
                 TrackGraphStraightRenderer.renderDeferred(modelView, projection, camera, clipFromWorld);
             } finally {
-                snapshot.restore();
-                // Raw GL was returned to DH's program, but ShaderInstance has
-                // a static lastProgramId cache. clear() resets it so the next
-                // Minecraft/Create shader genuinely calls glUseProgram instead
-                // of reusing DH's shader for near-track lighting.
+                // ShaderInstance.clear() also performs raw GL work:
+                // glUseProgram(0) and unbinds every sampler texture. Run it
+                // BEFORE restoring DH's raw GL snapshot, otherwise the restore
+                // is immediately undone and DH's subsequent cloud/fog pass can
+                // sample unbound textures and render black.
+                // The RenderSystem cache resets let the next Minecraft/Create
+                // setup genuinely rebind its shader instead of reusing DH's.
                 ShaderInstance current = RenderSystem.getShader();
                 if (current != null) {
                     current.clear();
@@ -134,6 +136,7 @@ public final class DistantHorizonsTrackHook {
                     RenderSystem.setShaderTexture(i, 0);
                 }
                 RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                snapshot.restore();
             }
             lastRenderNanos = System.nanoTime();
         } catch (Throwable throwable) {
