@@ -4,6 +4,7 @@ dist/
 .secrets/
 run/
 logs/
+reference/
 .idea/
 .vscode/
 *.iml

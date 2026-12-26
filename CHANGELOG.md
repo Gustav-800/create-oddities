@@ -11,7 +11,7 @@
 
 ### Notes
 
-- The 0.3.2 servo gearbox is still in development; DH track LOD is implemented first and will be merged into the same 0.3.2 release.
+- The 0.3.2 servo transmission is still in development; DH track LOD is implemented first and will be merged into the same 0.3.2 release.
 
 ## 0.3.1 — 2026-12-26
 

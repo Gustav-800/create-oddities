@@ -5,7 +5,7 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型，不是正式发布包） |
-| Size | 178,456 bytes |
+| Size | 178,455 bytes |
 | SHA-256 | `21688A4F72291CFE2655A33EAA8976C9910F20ADF3718E32D4DA290F6E08A989` |
 | Built with | Gradle build in ASCII path; Java 21 |
 | Status | Compile and existing tests passed; waiting for in-game Distant Horizons verification |
@@ -18,7 +18,7 @@
 ### Notes
 
 - The jar contains no Distant Horizons classes; only the API is a compile-only dependency.
-- 0.3.2 still needs the servo gearbox before release.
+- 0.3.2 still needs the servo transmission before release.
 
 ## 0.3.1 release build
 
