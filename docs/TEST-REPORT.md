@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 192795 bytes |
-| SHA-256 | `2D8E41EEE08461F36FDEC1B54ABA2864A2270E199CA02D8475004010B9824B7F` |
+| Size | 192724 bytes |
+| SHA-256 | `CCBA4830CA0A56F9F1EBD9C3F9677D8CAC64D59EF391FB76CC6A268285B93C95` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -20,6 +20,7 @@
 - Static and curve far geometry now uses frustum culling; curve data is precomputed per graph version
 - Preload TrainMapLongTrackRenderer during client setup to avoid Mixin ClassNotFoundException after a running-game jar replacement
 - Bezier curves are baked into per-curve static VertexBuffers and drawn with distance/frustum culling
+- Curve VBO drawing uses event.getModelViewMatrix() (full RenderSystem view rotation) plus world translation
 
 ## 0.3.2 in-game verification (2026-12-26)
 

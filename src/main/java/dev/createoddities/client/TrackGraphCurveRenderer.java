@@ -133,7 +133,11 @@ public final class TrackGraphCurveRenderer {
         }
 
         RenderType type = RenderType.cutoutMipped();
-        Matrix4f baseModelView = new Matrix4f(event.getPoseStack().last().pose());
+        // VertexBuffer.drawWithShader needs the full RenderSystem view rotation;
+        // the event PoseStack only carries the level-space transform used by
+        // vertex writers. Using the PoseStack matrix here makes the whole VBO
+        // follow the camera instead of staying in world space.
+        Matrix4f baseModelView = new Matrix4f(event.getModelViewMatrix());
         Matrix4f projection = event.getProjectionMatrix();
 
         RenderSystem.enableDepthTest();
