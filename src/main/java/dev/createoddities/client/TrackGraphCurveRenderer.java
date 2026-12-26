@@ -34,8 +34,6 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.fml.ModList;
 import org.joml.Matrix4f;
 import net.minecraft.util.Mth;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -62,12 +60,8 @@ import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_TOP;
  * uses the event's Frustum for matching camera culling.</p>
  */
 public final class TrackGraphCurveRenderer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
-    private static long createoddities$lastDiagMs;
-    private static long createoddities$lastFarDiagMs;
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
-    private static int createoddities$cachedLoadedChunks = -1;
     private static List<CurveMesh> createoddities$cachedCurves = List.of();
     private static final List<CurveMesh> createoddities$visibleScratch = new ArrayList<>();
     private static final List<FarBatch> createoddities$farVisibleScratch = new ArrayList<>();
@@ -182,12 +176,6 @@ public final class TrackGraphCurveRenderer {
                 shader.clear();
             }
         }
-        long diagNow = System.currentTimeMillis();
-        if (diagNow - createoddities$lastDiagMs >= 5000L) {
-            createoddities$lastDiagMs = diagNow;
-            LOGGER.info("Curve track renderer near: meshes={} lightmapTex={}",
-                    visible.size(), RenderSystem.getShaderTexture(2));
-        }
         type.clearRenderState();
     }
 
@@ -255,14 +243,6 @@ public final class TrackGraphCurveRenderer {
                 VertexBuffer.unbind();
                 shader.clear();
             }
-        }
-        long diagNow = System.currentTimeMillis();
-        if (diagNow - createoddities$lastFarDiagMs >= 5000L) {
-            createoddities$lastFarDiagMs = diagNow;
-            int farMeshes = visible.stream().mapToInt(batch -> batch.members.size()).sum();
-            LOGGER.info("Curve track renderer far: batches={} meshes={} lightmapTex={} shader={}",
-                    visible.size(), farMeshes, RenderSystem.getShaderTexture(2),
-                    shader == null ? -1 : shader.getId());
         }
         type.clearRenderState();
     }
@@ -384,33 +364,23 @@ public final class TrackGraphCurveRenderer {
         for (ChunkPos chunk : dirty) {
             sources.addAll(createoddities$curveSourcesByChunk.getOrDefault(chunk, Set.of()));
         }
-        int rebuilt = 0;
         for (BezierConnection curve : sources) {
             List<CurveMesh> meshes = CurveMesh.bake(curve, level, dirty);
             updated.addAll(meshes);
-            rebuilt += meshes.size();
         }
         createoddities$cachedCurves = updated;
-        LOGGER.info("Track curve dirty chunks rebuilt: chunks={} rebuilt={} total={}",
-                dirty.size(), rebuilt, updated.size());
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
         int version = CreateClient.RAILWAYS.version;
-        int loadedChunks = level.getChunkSource().getLoadedChunksCount();
         boolean versionChanged = version != createoddities$cachedVersion;
         boolean dimensionChanged = level.dimension() != createoddities$cachedDimension;
         if (!versionChanged && !dimensionChanged) {
             return;
         }
-        String reason = (versionChanged ? "version" : "") + (dimensionChanged ? "+dimension" : "");
-        LOGGER.info("Curve full rebuild: reason={} version={}->{} loadedChunks={}",
-                reason, createoddities$cachedVersion, version, loadedChunks);
-
         createoddities$closeCachedCurves();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
-        createoddities$cachedLoadedChunks = loadedChunks;
         List<CurveMesh> curves = new ArrayList<>();
         Map<ChunkPos, Set<BezierConnection>> curveSourcesByChunk = new LinkedHashMap<>();
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
@@ -426,8 +396,6 @@ public final class TrackGraphCurveRenderer {
         createoddities$cachedCurves = curves;
         createoddities$curveSourcesByChunk = curveSourcesByChunk;
         TrackLightingEvents.clearCurve();
-        LOGGER.info("Track curve meshes baked: curves={} segments={}",
-                curves.size(), curves.stream().mapToInt(mesh -> mesh.segments).sum());
     }
 
     /**
@@ -440,16 +408,14 @@ public final class TrackGraphCurveRenderer {
         private final ChunkPos chunk;
         private final TrackFarBatchBuilder.RawMesh raw;
         private final VertexBuffer buffer;
-        private final int segments;
 
         private CurveMesh(BlockPos origin, AABB bounds, ChunkPos chunk,
-                          TrackFarBatchBuilder.RawMesh raw, VertexBuffer buffer, int segments) {
+                          TrackFarBatchBuilder.RawMesh raw, VertexBuffer buffer) {
             this.origin = origin;
             this.bounds = bounds;
             this.chunk = chunk;
             this.raw = raw;
             this.buffer = buffer;
-            this.segments = segments;
         }
 
         private static List<CurveMesh> bake(BezierConnection curve, Level level, Set<ChunkPos> onlyChunks) {
@@ -501,7 +467,7 @@ public final class TrackGraphCurveRenderer {
                 VertexBuffer.unbind();
                 meshes.add(new CurveMesh(origin,
                         groupBounds(origin, segments.lightPosition, group.getValue()),
-                        group.getKey(), raw, vertexBuffer, group.getValue().size()));
+                        group.getKey(), raw, vertexBuffer));
             }
 
             if (curve.hasGirder) {
@@ -550,7 +516,7 @@ public final class TrackGraphCurveRenderer {
                     VertexBuffer.unbind();
                     meshes.add(new CurveMesh(origin,
                             groupBounds(origin, girders.lightPosition, group.getValue()),
-                            group.getKey(), raw, vertexBuffer, group.getValue().size()));
+                            group.getKey(), raw, vertexBuffer));
                 }
             }
             return meshes;

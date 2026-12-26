@@ -3,7 +3,6 @@ package dev.createoddities.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.seibel.distanthorizons.api.DhApi;
-import com.seibel.distanthorizons.api.enums.rendering.EDhApiRenderPass;
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeGenericRenderSetupEvent;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiEventParam;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam;
@@ -32,8 +31,6 @@ public final class DistantHorizonsTrackHook {
     private static volatile long lastRenderNanos;
     private static boolean registered;
     private static boolean loggedFailure;
-    private static boolean loggedCallback;
-    private static boolean depthStateLogged;
 
     private DistantHorizonsTrackHook() {
     }
@@ -55,7 +52,6 @@ public final class DistantHorizonsTrackHook {
                         }
                     });
             registered = true;
-            LOGGER.info("Distant Horizons track hook registered");
         } catch (Throwable throwable) {
             if (!loggedFailure) {
                 loggedFailure = true;
@@ -90,28 +86,11 @@ public final class DistantHorizonsTrackHook {
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(true);
         GL11.glDepthFunc(GL11.GL_GEQUAL);
-        if (!depthStateLogged) {
-            depthStateLogged = true;
-            String direction;
-            try {
-                direction = String.valueOf(DhApi.Delayed.renderProxy.getDepthDirection());
-            } catch (Throwable throwable) {
-                direction = "unavailable(" + throwable.getClass().getSimpleName() + ")";
-            }
-            LOGGER.info("DH far depth state: direction={} depthFunc=0x{}",
-                    direction, Integer.toHexString(GL11.glGetInteger(GL11.GL_DEPTH_FUNC)));
-        }
     }
 
     private static void renderTracks(DhApiRenderParam parameter) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (!loggedCallback) {
-            loggedCallback = true;
-            LOGGER.info("Distant Horizons track hook callback: level={} player={} far={} pass={}",
-                    level != null, mc.player != null,
-                    DistantHorizonsTrackLod.isFarRenderingEnabled(), parameter.renderPass);
-        }
         if (level == null || mc.player == null
                 || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             return;

@@ -97,7 +97,6 @@ public final class DistantHorizonsTrackLod {
     private static IDhApiCustomRenderRegister createoddities$cachedRegister;
     private static List<LodGroup> createoddities$groups = List.of();
     private static boolean createoddities$failureLogged;
-    private static String createoddities$lastState = "";
     private static boolean createoddities$nativeExclusionSynced;
     private static boolean createoddities$nativeExclusionWanted;
     private static boolean createoddities$renderCacheCleared;
@@ -161,8 +160,6 @@ public final class DistantHorizonsTrackLod {
                 return;
             }
             boolean wanted = true;
-            boolean firstSync = !createoddities$nativeExclusionSynced
-                    || createoddities$nativeExclusionWanted != wanted;
 
             // DH's ignoredRenderBlockCsv contains block resource locations
             // (the same format as its default minecraft:barrier entries).
@@ -206,10 +203,6 @@ public final class DistantHorizonsTrackLod {
             }
             createoddities$nativeExclusionSynced = true;
             createoddities$nativeExclusionWanted = wanted;
-            if (changed || firstSync) {
-                LOGGER.info("Distant Horizons native track exclusion: enabled={} changed={} blockIds={}",
-                        wanted, changed, trackIds);
-            }
             if (!createoddities$renderCacheCleared) {
                 clearDhRenderCache();
             }
@@ -251,20 +244,16 @@ public final class DistantHorizonsTrackLod {
 
         try {
             if (DhApi.getApiMajorVersion() != 7 || DhApi.getApiMinorVersion() < 2) {
-                createoddities$noteState("unsupported API " + DhApi.getApiMajorVersion() + "."
-                        + DhApi.getApiMinorVersion() + "." + DhApi.getApiPatchVersion());
                 createoddities$clearAll();
                 return;
             }
             syncNativeTrackExclusion();
             IDhApiWorldProxy worldProxy = DhApi.Delayed.worldProxy;
             if (worldProxy == null) {
-                createoddities$noteState("DH world proxy is null");
                 createoddities$clearAll();
                 return;
             }
             if (!worldProxy.worldLoaded()) {
-                createoddities$noteState("DH world is not loaded");
                 createoddities$clearAll();
                 return;
             }
@@ -279,14 +268,12 @@ public final class DistantHorizonsTrackLod {
                 wrapper = createoddities$findWrapper(worldProxy, level);
             }
             if (wrapper == null) {
-                createoddities$noteState("no DH level wrapper for " + level.dimension().location());
                 createoddities$clearAll();
                 return;
             }
 
             IDhApiCustomRenderRegister register = wrapper.getRenderRegister();
             if (register == null) {
-                createoddities$noteState("DH renderer is not ready");
                 createoddities$clearAll();
                 return;
             }
@@ -401,14 +388,6 @@ public final class DistantHorizonsTrackLod {
             totalNodes += graph.getNodes().size();
         }
         createoddities$lastTotalNodes = totalNodes;
-        int boxes = built.stream().mapToInt(group -> group.group.size()).sum();
-        if (built.isEmpty()) {
-            createoddities$noteState("no track boxes (graphs=" + CreateClient.RAILWAYS.trackNetworks.size()
-                    + ", nodes=" + nodeCount + ", edges=" + edgeCount + ", version=" + version + ")");
-        } else {
-            createoddities$noteState("built " + built.size() + " groups with " + boxes + " boxes (nodes="
-                    + nodeCount + ", edges=" + edgeCount + ", version=" + version + ")");
-        }
     }
 
     private static void createoddities$addCurve(Map<Long, ChunkBoxes> chunks, BezierConnection turn) {
@@ -617,13 +596,6 @@ public final class DistantHorizonsTrackLod {
             }
         }
         createoddities$groups = List.of();
-    }
-
-    private static void createoddities$noteState(String state) {
-        if (!state.equals(createoddities$lastState)) {
-            createoddities$lastState = state;
-            LOGGER.info("Distant Horizons track LOD: {}", state);
-        }
     }
 
     private static void createoddities$clearAll() {

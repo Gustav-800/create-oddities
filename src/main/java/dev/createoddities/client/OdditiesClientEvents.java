@@ -32,13 +32,9 @@ import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.event.level.ChunkEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 @EventBusSubscriber(modid = CreateOddities.MODID, value = Dist.CLIENT)
 public final class OdditiesClientEvents {
-    private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
-
     private OdditiesClientEvents() {
     }
 
@@ -140,7 +136,6 @@ public final class OdditiesClientEvents {
         TrackRenderSuppression.setFarActive(trackSuppressionActive);
         if (trackSuppressionActive != createoddities$lastTrackSuppressionActive) {
             createoddities$lastTrackSuppressionActive = trackSuppressionActive;
-            LOGGER.info("Track suppression diag: tick changed active={}", trackSuppressionActive);
             Minecraft mc = Minecraft.getInstance();
             if (trackSuppressionActive) {
                 // Tracks may have been laid while this feature was disabled;

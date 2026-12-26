@@ -46,8 +46,6 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
 import net.minecraft.util.Mth;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -71,13 +69,8 @@ import java.util.Set;
  * path.</p>
  */
 public final class TrackGraphStraightRenderer {
-    private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
-    private static long createoddities$lastLogMs;
-    private static long createoddities$lastFarDiagMs;
-
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
-    private static int createoddities$cachedLoadedChunks = -1;
     private static Map<ChunkPos, List<StraightBlock>> createoddities$longBlocksByChunk = Map.of();
     private static Map<ChunkPos, List<ChainSource>> createoddities$chainSourcesByChunk = Map.of();
     private static List<Mesh> createoddities$cachedMeshes = List.of();
@@ -85,8 +78,6 @@ public final class TrackGraphStraightRenderer {
     private static final List<FarBatch> createoddities$farVisibleScratch = new ArrayList<>();
     private static final Map<ChunkPos, FarBatch> createoddities$farBatches = new LinkedHashMap<>();
     private static final Matrix4f createoddities$modelViewScratch = new Matrix4f();
-    private static int createoddities$cachedChains;
-    private static int createoddities$cachedBlocks;
     private static volatile boolean createoddities$geometryDirty;
 
     private TrackGraphStraightRenderer() {
@@ -169,13 +160,6 @@ public final class TrackGraphStraightRenderer {
                 shader.clear();
             }
         }
-        long now = System.currentTimeMillis();
-        if (now - createoddities$lastLogMs >= 5000L) {
-            createoddities$lastLogMs = now;
-            LOGGER.info("Aligned track renderer near: chains={} blocks={} meshes={} lightmapTex={}",
-                    createoddities$cachedChains, createoddities$cachedBlocks, visible.size(),
-                    RenderSystem.getShaderTexture(2));
-        }
         type.clearRenderState();
     }
 
@@ -247,14 +231,6 @@ public final class TrackGraphStraightRenderer {
                 VertexBuffer.unbind();
                 shader.clear();
             }
-        }
-        long diagNow = System.currentTimeMillis();
-        if (diagNow - createoddities$lastFarDiagMs >= 5000L) {
-            createoddities$lastFarDiagMs = diagNow;
-            int farMeshes = visible.stream().mapToInt(batch -> batch.members.size()).sum();
-            LOGGER.info("Aligned track renderer far: batches={} meshes={} lightmapTex={} shader={}",
-                    visible.size(), farMeshes, RenderSystem.getShaderTexture(2),
-                    shader == null ? -1 : shader.getId());
         }
         type.clearRenderState();
     }
@@ -378,11 +354,9 @@ public final class TrackGraphStraightRenderer {
         for (ChunkPos chunk : dirty) {
             sources.addAll(createoddities$chainSourcesByChunk.getOrDefault(chunk, List.of()));
         }
-        int rebuilt = 0;
         for (ChainSource source : sources) {
             List<Mesh> meshes = createoddities$bakeChain(level, source, dirty, null);
             updated.addAll(meshes);
-            rebuilt += meshes.size();
         }
         for (ChunkPos chunk : dirty) {
             List<StraightBlock> blocks = createoddities$longBlocksByChunk.get(chunk);
@@ -392,36 +366,24 @@ public final class TrackGraphStraightRenderer {
             Mesh mesh = createoddities$bakeBlockstateChunk(level, chunk, blocks);
             if (mesh != null) {
                 updated.add(mesh);
-                rebuilt++;
             }
         }
         createoddities$cachedMeshes = updated;
-        LOGGER.info("Aligned track dirty chunks rebuilt: chunks={} rebuilt={} total={}",
-                dirty.size(), rebuilt, updated.size());
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
         int version = CreateClient.RAILWAYS.version;
-        int loadedChunks = level.getChunkSource().getLoadedChunksCount();
         boolean versionChanged = version != createoddities$cachedVersion;
         boolean dimensionChanged = level.dimension() != createoddities$cachedDimension;
         if (!versionChanged && !dimensionChanged) {
             return;
         }
-        String reason = (versionChanged ? "version" : "") + (dimensionChanged ? "+dimension" : "");
-        LOGGER.info("Aligned full rebuild: reason={} version={}->{} loadedChunks={}",
-                reason, createoddities$cachedVersion, version, loadedChunks);
-
         createoddities$closeCachedMeshes();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
-        createoddities$cachedLoadedChunks = loadedChunks;
-        Map<BlockPos, BlockState> uniqueBlocks = new LinkedHashMap<>();
-        Map<String, Integer> stateCounts = new LinkedHashMap<>();
         Map<ChunkPos, List<StraightBlock>> longBlocksByChunk = new LinkedHashMap<>();
         Map<ChunkPos, List<ChainSource>> chainSourcesByChunk = new LinkedHashMap<>();
         List<Mesh> meshes = new ArrayList<>();
-        int chains = 0;
 
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             for (TrackNodeLocation location : graph.getNodes()) {
@@ -449,7 +411,6 @@ public final class TrackGraphStraightRenderer {
                     if (plan == null) {
                         continue;
                     }
-                    chains++;
                     Block materialBlock = edge.getTrackMaterial().getBlock();
                     boolean longTrack = materialBlock instanceof LongTrainTrackBlock;
                     if (!longTrack) {
@@ -473,8 +434,6 @@ public final class TrackGraphStraightRenderer {
                     int count = Math.max(1, (int) Math.round(length / stepLength));
                     for (int i = 0; i < count; i++) {
                         BlockPos position = BlockPos.containing(a.add(plan.step.scale(i + 0.5)));
-                        uniqueBlocks.putIfAbsent(position, plan.state);
-                        stateCounts.merge(createoddities$stateLabel(plan.state), 1, Integer::sum);
                         if (longTrack) {
                             longBlocksByChunk.computeIfAbsent(new ChunkPos(position), key -> new ArrayList<>())
                                     .add(new StraightBlock(position, plan.state));
@@ -492,13 +451,9 @@ public final class TrackGraphStraightRenderer {
         }
 
         createoddities$cachedMeshes = meshes;
-        createoddities$cachedChains = chains;
-        createoddities$cachedBlocks = uniqueBlocks.size();
         createoddities$longBlocksByChunk = longBlocksByChunk;
         createoddities$chainSourcesByChunk = chainSourcesByChunk;
         TrackLightingEvents.clearStraight();
-        LOGGER.info("Aligned track meshes baked: chains={} blocks={} meshes={} states={}",
-                chains, uniqueBlocks.size(), meshes.size(), stateCounts);
     }
 
     /**
@@ -742,17 +697,6 @@ public final class TrackGraphStraightRenderer {
             return direction.x * direction.z > 0 ? TrackShape.PD : TrackShape.ND;
         }
         return null;
-    }
-
-    private static String createoddities$stateLabel(BlockState state) {
-        Block block = state.getBlock();
-        if (block instanceof LongTrainTrackBlock) {
-            return block.builtInRegistryHolder().key().location() + "[long]";
-        }
-        if (state.hasProperty(TrackBlock.SHAPE)) {
-            return block.builtInRegistryHolder().key().location() + "[" + state.getValue(TrackBlock.SHAPE) + "]";
-        }
-        return block.builtInRegistryHolder().key().location().toString();
     }
 
     private record ChainPlan(BlockState state, Vec3 step) {
