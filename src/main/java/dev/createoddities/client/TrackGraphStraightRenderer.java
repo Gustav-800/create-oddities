@@ -17,7 +17,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -77,7 +76,6 @@ public final class TrackGraphStraightRenderer {
 
         Camera camera = event.getCamera();
         Vec3 cameraPos = camera.getPosition();
-        Frustum frustum = event.getFrustum();
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
 
@@ -98,9 +96,6 @@ public final class TrackGraphStraightRenderer {
             unloadedEdges++;
 
             if (edge.midpoint.distanceToSqr(cameraPos) > maxDistanceSqr) {
-                continue;
-            }
-            if (frustum != null && !frustum.isVisible(edge.bounds)) {
                 continue;
             }
             inRangeEdges++;
@@ -184,8 +179,14 @@ public final class TrackGraphStraightRenderer {
         for (StraightEdge edge : edges) {
             if (createoddities$chunkLoaded(level, edge.position)) {
                 checked++;
-                if (!createoddities$sameTrackState(level.getBlockState(edge.position), edge.state)) {
+                BlockState actualState = level.getBlockState(edge.position);
+                if (!createoddities$sameTrackState(actualState, edge.state)) {
                     mismatches++;
+                    if (mismatches <= 8) {
+                        LOGGER.info("Straight track state mismatch: pos={} expected={} actual={}",
+                                edge.position, createoddities$stateLabel(edge.state),
+                                createoddities$stateLabel(actualState));
+                    }
                 }
             }
         }
