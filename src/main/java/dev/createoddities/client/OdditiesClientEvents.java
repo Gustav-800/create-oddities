@@ -50,7 +50,6 @@ public final class OdditiesClientEvents {
                 // Keep startup alive; the map mixin reports the real issue.
             }
             if (ModList.get().isLoaded("distanthorizons")) {
-                DistantHorizonsTrackHook.register();
                 try {
                     DistantHorizonsTrackLod.syncNativeTrackExclusion();
                 } catch (Throwable ignored) {
@@ -117,7 +116,6 @@ public final class OdditiesClientEvents {
             }
         }
         if (ModList.get().isLoaded("distanthorizons")) {
-            DistantHorizonsTrackHook.register();
             try {
                 DistantHorizonsTrackLod.syncNativeTrackExclusion();
             } catch (Throwable ignored) {
