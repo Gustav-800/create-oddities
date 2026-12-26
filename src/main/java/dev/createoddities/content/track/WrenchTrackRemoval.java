@@ -245,27 +245,16 @@ public final class WrenchTrackRemoval {
         List<Float> innerX = new ArrayList<>(blocks.size());
         List<Float> innerZ = new ArrayList<>(blocks.size());
         Set<BlockPos> selectedBlocks = new HashSet<>(blocks);
-        Set<BlockPos> curveEndpointKeepOuter = new HashSet<>();
-        for (BezierConnection curve : removalCurves) {
-            BlockPos a = curve.bePositions.getFirst();
-            BlockPos b = curve.bePositions.getSecond();
-            boolean aSelected = a.equals(selection.first()) || a.equals(selection.second());
-            boolean bSelected = b.equals(selection.first()) || b.equals(selection.second());
-            if (aSelected || bSelected) {
-                curveEndpointKeepOuter.add(a);
-                curveEndpointKeepOuter.add(b);
-            }
-        }
         for (BlockPos pos : blocks) {
             if (singleSelection) {
                 outlineModes.add(0);
                 innerX.add(0.0F);
                 innerZ.add(0.0F);
-            } else if (pos.equals(selection.first()) || pos.equals(selection.second())
-                    || curveEndpointKeepOuter.contains(pos)) {
-                // Any selected range containing both endpoints of a curve treats
-                // both endpoint blocks as selected endpoints: keep their outer
-                // half crossbar/vertical segments, drop the inner-facing half.
+            } else if (pos.equals(selection.first()) || pos.equals(selection.second())) {
+                // A selected block keeps only its outer-facing crossbar/vertical
+                // segments. A non-selected block inside the range (including a
+                // curve endpoint inside the range) is handled by the mode-1
+                // branch below and loses all crossbar/vertical segments.
                 outlineModes.add(2);
                 Vec3 inward = createoddities$inwardDirection(pos, selection.first(), selection.second(),
                         selectedBlocks, removalCurves);
