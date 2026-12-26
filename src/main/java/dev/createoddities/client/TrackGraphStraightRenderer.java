@@ -71,8 +71,6 @@ public final class TrackGraphStraightRenderer {
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
-    private static int createoddities$cachedLoadedChunks = -1;
-    private static long createoddities$rebuildAfterNanos;
     private static List<Mesh> createoddities$cachedMeshes = List.of();
     private static int createoddities$cachedChains;
     private static int createoddities$cachedBlocks;
@@ -99,6 +97,9 @@ public final class TrackGraphStraightRenderer {
         if (!farActive) {
             return;
         }
+        if (DistantHorizonsTrackHook.hasRenderedThisFrame()) {
+            return;
+        }
 
         if (createoddities$geometryDirty) {
             createoddities$closeCachedMeshes();
@@ -113,10 +114,14 @@ public final class TrackGraphStraightRenderer {
         Camera camera = event.getCamera();
         Vec3 cameraPos = camera.getPosition();
         Frustum frustum = event.getFrustum();
+        double maxDistance = farActive
+                ? TrackGraphCurveRenderer.getMaximumRenderDistance(mc)
+                : Math.max(64.0, mc.options.getEffectiveRenderDistance() * 16.0 + 64.0);
+        double maxDistanceSqr = maxDistance * maxDistance;
 
         List<Mesh> visible = new ArrayList<>();
         for (Mesh mesh : createoddities$cachedMeshes) {
-            if (!createoddities$chunkReady(level, mesh.chunk)) {
+            if (mesh.bounds.distanceToSqr(cameraPos) > maxDistanceSqr) {
                 continue;
             }
             if (frustum != null && !frustum.isVisible(mesh.bounds)) {
@@ -134,12 +139,8 @@ public final class TrackGraphStraightRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
         type.setupRenderState();
-        DistantHorizonsTrackHook.applyNearTrackGlState();
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
-            // ShaderInstance caches lastProgramId statically; DH changes GL
-            // program outside RenderSystem, so force a real glUseProgram.
-            shader.clear();
             for (Mesh mesh : visible) {
                 Matrix4f modelView = new Matrix4f(baseModelView);
                 modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
@@ -155,8 +156,9 @@ public final class TrackGraphStraightRenderer {
         long now = System.currentTimeMillis();
         if (now - createoddities$lastLogMs >= 5000L) {
             createoddities$lastLogMs = now;
-            LOGGER.info("Aligned track renderer near: chains={} blocks={} meshes={}",
-                    createoddities$cachedChains, createoddities$cachedBlocks, visible.size());
+            LOGGER.info("Aligned track renderer: chains={} blocks={} meshes={} far={} maxDistance={}",
+                    createoddities$cachedChains, createoddities$cachedBlocks, visible.size(), farActive,
+                    (int) maxDistance);
         }
     }
 
@@ -184,9 +186,6 @@ public final class TrackGraphStraightRenderer {
         double maxDistanceSqr = maxDistance * maxDistance;
         List<Mesh> visible = new ArrayList<>();
         for (Mesh mesh : createoddities$cachedMeshes) {
-            if (createoddities$chunkReady(level, mesh.chunk)) {
-                continue;
-            }
             if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
                 visible.add(mesh);
             }
@@ -201,9 +200,6 @@ public final class TrackGraphStraightRenderer {
         DistantHorizonsTrackHook.applyDepthStateForDh();
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
-            // ShaderInstance caches lastProgramId statically; DH changes GL
-            // program outside RenderSystem, so force a real glUseProgram.
-            shader.clear();
             for (Mesh mesh : visible) {
                 Matrix4f modelView = new Matrix4f(baseModelView);
                 modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
@@ -215,12 +211,6 @@ public final class TrackGraphStraightRenderer {
             VertexBuffer.unbind();
         }
         type.clearRenderState();
-        // ShaderInstance caches the last bound program id. We changed the raw
-        // program inside DH and restore it afterwards, so invalidate the cache
-        // on the actual shader object before handing control back.
-        if (shader != null) {
-            shader.clear();
-        }
     }
 
     private static void createoddities$closeCachedMeshes() {
@@ -239,35 +229,23 @@ public final class TrackGraphStraightRenderer {
                 .getChunkNow(position.getX() >> 4, position.getZ() >> 4) != null;
     }
 
-    private static boolean createoddities$chunkReady(ClientLevel level, ChunkPos chunk) {
-        return level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null;
-    }
-
     private static int createoddities$light(ClientLevel level, BlockPos position) {
         if (!createoddities$chunkLoaded(level, position)) {
             return LightTexture.FULL_SKY;
         }
-        int light = LevelRenderer.getLightColor(level, position);
-        return light == 0 ? LightTexture.FULL_SKY : light;
+        return LevelRenderer.getLightColor(level, position);
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
         int version = CreateClient.RAILWAYS.version;
-        int loadedChunks = level.getChunkSource().getLoadedChunksCount();
-        boolean changed = version != createoddities$cachedVersion
-                || level.dimension() != createoddities$cachedDimension
-                || loadedChunks != createoddities$cachedLoadedChunks;
-        long now = System.nanoTime();
-        if (!changed && (createoddities$rebuildAfterNanos == 0L
-                || now < createoddities$rebuildAfterNanos)) {
+        if (version == createoddities$cachedVersion
+                && level.dimension() == createoddities$cachedDimension) {
             return;
         }
 
         createoddities$closeCachedMeshes();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
-        createoddities$cachedLoadedChunks = loadedChunks;
-        createoddities$rebuildAfterNanos = changed ? now + 1_000_000_000L : 0L;
         Map<BlockPos, BlockState> uniqueBlocks = new LinkedHashMap<>();
         Map<String, Integer> stateCounts = new LinkedHashMap<>();
         Map<ChunkPos, List<StraightBlock>> longBlocksByChunk = new LinkedHashMap<>();
@@ -304,9 +282,10 @@ public final class TrackGraphStraightRenderer {
                     Block materialBlock = edge.getTrackMaterial().getBlock();
                     boolean longTrack = materialBlock instanceof LongTrainTrackBlock;
                     if (!longTrack) {
-                        List<Mesh> chainMeshes = createoddities$bakeChain(level, start, end, edge,
-                                node.getNormal(), other.getNormal());
-                        meshes.addAll(chainMeshes);
+                        Mesh chainMesh = createoddities$bakeChain(level, start, end, edge);
+                        if (chainMesh != null) {
+                            meshes.add(chainMesh);
+                        }
                     }
 
                     Vec3 a = start;
@@ -353,100 +332,57 @@ public final class TrackGraphStraightRenderer {
      * renderer's own partial models. The normal and tangent are chosen so the
      * generated segment is a straight track, not a curved one.
      */
-    private static List<Mesh> createoddities$bakeChain(ClientLevel level, Vec3 start, Vec3 end, TrackEdge edge,
-                                                         Vec3 startNormal, Vec3 endNormal) {
+    private static Mesh createoddities$bakeChain(ClientLevel level, Vec3 start, Vec3 end, TrackEdge edge) {
         Vec3 delta = end.subtract(start);
         double length = delta.length();
         if (length < 1.0E-4) {
-            return List.of();
+            return null;
         }
         Vec3 direction = delta.scale(1.0 / length);
-        Vec3 normalA = createoddities$edgeNormal(startNormal, direction);
-        Vec3 normalB = createoddities$edgeNormal(endNormal, direction.scale(-1));
+        Vec3 normal = new Vec3(0, 1, 0);
+        if (Math.abs(normal.dot(direction)) > 0.99) {
+            normal = new Vec3(0, 0, 1);
+        }
+        normal = normal.subtract(direction.scale(normal.dot(direction))).normalize();
         BlockPos origin = BlockPos.containing(start);
         BezierConnection connection = new BezierConnection(
                 Couple.create(origin, BlockPos.containing(end)),
                 Couple.create(start, end),
                 Couple.create(direction, direction.scale(-1)),
-                Couple.create(normalA, normalB),
+                Couple.create(normal, normal),
                 true, false, edge.getTrackMaterial());
 
         BlockState air = Blocks.AIR.defaultBlockState();
         TrackMaterial.TrackModelHolder holder = edge.getTrackMaterial().getModelHolder();
         BezierConnection.SegmentAngles segments = connection.getBakedSegments();
-        Map<ChunkPos, List<Integer>> groups = new LinkedHashMap<>();
-        for (int i = 1; i < segments.length; i++) {
-            BlockPos world = segments.lightPosition[i].offset(origin);
-            groups.computeIfAbsent(new ChunkPos(world), key -> new ArrayList<>()).add(i);
-        }
-        List<Mesh> meshes = new ArrayList<>();
         RenderType type = RenderType.cutoutMipped();
-        for (Map.Entry<ChunkPos, List<Integer>> group : groups.entrySet()) {
-            BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-            PoseStack ms = new PoseStack();
-            for (int i : group.getValue()) {
-                int light = createoddities$light(level, segments.lightPosition[i].offset(origin));
-                CachedBuffers.partial(holder.tie(), air)
-                        .mulPose(segments.tieTransform[i].pose())
-                        .mulNormal(segments.tieTransform[i].normal())
+        BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
+        PoseStack ms = new PoseStack();
+        for (int i = 1; i < segments.length; i++) {
+            int light = createoddities$light(level, segments.lightPosition[i].offset(origin));
+            CachedBuffers.partial(holder.tie(), air)
+                    .mulPose(segments.tieTransform[i].pose())
+                    .mulNormal(segments.tieTransform[i].normal())
+                    .light(light)
+                    .renderInto(ms, builder);
+            for (boolean first : Iterate.trueAndFalse) {
+                PoseStack.Pose transform = segments.railTransforms[i].get(first);
+                CachedBuffers.partial(first ? holder.leftSegment() : holder.rightSegment(), air)
+                        .mulPose(transform.pose())
+                        .mulNormal(transform.normal())
                         .light(light)
                         .renderInto(ms, builder);
-                for (boolean first : Iterate.trueAndFalse) {
-                    PoseStack.Pose transform = segments.railTransforms[i].get(first);
-                    CachedBuffers.partial(first ? holder.leftSegment() : holder.rightSegment(), air)
-                            .mulPose(transform.pose())
-                            .mulNormal(transform.normal())
-                            .light(light)
-                            .renderInto(ms, builder);
-                }
             }
-            MeshData mesh = builder.build();
-            if (mesh == null) {
-                continue;
-            }
-            VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-            buffer.bind();
-            buffer.upload(mesh);
-            VertexBuffer.unbind();
-            meshes.add(new Mesh(origin,
-                    createoddities$groupBounds(origin, segments.lightPosition, group.getValue()),
-                    group.getKey(), buffer));
         }
-        return meshes;
-    }
-
-    private static Vec3 createoddities$edgeNormal(Vec3 candidate, Vec3 direction) {
-        Vec3 normal = candidate == null ? Vec3.ZERO : candidate;
-        if (normal.lengthSqr() < 1.0E-6) {
-            normal = new Vec3(0, 1, 0);
+        MeshData mesh = builder.build();
+        if (mesh == null) {
+            return null;
         }
-        if (Math.abs(normal.dot(direction)) > 0.99) {
-            normal = new Vec3(0, 0, 1);
-        }
-        normal = normal.subtract(direction.scale(normal.dot(direction)));
-        if (normal.lengthSqr() < 1.0E-6) {
-            normal = new Vec3(0, 1, 0).subtract(direction.scale(direction.y));
-        }
-        return normal.normalize();
-    }
-
-    private static AABB createoddities$groupBounds(BlockPos origin, BlockPos[] positions, List<Integer> indices) {
-        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE;
-        double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
-        for (int i : indices) {
-            BlockPos p = positions[i];
-            double x = origin.getX() + p.getX();
-            double y = origin.getY() + p.getY();
-            double z = origin.getZ() + p.getZ();
-            minX = Math.min(minX, x);
-            minY = Math.min(minY, y);
-            minZ = Math.min(minZ, z);
-            maxX = Math.max(maxX, x);
-            maxY = Math.max(maxY, y);
-            maxZ = Math.max(maxZ, z);
-        }
-        return new AABB(minX - 3.0, minY - 3.0, minZ - 3.0,
-                maxX + 3.0, maxY + 3.0, maxZ + 3.0);
+        VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+        buffer.bind();
+        buffer.upload(mesh);
+        VertexBuffer.unbind();
+        return new Mesh(origin, connection.getBounds().inflate(2.0), buffer);
     }
 
     private static Mesh createoddities$bakeBlockstateChunk(ClientLevel level, ChunkPos chunkPos,
@@ -495,7 +431,7 @@ public final class TrackGraphStraightRenderer {
         buffer.bind();
         buffer.upload(mesh);
         VertexBuffer.unbind();
-        return new Mesh(origin, bounds, chunkPos, buffer);
+        return new Mesh(origin, bounds, buffer);
     }
 
     private static ChainPlan createoddities$planForEdge(Vec3 start, Vec3 end, TrackMaterial material) {
@@ -586,6 +522,6 @@ public final class TrackGraphStraightRenderer {
     private record StraightBlock(BlockPos position, BlockState state) {
     }
 
-    private record Mesh(BlockPos origin, AABB bounds, ChunkPos chunk, VertexBuffer buffer) {
+    private record Mesh(BlockPos origin, AABB bounds, VertexBuffer buffer) {
     }
 }
