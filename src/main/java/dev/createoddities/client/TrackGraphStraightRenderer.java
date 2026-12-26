@@ -386,21 +386,20 @@ public final class TrackGraphStraightRenderer {
             PoseStack ms = new PoseStack();
             for (int i : group.getValue()) {
                 int light = createoddities$light(level, segments.lightPosition[i].offset(origin));
-                TrackVertexDiagnostic.logLightOnce("aligned.tie", light);
                 CachedBuffers.partial(holder.tie(), air)
+                        .disableDiffuse()
                         .mulPose(segments.tieTransform[i].pose())
                         .mulNormal(segments.tieTransform[i].normal())
                         .light(light)
-                        .renderInto(ms, new TrackVertexDiagnostic(builder, "aligned.tie"));
+                        .renderInto(ms, new StaticShadeVertexConsumer(builder));
                 for (boolean first : Iterate.trueAndFalse) {
                     PoseStack.Pose transform = segments.railTransforms[i].get(first);
-                    String model = first ? "aligned.left" : "aligned.right";
-                    TrackVertexDiagnostic.logLightOnce(model, light);
                     CachedBuffers.partial(first ? holder.leftSegment() : holder.rightSegment(), air)
+                            .disableDiffuse()
                             .mulPose(transform.pose())
                             .mulNormal(transform.normal())
                             .light(light)
-                            .renderInto(ms, new TrackVertexDiagnostic(builder, model));
+                            .renderInto(ms, new StaticShadeVertexConsumer(builder));
                 }
             }
             MeshData mesh = builder.build();
