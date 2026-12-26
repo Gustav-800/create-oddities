@@ -88,7 +88,7 @@ public final class WrenchSelectionOutlineRenderer {
             BlockState state = i < states.size() ? Block.stateById(states.get(i)) : null;
             if (state != null && !state.isAir() && state.getBlock() instanceof TrackBlock trackBlock) {
                 ms.pushPose();
-                ms.translate(pos.getX(), pos.getY(), pos.getZ());
+                ms.translate(pos.getX(), pos.getY() + 1.0 / 16.0, pos.getZ());
                 if (trackBlock instanceof LongTrainTrackBlock) {
                     ms.translate(0.5, 0.0, 0.5);
                     ms.mulPose(Axis.YP.rotation(LongTrainTrackBlock.getOutlineRotation(state)));
