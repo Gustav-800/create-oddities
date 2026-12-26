@@ -41,10 +41,9 @@ import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_TOP;
  * CurveRenderVisibility, so curves remain visible from any point along them
  * regardless of endpoint chunks or TrackRenderer's 192-block view distance.
  *
- * <p>The curve is rendered segment-by-segment and segments outside the
- * camera's render distance are skipped. This keeps a 1000-block curve from
- * submitting its entire 2000-segment mesh every frame while the player stands
- * in the middle of it.</p>
+ * <p>Visibility is decided per Bezier curve, not per segment. Once any part
+ * of a curve intersects the DH/vanilla render horizon the whole curve is
+ * submitted, so a long curve is never cut in half at the distance boundary.</p>
  *
  * <p>This renderer never loads chunks.</p>
  */
@@ -112,7 +111,7 @@ public final class TrackGraphCurveRenderer {
             ms.pushPose();
             ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
                     origin.getZ() - cameraPos.z);
-            int visibleSegments = renderVisibleSegments(level, curve, ms, vb, cameraPos, maxDistanceSqr);
+            int visibleSegments = renderAllSegments(level, curve, ms, vb);
             rendered |= visibleSegments > 0;
             createoddities$logCulling(curve, visibleSegments);
             ms.popPose();
@@ -123,9 +122,8 @@ public final class TrackGraphCurveRenderer {
         }
     }
 
-    public static int renderVisibleSegments(Level level, BezierConnection curve, PoseStack ms,
-                                                              VertexConsumer vb, Vec3 cameraPos,
-                                                              double maxDistanceSqr) {
+    public static int renderAllSegments(Level level, BezierConnection curve, PoseStack ms,
+                                        VertexConsumer vb) {
         BlockPos origin = curve.bePositions.getFirst();
         BlockState air = Blocks.AIR.defaultBlockState();
         TrackMaterial.TrackModelHolder modelHolder = curve.getMaterial()
@@ -135,10 +133,6 @@ public final class TrackGraphCurveRenderer {
         BezierConnection.SegmentAngles segments = curve.getBakedSegments();
         for (int i = 1; i < segments.length; i++) {
             BlockPos lightPosition = segments.lightPosition[i].offset(origin);
-            if (!createoddities$withinRange(lightPosition, cameraPos, maxDistanceSqr)) {
-                continue;
-            }
-
             int light = LevelRenderer.getLightColor(level, lightPosition);
             CachedBuffers.partial(modelHolder.tie(), air)
                     .mulPose(segments.tieTransform[i].pose())
@@ -161,10 +155,6 @@ public final class TrackGraphCurveRenderer {
             BezierConnection.GirderAngles girders = curve.getBakedGirders();
             for (int i = 1; i < girders.length; i++) {
                 BlockPos lightPosition = girders.lightPosition[i].offset(origin);
-                if (!createoddities$withinRange(lightPosition, cameraPos, maxDistanceSqr)) {
-                    continue;
-                }
-
                 int light = LevelRenderer.getLightColor(level, lightPosition);
                 for (boolean first : Iterate.trueAndFalse) {
                     PoseStack.Pose beamTransform = girders.beams[i].get(first);
@@ -198,15 +188,8 @@ public final class TrackGraphCurveRenderer {
             return;
         }
         createoddities$lastCullingLogMs = now;
-        LOGGER.info("Track curve culling: length={} totalSegments={} visibleSegments={}",
+        LOGGER.info("Track curve segments: length={} totalSegments={} renderedSegments={}",
                 (long) curve.getLength(), curve.getSegmentCount(), visibleSegments);
-    }
-
-    private static boolean createoddities$withinRange(BlockPos position, Vec3 cameraPos, double maxDistanceSqr) {
-        double dx = position.getX() + 0.5 - cameraPos.x;
-        double dy = position.getY() + 0.5 - cameraPos.y;
-        double dz = position.getZ() + 0.5 - cameraPos.z;
-        return dx * dx + dy * dy + dz * dz <= maxDistanceSqr;
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
