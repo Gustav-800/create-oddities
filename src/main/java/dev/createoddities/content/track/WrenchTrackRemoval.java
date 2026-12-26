@@ -225,8 +225,7 @@ public final class WrenchTrackRemoval {
                 int curveGroup = 0;
                 for (BezierConnection curve : plan.curves.values()) {
                     removalCurves.add(curve);
-                    createoddities$addCurveHighlight(curve, curveOutlines, true, curveGroup++,
-                        selection.first(), selection.second());
+                    createoddities$addCurveHighlight(curve, curveOutlines, true, curveGroup++);
                 }
             }
         }
@@ -348,8 +347,7 @@ public final class WrenchTrackRemoval {
 
     private static void createoddities$addCurveHighlight(BezierConnection curve,
                                                          List<CurveOutlineBox> outlines,
-                                                         boolean removeAllTransverse, int curveGroup,
-                                                         BlockPos firstSelection, BlockPos secondSelection) {
+                                                         boolean removeAllTransverse, int curveGroup) {
         BezierConnection.SegmentAngles segments = curve.getBakedSegments();
         int length = segments.length;
         if (length <= 1) {
@@ -358,18 +356,10 @@ public final class WrenchTrackRemoval {
         int samples = Math.min(length - 1, MAX_CURVE_BOX_SAMPLES);
         float stride = samples <= 1 ? 1.0F : (float) (length - 2) / (samples - 1);
         Vec3 origin = Vec3.atLowerCornerOf(curve.bePositions.getFirst());
-        boolean firstSelected = curve.bePositions.getFirst().equals(firstSelection)
-                || curve.bePositions.getFirst().equals(secondSelection);
-        boolean secondSelected = curve.bePositions.getSecond().equals(firstSelection)
-                || curve.bePositions.getSecond().equals(secondSelection);
-        boolean hasSelectedEndpoint = firstSelected || secondSelected;
-        boolean keepFirstFrame = !removeAllTransverse || (hasSelectedEndpoint && !firstSelected);
-        boolean keepLastFrame = !removeAllTransverse || (hasSelectedEndpoint && !secondSelected);
+        boolean keepAll = !removeAllTransverse;
         for (int sample = 0; sample < samples; sample++) {
             int index = samples == 1 ? 1
                     : 1 + Math.round(sample * (length - 2.0F) / (samples - 1));
-            boolean keepAll = (sample == 0 && keepFirstFrame)
-                    || (sample == samples - 1 && keepLastFrame);
             addOrientedBox(outlines, segments.tieTransform[index], TIE_MIN, TIE_MAX, stride, origin,
                     curveGroup, 0, keepAll);
         }
