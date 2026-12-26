@@ -103,8 +103,19 @@ public final class OdditiesClientEvents {
         TrackGraphStraightRenderer.invalidateGeometry();
     }
 
+    private static boolean createoddities$lastTrackSuppressionActive;
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        boolean trackSuppressionActive = ModList.get().isLoaded("distanthorizons")
+                && DistantHorizonsTrackLod.isFarRenderingEnabled();
+        if (trackSuppressionActive != createoddities$lastTrackSuppressionActive) {
+            createoddities$lastTrackSuppressionActive = trackSuppressionActive;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.levelRenderer != null) {
+                mc.levelRenderer.allChanged();
+            }
+        }
         if (ModList.get().isLoaded("distanthorizons")) {
             DistantHorizonsTrackHook.register();
             try {

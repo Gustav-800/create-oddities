@@ -94,7 +94,10 @@ public final class TrackGraphStraightRenderer {
         }
         boolean farActive = ModList.get().isLoaded("distanthorizons")
                 && DistantHorizonsTrackLod.isFarRenderingEnabled();
-        if (farActive && DistantHorizonsTrackHook.hasRenderedThisFrame()) {
+        if (!farActive) {
+            return;
+        }
+        if (DistantHorizonsTrackHook.hasRenderedThisFrame()) {
             return;
         }
 

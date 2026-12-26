@@ -1,5 +1,7 @@
 package dev.createoddities.client;
 
+import net.neoforged.fml.ModList;
+
 import com.simibubi.create.content.trains.track.TrackBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -14,7 +16,9 @@ public final class TrackRenderSuppression {
     }
 
     public static boolean shouldHide(BlockState state) {
-        return state.getBlock() instanceof TrackBlock && BAKE_BYPASS.get() <= 0;
+        return state.getBlock() instanceof TrackBlock && BAKE_BYPASS.get() <= 0
+                && ModList.get().isLoaded("distanthorizons")
+                && DistantHorizonsTrackLod.isFarRenderingEnabled();
     }
 
     public static void beginBake() {
