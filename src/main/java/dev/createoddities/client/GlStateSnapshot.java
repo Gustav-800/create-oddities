@@ -138,7 +138,10 @@ public final class GlStateSnapshot {
     }
 
     private static void readInts(int name, int[] target) {
-        IntBuffer buffer = IntBuffer.wrap(target);
+        IntBuffer buffer = org.lwjgl.BufferUtils.createIntBuffer(target.length);
         GL11.glGetIntegerv(name, buffer);
+        for (int i = 0; i < target.length; i++) {
+            target[i] = buffer.get(i);
+        }
     }
 }
