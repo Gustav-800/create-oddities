@@ -168,8 +168,13 @@ public final class TrackGraphStraightRenderer {
                     }
                     Vec3 midpoint = start.add(end).scale(0.5);
                     BlockPos position = BlockPos.containing(midpoint);
+                    if (state.getBlock() instanceof LongTrainTrackBlock) {
+                        Vec3 axis = LongTrainTrackBlock.directionOf(state);
+                        position = position.offset((int) Math.floor(axis.x * 0.5),
+                                0, (int) Math.floor(axis.z * 0.5));
+                    }
                     edges.add(new StraightEdge(midpoint, position,
-                            new AABB(position).inflate(2.0), state));
+                            new AABB(position).inflate(2.0), state, start, end));
                     stateCounts.merge(createoddities$stateLabel(state), 1, Integer::sum);
                 }
             }
@@ -183,9 +188,10 @@ public final class TrackGraphStraightRenderer {
                 if (!createoddities$sameTrackState(actualState, edge.state)) {
                     mismatches++;
                     if (mismatches <= 8) {
-                        LOGGER.info("Straight track state mismatch: pos={} expected={} actual={}",
+                        LOGGER.info("Straight track state mismatch: pos={} expected={} actual={} start={} end={} nearLong={}",
                                 edge.position, createoddities$stateLabel(edge.state),
-                                createoddities$stateLabel(actualState));
+                                createoddities$stateLabel(actualState), edge.start, edge.end,
+                                createoddities$findNearbyLong(level, edge.position));
                     }
                 }
             }
@@ -193,6 +199,34 @@ public final class TrackGraphStraightRenderer {
         createoddities$cachedEdges = edges;
         LOGGER.info("Straight far-track edges cached: {} states={} loadedStateChecked={} stateMismatches={}",
                 edges.size(), stateCounts, checked, mismatches);
+    }
+
+    private static String createoddities$findNearbyLong(ClientLevel level, BlockPos center) {
+        for (int dy = -2; dy <= 2; dy++) {
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dz = -4; dz <= 4; dz++) {
+                    BlockPos pos = center.offset(dx, dy, dz);
+                    if (level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null
+                            && level.getBlockState(pos).getBlock() instanceof LongTrainTrackBlock) {
+                        return pos + " offset=" + dx + "," + dy + "," + dz;
+                    }
+                }
+            }
+        }
+        return "none";
+    }
+
+    /**
+     * Long-track graph edges land on the end-side of the physical block.
+     * Their block positions are offset by half the directed 2:1 axis, so
+     * canonicalize the undirected axis before selecting a direction and
+     * applying the block-centre correction.
+     */
+    private static Vec3 createoddities$canonicalLongDirection(Vec3 direction) {
+        if (direction.x < 0 || (direction.x == 0 && direction.z < 0)) {
+            return direction.scale(-1);
+        }
+        return direction;
     }
 
     private static String createoddities$stateLabel(BlockState state) {
@@ -245,7 +279,7 @@ public final class TrackGraphStraightRenderer {
             }
             if (state.hasProperty(LongTrainTrackBlock.LONG_DIRECTION)) {
                 state = state.setValue(LongTrainTrackBlock.LONG_DIRECTION,
-                        LongTrainTrackBlock.directionIndex(direction));
+                        LongTrainTrackBlock.directionIndex(createoddities$canonicalLongDirection(direction)));
             }
             return state;
         }
@@ -292,6 +326,7 @@ public final class TrackGraphStraightRenderer {
         return null;
     }
 
-    private record StraightEdge(Vec3 midpoint, BlockPos position, AABB bounds, BlockState state) {
+    private record StraightEdge(Vec3 midpoint, BlockPos position, AABB bounds, BlockState state,
+                                  Vec3 start, Vec3 end) {
     }
 }
