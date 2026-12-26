@@ -1,5 +1,6 @@
 package dev.createoddities.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.rendering.EDhApiRenderPass;
@@ -94,6 +95,15 @@ public final class DistantHorizonsTrackHook {
                 TrackGraphStraightRenderer.renderDeferred(modelView, projection, camera);
             } finally {
                 snapshot.restore();
+                // The raw GL state was restored to DH's program/textures, but
+                // RenderSystem's cached shader and sampler ids still describe
+                // our track pass. Invalidate them so near-track rendering
+                // rebinds Create's shader and Minecraft's lightmap.
+                RenderSystem.setShader(() -> null);
+                for (int i = 0; i < 3; i++) {
+                    RenderSystem.setShaderTexture(i, 0);
+                }
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             }
             lastRenderNanos = System.nanoTime();
         } catch (Throwable throwable) {
