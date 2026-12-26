@@ -56,7 +56,7 @@ public final class TrackGraphStraightRenderer {
     }
 
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             return;
         }
         if (!ModList.get().isLoaded("distanthorizons")
@@ -182,7 +182,7 @@ public final class TrackGraphStraightRenderer {
         return new BezierConnection(
                 Couple.create(BlockPos.containing(start), BlockPos.containing(end)),
                 Couple.create(start, end),
-                Couple.create(normalized, normalized),
+                Couple.create(normalized, normalized.scale(-1)),
                 Couple.create(up, up),
                 true,
                 false,
