@@ -209,6 +209,12 @@ public final class TrackGraphStraightRenderer {
             VertexBuffer.unbind();
         }
         type.clearRenderState();
+        // ShaderInstance caches the last bound program id. We changed the raw
+        // program inside DH and restore it afterwards, so invalidate the cache
+        // on the actual shader object before handing control back.
+        if (shader != null) {
+            shader.clear();
+        }
     }
 
     private static void createoddities$closeCachedMeshes() {
