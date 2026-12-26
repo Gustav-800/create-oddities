@@ -9,6 +9,7 @@ import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhAp
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
@@ -110,10 +111,14 @@ public final class DistantHorizonsTrackHook {
             Matrix4f modelView = new Matrix4f().set(parameter.dhModelViewMatrix.getValuesAsArray()).transpose();
             Matrix4f projection = new Matrix4f().set(parameter.dhProjectionMatrix.getValuesAsArray()).transpose();
             Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+            Matrix4f mcModelView = new Matrix4f().set(parameter.mcModelViewMatrix.getValuesAsArray()).transpose();
+            Matrix4f mcProjection = new Matrix4f().set(parameter.mcProjectionMatrix.getValuesAsArray()).transpose();
+            Frustum frustum = new Frustum(mcProjection, mcModelView);
+            frustum.prepare(camera.x, camera.y, camera.z);
             GlStateSnapshot snapshot = GlStateSnapshot.capture();
             try {
-                TrackGraphCurveRenderer.renderDeferred(modelView, projection, camera);
-                TrackGraphStraightRenderer.renderDeferred(modelView, projection, camera);
+                TrackGraphCurveRenderer.renderDeferred(modelView, projection, camera, frustum);
+                TrackGraphStraightRenderer.renderDeferred(modelView, projection, camera, frustum);
             } finally {
                 snapshot.restore();
                 // Raw GL was returned to DH's program, but ShaderInstance has

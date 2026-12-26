@@ -177,7 +177,7 @@ public final class TrackGraphCurveRenderer {
         type.clearRenderState();
     }
 
-    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos) {
+    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos, Frustum frustum) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null
@@ -201,7 +201,8 @@ public final class TrackGraphCurveRenderer {
             if (chunkReady(level, mesh.chunk)) {
                 continue;
             }
-            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
+            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr
+                    && (frustum == null || frustum.isVisible(mesh.bounds))) {
                 visible.add(mesh);
             }
         }
@@ -313,20 +314,28 @@ public final class TrackGraphCurveRenderer {
     private static void createoddities$refreshCache(ClientLevel level) {
         int version = CreateClient.RAILWAYS.version;
         int loadedChunks = level.getChunkSource().getLoadedChunksCount();
-        boolean changed = version != createoddities$cachedVersion
-                || level.dimension() != createoddities$cachedDimension
-                || loadedChunks != createoddities$cachedLoadedChunks;
+        boolean versionChanged = version != createoddities$cachedVersion;
+        boolean dimensionChanged = level.dimension() != createoddities$cachedDimension;
+        boolean chunksChanged = loadedChunks != createoddities$cachedLoadedChunks;
+        boolean changed = versionChanged || dimensionChanged || chunksChanged;
         long now = System.nanoTime();
         if (!changed && (createoddities$rebuildAfterNanos == 0L
                 || now < createoddities$rebuildAfterNanos)) {
             return;
         }
+        String reason = changed
+                ? (versionChanged ? "version" : "") + (dimensionChanged ? "+dimension" : "")
+                        + (chunksChanged ? "+chunks" : "")
+                : "settle";
+        LOGGER.info("Curve full rebuild: reason={} version={}->{} chunks={}->{}",
+                reason, createoddities$cachedVersion, version,
+                createoddities$cachedLoadedChunks, loadedChunks);
 
         createoddities$closeCachedCurves();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
         createoddities$cachedLoadedChunks = loadedChunks;
-        createoddities$rebuildAfterNanos = changed ? now + 1_000_000_000L : 0L;
+        createoddities$rebuildAfterNanos = (chunksChanged || dimensionChanged) ? now + 1_000_000_000L : 0L;
         List<CurveMesh> curves = new ArrayList<>();
         Map<ChunkPos, Set<BezierConnection>> curveSourcesByChunk = new LinkedHashMap<>();
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
