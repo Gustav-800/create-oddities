@@ -75,7 +75,6 @@ public final class TrackGraphStraightRenderer {
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static int createoddities$cachedLoadedChunks = -1;
-    private static long createoddities$rebuildAfterNanos;
     private static Map<ChunkPos, List<StraightBlock>> createoddities$longBlocksByChunk = Map.of();
     private static Map<ChunkPos, List<ChainSource>> createoddities$chainSourcesByChunk = Map.of();
     private static List<Mesh> createoddities$cachedMeshes = List.of();
@@ -169,7 +168,7 @@ public final class TrackGraphStraightRenderer {
      * Draws the same VBO meshes from inside Distant Horizons' generic-object
      * render pass, while DH's framebuffer and depth buffer are bound.
      */
-    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos, Frustum frustum) {
+    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null
@@ -193,8 +192,7 @@ public final class TrackGraphStraightRenderer {
             if (createoddities$chunkReady(level, mesh.chunk)) {
                 continue;
             }
-            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr
-                    && (frustum == null || frustum.isVisible(mesh.bounds))) {
+            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
                 visible.add(mesh);
             }
         }
@@ -322,26 +320,17 @@ public final class TrackGraphStraightRenderer {
         int loadedChunks = level.getChunkSource().getLoadedChunksCount();
         boolean versionChanged = version != createoddities$cachedVersion;
         boolean dimensionChanged = level.dimension() != createoddities$cachedDimension;
-        boolean chunksChanged = loadedChunks != createoddities$cachedLoadedChunks;
-        boolean changed = versionChanged || dimensionChanged || chunksChanged;
-        long now = System.nanoTime();
-        if (!changed && (createoddities$rebuildAfterNanos == 0L
-                || now < createoddities$rebuildAfterNanos)) {
+        if (!versionChanged && !dimensionChanged) {
             return;
         }
-        String reason = changed
-                ? (versionChanged ? "version" : "") + (dimensionChanged ? "+dimension" : "")
-                        + (chunksChanged ? "+chunks" : "")
-                : "settle";
-        LOGGER.info("Aligned full rebuild: reason={} version={}->{} chunks={}->{}",
-                reason, createoddities$cachedVersion, version,
-                createoddities$cachedLoadedChunks, loadedChunks);
+        String reason = (versionChanged ? "version" : "") + (dimensionChanged ? "+dimension" : "");
+        LOGGER.info("Aligned full rebuild: reason={} version={}->{} loadedChunks={}",
+                reason, createoddities$cachedVersion, version, loadedChunks);
 
         createoddities$closeCachedMeshes();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
         createoddities$cachedLoadedChunks = loadedChunks;
-        createoddities$rebuildAfterNanos = (chunksChanged || dimensionChanged) ? now + 1_000_000_000L : 0L;
         Map<BlockPos, BlockState> uniqueBlocks = new LinkedHashMap<>();
         Map<String, Integer> stateCounts = new LinkedHashMap<>();
         Map<ChunkPos, List<StraightBlock>> longBlocksByChunk = new LinkedHashMap<>();
