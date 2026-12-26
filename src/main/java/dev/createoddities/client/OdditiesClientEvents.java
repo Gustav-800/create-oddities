@@ -38,6 +38,16 @@ public final class OdditiesClientEvents {
         event.enqueueWork(() -> {
             ItemBlockRenderTypes.setRenderLayer(OdditiesBlocks.LONG_TRAIN_TRACK.get(),
                     RenderType.cutoutMipped());
+            // Resolve the class referenced by TrainMapLongTrackMixin during
+            // normal startup. Otherwise a jar replaced while the game is
+            // running can make the first map open fail Mixin attachment with
+            // ClassNotFoundException.
+            try {
+                Class.forName("dev.createoddities.client.TrainMapLongTrackRenderer", false,
+                        OdditiesClientEvents.class.getClassLoader());
+            } catch (Throwable ignored) {
+                // Keep startup alive; the map mixin reports the real issue.
+            }
             if (ModList.get().isLoaded("distanthorizons")) {
                 try {
                     DistantHorizonsTrackLod.syncNativeTrackExclusion();

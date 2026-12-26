@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 190297 bytes |
-| SHA-256 | `B2FC50040568868B3C60BF2CB22A85CDA068308EE85A3FFC212F484D03C94E93` |
+| Size | 192714 bytes |
+| SHA-256 | `F5F3D11F017980DB93E85D214A218DA2598E30F2359C9D10429B341011063967` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -17,6 +17,8 @@
 - DH native track exclusion uses block IDs (matching DH defaults); tag-based exclusion was removed after it turned out to re-enable native tracks
 - Far static/curve draws explicitly enable depth test and depth mask
 - Static far models now submit through vanilla MultiBufferSource.BufferSource instead of the shared Catnip buffer
+- Static and curve far geometry now uses frustum culling; curve data is precomputed per graph version
+- Preload TrainMapLongTrackRenderer during client setup to avoid Mixin ClassNotFoundException after a running-game jar replacement
 
 ## 0.3.2 in-game verification (2026-12-26)
 

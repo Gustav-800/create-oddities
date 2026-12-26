@@ -17,12 +17,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -75,6 +77,7 @@ public final class TrackGraphStraightRenderer {
 
         Camera camera = event.getCamera();
         Vec3 cameraPos = camera.getPosition();
+        Frustum frustum = event.getFrustum();
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
 
@@ -95,6 +98,9 @@ public final class TrackGraphStraightRenderer {
             unloadedEdges++;
 
             if (edge.midpoint.distanceToSqr(cameraPos) > maxDistanceSqr) {
+                continue;
+            }
+            if (frustum != null && !frustum.isVisible(edge.bounds)) {
                 continue;
             }
             inRangeEdges++;
@@ -166,7 +172,9 @@ public final class TrackGraphStraightRenderer {
                         continue;
                     }
                     Vec3 midpoint = start.add(end).scale(0.5);
-                    edges.add(new StraightEdge(midpoint, BlockPos.containing(midpoint), state));
+                    BlockPos position = BlockPos.containing(midpoint);
+                    edges.add(new StraightEdge(midpoint, position,
+                            new AABB(position).inflate(2.0), state));
                     stateCounts.merge(createoddities$stateLabel(state), 1, Integer::sum);
                 }
             }
@@ -283,6 +291,6 @@ public final class TrackGraphStraightRenderer {
         return null;
     }
 
-    private record StraightEdge(Vec3 midpoint, BlockPos position, BlockState state) {
+    private record StraightEdge(Vec3 midpoint, BlockPos position, AABB bounds, BlockState state) {
     }
 }
