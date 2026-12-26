@@ -312,6 +312,7 @@ public final class TrackGraphCurveRenderer {
             }
             for (Map.Entry<ChunkPos, List<Integer>> group : railGroups.entrySet()) {
                 BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
+                ShadedVertexConsumer shaded = new ShadedVertexConsumer(builder);
                 PoseStack ms = new PoseStack();
                 for (int i : group.getValue()) {
                     BlockPos lightPosition = segments.lightPosition[i].offset(origin);
@@ -320,14 +321,14 @@ public final class TrackGraphCurveRenderer {
                             .mulPose(segments.tieTransform[i].pose())
                             .mulNormal(segments.tieTransform[i].normal())
                             .light(light)
-                            .renderInto(ms, builder);
+                            .renderInto(ms, shaded);
                     for (boolean first : Iterate.trueAndFalse) {
                         PoseStack.Pose transform = segments.railTransforms[i].get(first);
                         CachedBuffers.partial(first ? modelHolder.leftSegment() : modelHolder.rightSegment(), air)
                                 .mulPose(transform.pose())
                                 .mulNormal(transform.normal())
                                 .light(light)
-                                .renderInto(ms, builder);
+                                .renderInto(ms, shaded);
                     }
                 }
                 MeshData mesh = builder.build();
@@ -352,6 +353,7 @@ public final class TrackGraphCurveRenderer {
                 }
                 for (Map.Entry<ChunkPos, List<Integer>> group : girderGroups.entrySet()) {
                     BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
+                    ShadedVertexConsumer shaded = new ShadedVertexConsumer(builder);
                     PoseStack ms = new PoseStack();
                     for (int i : group.getValue()) {
                         int light = createoddities$light(level, girders.lightPosition[i].offset(origin));
@@ -361,14 +363,14 @@ public final class TrackGraphCurveRenderer {
                                     .mulPose(beamTransform.pose())
                                     .mulNormal(beamTransform.normal())
                                     .light(light)
-                                    .renderInto(ms, builder);
+                                    .renderInto(ms, shaded);
                             for (boolean top : Iterate.trueAndFalse) {
                                 PoseStack.Pose beamCapTransform = girders.beamCaps[i].get(top).get(first);
                                 CachedBuffers.partial(top ? GIRDER_SEGMENT_TOP : GIRDER_SEGMENT_BOTTOM, air)
                                         .mulPose(beamCapTransform.pose())
                                         .mulNormal(beamCapTransform.normal())
                                         .light(light)
-                                        .renderInto(ms, builder);
+                                        .renderInto(ms, shaded);
                             }
                         }
                     }

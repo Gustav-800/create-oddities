@@ -42,7 +42,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
-import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -354,8 +353,6 @@ public final class TrackGraphStraightRenderer {
      * renderer's own partial models. The normal and tangent are chosen so the
      * generated segment is a straight track, not a curved one.
      */
-    private static final Matrix3f createoddities$alignedNormalFlip = new Matrix3f().scale(-1.0F);
-
     private static List<Mesh> createoddities$bakeChain(ClientLevel level, Vec3 start, Vec3 end, TrackEdge edge,
                                                          Vec3 startNormal, Vec3 endNormal) {
         Vec3 delta = end.subtract(start);
@@ -386,23 +383,22 @@ public final class TrackGraphStraightRenderer {
         RenderType type = RenderType.cutoutMipped();
         for (Map.Entry<ChunkPos, List<Integer>> group : groups.entrySet()) {
             BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
+            ShadedVertexConsumer shaded = new ShadedVertexConsumer(builder);
             PoseStack ms = new PoseStack();
             for (int i : group.getValue()) {
                 int light = createoddities$light(level, segments.lightPosition[i].offset(origin));
                 CachedBuffers.partial(holder.tie(), air)
                         .mulPose(segments.tieTransform[i].pose())
                         .mulNormal(segments.tieTransform[i].normal())
-                        .mulNormal(createoddities$alignedNormalFlip)
                         .light(light)
-                        .renderInto(ms, builder);
+                        .renderInto(ms, shaded);
                 for (boolean first : Iterate.trueAndFalse) {
                     PoseStack.Pose transform = segments.railTransforms[i].get(first);
                     CachedBuffers.partial(first ? holder.leftSegment() : holder.rightSegment(), air)
                             .mulPose(transform.pose())
                             .mulNormal(transform.normal())
-                            .mulNormal(createoddities$alignedNormalFlip)
                             .light(light)
-                            .renderInto(ms, builder);
+                            .renderInto(ms, shaded);
                 }
             }
             MeshData mesh = builder.build();
