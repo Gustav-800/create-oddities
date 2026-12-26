@@ -18,7 +18,8 @@ import java.util.List;
  */
 public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, BlockPos second,
                                   List<BlockPos> blocks, List<Integer> blockStates,
-                                  List<Boolean> blockKeepTransverse,
+                                  List<Integer> blockOutlineModes,
+                                  List<Float> blockInnerX, List<Float> blockInnerZ,
                                   List<CurveOutlinePose> curveOutlines)
         implements CustomPacketPayload {
     public static final Type<WrenchSelectionSync> TYPE = new Type<>(
@@ -32,9 +33,17 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         writeOptionalPos(buf, payload.second);
         writePosList(buf, payload.blocks);
         writeIntList(buf, payload.blockStates);
-        buf.writeVarInt(payload.blockKeepTransverse.size());
-        for (Boolean keep : payload.blockKeepTransverse) {
-            buf.writeBoolean(keep);
+        buf.writeVarInt(payload.blockOutlineModes.size());
+        for (Integer mode : payload.blockOutlineModes) {
+            buf.writeVarInt(mode);
+        }
+        buf.writeVarInt(payload.blockInnerX.size());
+        for (Float value : payload.blockInnerX) {
+            buf.writeFloat(value);
+        }
+        buf.writeVarInt(payload.blockInnerZ.size());
+        for (Float value : payload.blockInnerZ) {
+            buf.writeFloat(value);
         }
         buf.writeVarInt(payload.curveOutlines.size());
         for (CurveOutlinePose pose : payload.curveOutlines) {
@@ -53,13 +62,22 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         BlockPos second = readOptionalPos(buf);
         List<BlockPos> blocks = readPosList(buf);
         List<Integer> blockStates = readIntList(buf);
-        int keepCount = buf.readVarInt();
-        if (keepCount < 0 || keepCount > 20000) {
-            throw new IllegalArgumentException("Invalid keep-transverse count " + keepCount);
+        List<Integer> blockOutlineModes = readIntList(buf);
+        int innerXCount = buf.readVarInt();
+        if (innerXCount < 0 || innerXCount > 20000) {
+            throw new IllegalArgumentException("Invalid inner-x count " + innerXCount);
         }
-        List<Boolean> blockKeepTransverse = new ArrayList<>(keepCount);
-        for (int i = 0; i < keepCount; i++) {
-            blockKeepTransverse.add(buf.readBoolean());
+        List<Float> blockInnerX = new ArrayList<>(innerXCount);
+        for (int i = 0; i < innerXCount; i++) {
+            blockInnerX.add(buf.readFloat());
+        }
+        int innerZCount = buf.readVarInt();
+        if (innerZCount < 0 || innerZCount > 20000) {
+            throw new IllegalArgumentException("Invalid inner-z count " + innerZCount);
+        }
+        List<Float> blockInnerZ = new ArrayList<>(innerZCount);
+        for (int i = 0; i < innerZCount; i++) {
+            blockInnerZ.add(buf.readFloat());
         }
         int boxCount = buf.readVarInt();
         if (boxCount < 0 || boxCount > 20000) {
@@ -72,7 +90,8 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
                     buf.readFloat(), buf.readFloat(), buf.readBoolean()));
         }
         return new WrenchSelectionSync(dimension, first, second, blocks, blockStates,
-                List.copyOf(blockKeepTransverse), List.copyOf(curveOutlines));
+                blockOutlineModes, List.copyOf(blockInnerX), List.copyOf(blockInnerZ),
+                List.copyOf(curveOutlines));
     }
 
     private static void writeOptionalPos(FriendlyByteBuf buf, BlockPos pos) {

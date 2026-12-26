@@ -5,7 +5,7 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 266326 bytes |
+| Size | 267946 bytes |
 | SHA-256 | `5D4B1B8A52E40DBFDA992E95BCE3869D2F4477B167A7918842CC2DC3A19448DF` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 

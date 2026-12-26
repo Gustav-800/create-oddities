@@ -18,7 +18,8 @@ public final class WrenchSelectionState {
 
     public static void accept(WrenchSelectionSync payload) {
         snapshot = new Snapshot(payload.dimension(), payload.first(), payload.second(),
-                payload.blocks(), payload.blockStates(), payload.blockKeepTransverse(), payload.curveOutlines());
+                payload.blocks(), payload.blockStates(), payload.blockOutlineModes(),
+                payload.blockInnerX(), payload.blockInnerZ(), payload.curveOutlines());
     }
 
     public static void clear() {
@@ -31,10 +32,11 @@ public final class WrenchSelectionState {
 
     public record Snapshot(ResourceLocation dimension, BlockPos first, BlockPos second,
                            List<BlockPos> blocks, List<Integer> blockStates,
-                           List<Boolean> blockKeepTransverse,
+                           List<Integer> blockOutlineModes,
+                           List<Float> blockInnerX, List<Float> blockInnerZ,
                            List<CurveOutlinePose> curveOutlines) {
         public static Snapshot empty() {
-            return new Snapshot(null, null, null, List.of(), List.of(), List.of(), List.of());
+            return new Snapshot(null, null, null, List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         }
     }
 }

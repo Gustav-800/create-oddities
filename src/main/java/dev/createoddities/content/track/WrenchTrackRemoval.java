@@ -214,12 +214,14 @@ public final class WrenchTrackRemoval {
     private static void createoddities$sendPreview(ServerLevel level, ServerPlayer player, Selection selection) {
         List<BlockPos> blocks = new ArrayList<>();
         List<CurveOutlinePose> curveOutlines = new ArrayList<>();
+        List<BezierConnection> removalCurves = new ArrayList<>();
         if (selection.second() != null) {
             RemovalPlan plan = createoddities$findRemovalPlan(level, selection.first(), selection.second());
             if (plan != null) {
                 blocks.addAll(plan.blocks);
                 for (BezierConnection curve : plan.curves.values()) {
-                    createoddities$addCurveHighlight(curve, curveOutlines);
+                    removalCurves.add(curve);
+                    createoddities$addCurveHighlight(curve, curveOutlines, true);
                 }
             }
         }
@@ -234,40 +236,100 @@ public final class WrenchTrackRemoval {
             BlockState state = level.getBlockState(pos);
             blockStates.add(Block.BLOCK_STATE_REGISTRY.getId(state));
         }
+        List<Integer> outlineModes = new ArrayList<>(blocks.size());
+        List<Float> innerX = new ArrayList<>(blocks.size());
+        List<Float> innerZ = new ArrayList<>(blocks.size());
+        Set<BlockPos> selectedBlocks = new HashSet<>(blocks);
+        boolean singleSelection = selection.second() == null;
+        for (BlockPos pos : blocks) {
+            if (singleSelection) {
+                outlineModes.add(0);
+                innerX.add(0.0F);
+                innerZ.add(0.0F);
+            } else if (pos.equals(selection.first()) || pos.equals(selection.second())) {
+                outlineModes.add(2);
+                Vec3 inward = createoddities$inwardDirection(pos, selection.first(), selection.second(),
+                        selectedBlocks, removalCurves);
+                innerX.add((float) inward.x);
+                innerZ.add((float) inward.z);
+            } else {
+                outlineModes.add(1);
+                innerX.add(0.0F);
+                innerZ.add(0.0F);
+            }
+        }
         PacketDistributor.sendToPlayer(player,
                 new WrenchSelectionSync(level.dimension().location(), selection.first(), selection.second(),
                         List.copyOf(blocks), List.copyOf(blockStates),
-                        createoddities$blockKeepTransverse(blocks), List.copyOf(curveOutlines)));
+                        List.copyOf(outlineModes), List.copyOf(innerX), List.copyOf(innerZ),
+                        List.copyOf(curveOutlines)));
     }
 
-    private static List<Boolean> createoddities$blockKeepTransverse(List<BlockPos> blocks) {
-        Set<BlockPos> selected = new HashSet<>(blocks);
-        List<Boolean> result = new ArrayList<>(blocks.size());
-        for (BlockPos pos : blocks) {
-            int neighbours = 0;
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = -1; dy <= 1; dy++) {
-                    for (int dz = -1; dz <= 1; dz++) {
-                        if ((dx != 0 || dy != 0 || dz != 0)
-                                && selected.contains(pos.offset(dx, dy, dz))) {
-                            neighbours++;
-                        }
+    private static Vec3 createoddities$inwardDirection(BlockPos pos, BlockPos first, BlockPos second,
+                                                       Set<BlockPos> selected, List<BezierConnection> curves) {
+        BlockPos other = pos.equals(first) ? second : first;
+        Vec3 fallback = Vec3.ZERO;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) {
+                        continue;
                     }
+                    BlockPos neighbour = pos.offset(dx, dy, dz);
+                    if (!selected.contains(neighbour)) {
+                        continue;
+                    }
+                    Vec3 dir = Vec3.atCenterOf(neighbour).subtract(Vec3.atCenterOf(pos));
+                    dir = new Vec3(dir.x, 0.0, dir.z);
+                    if (dir.lengthSqr() < 1.0E-6) {
+                        continue;
+                    }
+                    dir = dir.normalize();
+                    if (!neighbour.equals(other)) {
+                        return dir;
+                    }
+                    fallback = dir;
                 }
             }
-            result.add(neighbours <= 1);
         }
-        return List.copyOf(result);
+        if (fallback.lengthSqr() > 1.0E-6) {
+            return fallback;
+        }
+        for (BezierConnection curve : curves) {
+            if (curve.bePositions.getFirst().equals(pos)) {
+                Vec3 dir = curve.getPosition(0.03).subtract(curve.getPosition(0.0));
+                dir = new Vec3(dir.x, 0.0, dir.z);
+                if (dir.lengthSqr() > 1.0E-6) {
+                    return dir.normalize();
+                }
+            }
+            if (curve.bePositions.getSecond().equals(pos)) {
+                Vec3 dir = curve.getPosition(0.97).subtract(curve.getPosition(1.0));
+                dir = new Vec3(dir.x, 0.0, dir.z);
+                if (dir.lengthSqr() > 1.0E-6) {
+                    return dir.normalize();
+                }
+            }
+        }
+        if (other != null) {
+            Vec3 dir = Vec3.atCenterOf(other).subtract(Vec3.atCenterOf(pos));
+            dir = new Vec3(dir.x, 0.0, dir.z);
+            if (dir.lengthSqr() > 1.0E-6) {
+                return dir.normalize();
+            }
+        }
+        return Vec3.ZERO;
     }
 
     private static void createoddities$sendClear(ServerLevel level, ServerPlayer player) {
         PacketDistributor.sendToPlayer(player,
                 new WrenchSelectionSync(level.dimension().location(), null, null,
-                        List.of(), List.of(), List.of(), List.of()));
+                        List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
     }
 
     private static void createoddities$addCurveHighlight(BezierConnection curve,
-                                                         List<CurveOutlinePose> outlines) {
+                                                         List<CurveOutlinePose> outlines,
+                                                         boolean removeAllTransverse) {
         // Reproduce TrackBlockOutline.pickCurves() exactly for every curve
         // point that Create can select. The black selection box is rendered
         // from these (position, angles) pairs, so using the same LUT formula
@@ -279,7 +341,7 @@ public final class WrenchTrackRemoval {
         }
         int count = Math.min(lut.length - 2, 512);
         for (int i = 0; i < count; i++) {
-            boolean keepTransverse = i == 0 || i == count - 1;
+            boolean keepTransverse = !removeAllTransverse;
             double t0 = lut[i] * i / (float) n;
             double t1 = lut[i + 1] * (i + 1) / (float) n;
             double t2 = lut[i + 2] * (i + 2) / (float) n;
