@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 234005 bytes |
-| SHA-256 | `3705D5C271DC9C19F55DA039FEFCFB41212A672E771FBAADC3B07FD3E055B0B4` |
+| Size | 234217 bytes |
+| SHA-256 | `BB72BAA5ECE66E2D66BC6CE335D7894F425A6D8BD2E438A199D940AC970C60A3` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -25,8 +25,9 @@
 - Straight graph edges are expanded along their block axis into every physical track-block position before rendering
 - Static far tracks are baked into per-chunk VBOs; loaded chunks beyond vanilla view distance are rendered to close the seam
 - Added independent wrench continuous removal mode with red wireframe path preview, air-click and item-switch exit, weighted shortest-arc selection on loops
-- Static far chunks overlap deep inside the vanilla render distance: opaque far chunks cover from view-4 chunks onward, with a translucent fade band at view-6..view-4
-- Loaded overlap chunks are baked with the real level light and ambient occlusion so their appearance matches normal chunk-rendered tracks
+- Wrench preview now syncs block states and outlines each track block using its VoxelShape edges (Create's track outline/collision frame) instead of full-block boxes
+- All aligned track chunks are now drawn by the custom VBO whenever the DH far renderer is active; the opaque custom copy covers Create's normal chunk model everywhere instead of relying on a fade band
+- Loaded chunks are baked with real level light and ambient occlusion so the custom copy matches normal chunk-rendered tracks
 - 0.3.2 scope is now DH far-track rendering only; servo transmission deferred to 0.3.3
 
 ## 0.3.2 in-game verification (2026-12-26)

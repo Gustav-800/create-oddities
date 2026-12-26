@@ -108,109 +108,57 @@ public final class TrackGraphStraightRenderer {
         Frustum frustum = event.getFrustum();
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
-        int viewChunks = mc.options.getEffectiveRenderDistance();
-        // Start the far overlay well inside the vanilla radius. Sodium/DH and
-        // chunk culling can stop normal models before the nominal edge, so the
-        // far copy must already be opaque by then to avoid a translucent gap.
-        int fadeEnd = Math.max(1, viewChunks - 4);
-        int fadeStart = Math.max(0, fadeEnd - 2);
-        int cameraChunkX = (int) Math.floor(cameraPos.x) >> 4;
-        int cameraChunkZ = (int) Math.floor(cameraPos.z) >> 4;
-
-        List<VisibleChunk> opaque = new ArrayList<>();
-        List<VisibleChunk> fading = new ArrayList<>();
+        // Render all aligned track chunks with the custom VBO whenever the DH
+        // far renderer is active. Normal chunk models remain underneath, but
+        // the opaque custom copy now covers them everywhere, exactly like the
+        // curve renderer does for curves. This removes the normal/far seam.
+        List<ChunkMesh> visible = new ArrayList<>();
         for (ChunkMesh mesh : createoddities$cachedChunks) {
-            int chunkX = mesh.origin.getX() >> 4;
-            int chunkZ = mesh.origin.getZ() >> 4;
-            int dx = Math.abs(chunkX - cameraChunkX);
-            int dz = Math.abs(chunkZ - cameraChunkZ);
-            int chunkDistance = Math.max(dx, dz);
-            boolean loaded = createoddities$chunkLoaded(level, mesh.origin);
-            float alpha;
-            if (!loaded) {
-                alpha = 1.0F;
-            } else if (chunkDistance <= fadeStart) {
-                // Deep inside the normal render distance: Create's chunk
-                // renderer owns the model.
-                continue;
-            } else if (chunkDistance <= fadeEnd) {
-                alpha = Math.min(1.0F, (chunkDistance - fadeStart) / (float) (fadeEnd - fadeStart));
-            } else {
-                alpha = 1.0F;
-            }
             if (mesh.bounds.distanceToSqr(cameraPos) > maxDistanceSqr) {
                 continue;
             }
             if (frustum != null && !frustum.isVisible(mesh.bounds)) {
                 continue;
             }
-            if (alpha >= 0.999F) {
-                opaque.add(new VisibleChunk(mesh, 1.0F));
-            } else {
-                fading.add(new VisibleChunk(mesh, alpha));
-            }
+            visible.add(mesh);
         }
-        if (opaque.isEmpty() && fading.isEmpty()) {
+        if (visible.isEmpty()) {
             return;
         }
 
+        RenderType type = RenderType.cutoutMipped();
         Matrix4f baseModelView = new Matrix4f(event.getModelViewMatrix());
         Matrix4f projection = event.getProjectionMatrix();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
+        type.setupRenderState();
+        RenderSystem.depthMask(false);
+        // Same geometry is still drawn by Create's normal chunk renderer below;
+        // polygon offset makes the custom copy win the depth test without
+        // z-fighting or the old black artifact.
         GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
         GL11.glPolygonOffset(-1.0F, -1.0F);
-
-        // Deep overlap: opaque far chunks replace normal models once they are
-        // already well inside the normal radius. The remaining band blends the
-        // far copy in translucent so no hard edge remains.
-        if (!opaque.isEmpty()) {
-            RenderType type = RenderType.cutoutMipped();
-            type.setupRenderState();
-            RenderSystem.depthMask(false);
-            ShaderInstance shader = RenderSystem.getShader();
-            if (shader != null) {
-                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-                createoddities$drawChunks(opaque, baseModelView, projection, shader, cameraPos);
-            }
-            type.clearRenderState();
-            RenderSystem.depthMask(false);
+        ShaderInstance shader = RenderSystem.getShader();
+        if (shader != null) {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            createoddities$drawChunks(visible, baseModelView, projection, shader, cameraPos);
         }
-        if (!fading.isEmpty()) {
-            RenderType type = RenderType.translucent();
-            type.setupRenderState();
-            RenderSystem.depthMask(false);
-            ShaderInstance shader = RenderSystem.getShader();
-            if (shader != null) {
-                for (VisibleChunk visibleChunk : fading) {
-                    Matrix4f modelView = new Matrix4f(baseModelView);
-                    modelView.translate(visibleChunk.mesh.origin.getX() - (float) cameraPos.x,
-                            visibleChunk.mesh.origin.getY() - (float) cameraPos.y,
-                            visibleChunk.mesh.origin.getZ() - (float) cameraPos.z);
-                    RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, visibleChunk.alpha);
-                    visibleChunk.mesh.buffer.bind();
-                    visibleChunk.mesh.buffer.drawWithShader(modelView, projection, shader);
-                }
-                VertexBuffer.unbind();
-                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            }
-            type.clearRenderState();
-        }
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+        type.clearRenderState();
         RenderSystem.depthMask(true);
 
         long now = System.currentTimeMillis();
         if (now - createoddities$lastLogMs >= 5000L) {
             createoddities$lastLogMs = now;
             LOGGER.info("Straight far-track: chains={} blocks={} visibleChunks={} maxDistance={}",
-                    createoddities$cachedChains, createoddities$cachedBlocks, opaque.size() + fading.size(), (int) maxDistance);
+                    createoddities$cachedChains, createoddities$cachedBlocks, visible.size(), (int) maxDistance);
         }
     }
 
-    private static void createoddities$drawChunks(List<VisibleChunk> chunks, Matrix4f baseModelView,
+    private static void createoddities$drawChunks(List<ChunkMesh> chunks, Matrix4f baseModelView,
                                                   Matrix4f projection, ShaderInstance shader, Vec3 cameraPos) {
-        for (VisibleChunk visibleChunk : chunks) {
-            ChunkMesh mesh = visibleChunk.mesh;
+        for (ChunkMesh mesh : chunks) {
             Matrix4f modelView = new Matrix4f(baseModelView);
             modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
                     mesh.origin.getY() - (float) cameraPos.y,
@@ -441,9 +389,6 @@ public final class TrackGraphStraightRenderer {
     }
 
     private record StraightBlock(BlockPos position, BlockState state) {
-    }
-
-    private record VisibleChunk(ChunkMesh mesh, float alpha) {
     }
 
     private static final class ChunkMesh {

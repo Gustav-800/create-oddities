@@ -17,7 +17,7 @@ import java.util.List;
  * sends the highlighted block/curve positions for rendering.
  */
 public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, BlockPos second,
-                                  List<BlockPos> blocks, List<BlockPos> curvePoints)
+                                  List<BlockPos> blocks, List<Integer> blockStates, List<BlockPos> curvePoints)
         implements CustomPacketPayload {
     public static final Type<WrenchSelectionSync> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(CreateOddities.MODID, "wrench_selection"));
@@ -29,6 +29,7 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         writeOptionalPos(buf, payload.first);
         writeOptionalPos(buf, payload.second);
         writePosList(buf, payload.blocks);
+        writeIntList(buf, payload.blockStates);
         writePosList(buf, payload.curvePoints);
     }
 
@@ -37,8 +38,9 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         BlockPos first = readOptionalPos(buf);
         BlockPos second = readOptionalPos(buf);
         List<BlockPos> blocks = readPosList(buf);
+        List<Integer> blockStates = readIntList(buf);
         List<BlockPos> curvePoints = readPosList(buf);
-        return new WrenchSelectionSync(dimension, first, second, blocks, curvePoints);
+        return new WrenchSelectionSync(dimension, first, second, blocks, blockStates, curvePoints);
     }
 
     private static void writeOptionalPos(FriendlyByteBuf buf, BlockPos pos) {
@@ -69,6 +71,25 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
             positions.add(buf.readBlockPos());
         }
         return List.copyOf(positions);
+    }
+
+    private static void writeIntList(FriendlyByteBuf buf, List<Integer> values) {
+        buf.writeVarInt(values.size());
+        for (Integer value : values) {
+            buf.writeVarInt(value);
+        }
+    }
+
+    private static List<Integer> readIntList(FriendlyByteBuf buf) {
+        int size = buf.readVarInt();
+        if (size < 0 || size > 20000) {
+            throw new IllegalArgumentException("Invalid track state list size " + size);
+        }
+        List<Integer> values = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            values.add(buf.readVarInt());
+        }
+        return List.copyOf(values);
     }
 
     @Override
