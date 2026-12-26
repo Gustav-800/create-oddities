@@ -10,6 +10,7 @@ public final class OdditiesServerConfig {
     public static final ModConfigSpec.BooleanValue SPEED_DISPLAY_ENABLED;
     public static final ModConfigSpec.EnumValue<SpeedUnit> SPEED_UNIT;
     public static final ModConfigSpec.BooleanValue FENCE_ENCASED_SHAFT_ENABLED;
+    public static final ModConfigSpec.BooleanValue WRENCH_TRACK_REMOVAL_ENABLED;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -44,6 +45,17 @@ public final class OdditiesServerConfig {
                 )
                 .define("enabled", true);
         builder.pop();
+
+        builder.push("wrench_track_removal");
+        WRENCH_TRACK_REMOVAL_ENABLED = builder
+                .comment(
+                        "Allow selecting two aligned track blocks with Create's wrench, then sneak-right-clicking air to remove both blocks and every aligned/Bezier track between them, returning items to the inventory.",
+                        "允许手持机械动力扳手右键两段对齐轨道，再蹲下对着空气右键，拆除两段轨道以及中间的所有对齐/贝塞尔轨道，并将物品返还背包。",
+                        "Server-side and independent from Distant Horizons.",
+                        "服务端功能，与 Distant Horizons 无关。"
+                )
+                .define("enabled", true);
+        builder.pop();
         builder.pop();
 
         SPEC = builder.build();
@@ -60,6 +72,14 @@ public final class OdditiesServerConfig {
     public static boolean isFenceEncasedShaftEnabled() {
         try {
             return FENCE_ENCASED_SHAFT_ENABLED.get();
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    public static boolean isWrenchTrackRemovalEnabled() {
+        try {
+            return WRENCH_TRACK_REMOVAL_ENABLED.get();
         } catch (RuntimeException ignored) {
             return false;
         }

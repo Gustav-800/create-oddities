@@ -99,6 +99,7 @@ public final class OdditiesClientEvents {
     @SubscribeEvent
     public static void onModelsBaked(ModelEvent.BakingCompleted event) {
         TrackGraphCurveRenderer.invalidateGeometry();
+        TrackGraphStraightRenderer.invalidateGeometry();
     }
 
     @SubscribeEvent

@@ -32,7 +32,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | 版本 | 状态 | 内容 |
 | --- | --- | --- |
 | **1.0.0** | 已发布（旧名 *Create: Every Key a Gem* / *机械动力：字字珠玑*） | 打字机按键保护。客户端模组，需要 Simulated |
-| **0.3.2** | 开发中 | 安装 Distant Horizons 时，使用真实轨道模型渲染远景对齐轨道与弯道，并包含性能优化 |
+| **0.3.2** | 开发中 | 安装 Distant Horizons 时，使用真实轨道模型渲染远景对齐轨道与弯道，并包含性能优化；另有独立扳手连续拆除轨道模块 |
 | **0.3.1** | Beta（GitHub Release；CurseForge Beta，文件 ID 10604695） | 辅助铺轨预览：绿色/粉色渐变、对齐轨道数量 HUD；起点周围 3×3 区块临时加载；所有弯道统一由客户端轨道图渲染；Xaero/Create 列车地图按真实斜率绘制长轨直线 |
 | **0.3.0** | Beta（GitHub Release；CurseForge Beta，文件 ID 10448312） | 八方向 2:1 长列车轨道、批量放置、弯道/列车/站点兼容、掉落与工具标签 |
 | **0.2.2** | Beta（GitHub Release；CurseForge Beta） | 传动杆包壳栅栏/栏杆、图标/封面、构建与测试基础设施 |
@@ -135,7 +135,8 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | 配置项 | 默认 | 说明 |
 | --- | --- | --- |
 | `modules.typewriter_keyguard.enabled` | `true` | 打字机按键保护 |
-| `modules.distant_horizons_track_lod.enabled` | `true` | 安装 Distant Horizons 时启用轨道 LOD |
+| `modules.distant_horizons_track_lod.enabled` | `true` | 安装 Distant Horizons 时启用轨道远景渲染 |
+| `modules.wrench_track_removal.enabled` | `true` | 启用扳手连续拆除轨道（独立服务端功能） |
 | `modules.speed_display.enabled` | `true` | 服务端启用速度传感器单位选择 |
 | `modules.speed_display.default_unit` | `METERS_PER_SECOND` | 新放置传感器的默认单位；可选 `KILOMETERS_PER_HOUR`、`KNOTS` |
 | `modules.fence_encased_shaft.enabled` | `true` | 允许传动杆与栅栏/栏杆包壳 |

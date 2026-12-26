@@ -17,5 +17,14 @@
   "block.create_oddities.bar_encased_shaft": "栏杆包住的传动杆",
   "block.create_oddities.long_train_track": "长列车轨道",
   "item.create_oddities.long_train_track": "长列车轨道",
-  "create_oddities.track_preview.aligned": "对齐轨道：%s"
+  "create_oddities.track_preview.aligned": "对齐轨道：%s",
+  "create_oddities.config.modules.wrench_track_removal": "扳手连续拆除轨道",
+  "create_oddities.config.modules.wrench_track_removal.enabled": "启用扳手连续拆除轨道",
+  "create_oddities.wrench_track_removal.first": "已选择第一段对齐轨道",
+  "create_oddities.wrench_track_removal.second": "已选择第二段对齐轨道；蹲下并对着空气右键拆除",
+  "create_oddities.wrench_track_removal.same": "两次选择不能是同一段轨道",
+  "create_oddities.wrench_track_removal.incomplete": "请先选择两段对齐轨道",
+  "create_oddities.wrench_track_removal.no_path": "未找到两段轨道之间的连续轨道",
+  "create_oddities.wrench_track_removal.unloaded": "路径包含未加载区块，无法拆除",
+  "create_oddities.wrench_track_removal.removed": "已拆除 %s 个轨道方块并返还物品"
 }

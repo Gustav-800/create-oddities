@@ -11,6 +11,8 @@ ightSegment models and textures; broken/old DH box groups are no longer built.
 - Distant Horizons is an optional client-side dependency; the module is skipped when DH is absent or incompatible.
 - When the module is enabled, DH's native voxel LOD is told to ignore all Create `TrackBlock` entries (including Long Train Track), so aligned and curved tracks are rendered only by the custom LOD geometry.
 
+- Added an independent server-side wrench module: right-click two aligned track blocks with Create's wrench, then sneak-right-click air to remove both blocks and the aligned/Bezier track between them; items and curve/girder items are returned to the inventory. On loops the shortest physical arc is selected. Controlled by `modules.wrench_track_removal.enabled`.
+
 ### Notes
 
 - The 0.3.2 scope is the Distant Horizons far-track rendering work only. The servo transmission is deferred to 0.3.3.
