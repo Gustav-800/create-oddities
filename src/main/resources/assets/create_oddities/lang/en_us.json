@@ -27,5 +27,11 @@
   "create_oddities.wrench_track_removal.no_path": "No continuous track path found between the selected tracks",
   "create_oddities.wrench_track_removal.unloaded": "The path contains unloaded chunks and cannot be removed",
   "create_oddities.wrench_track_removal.removed": "Removed %s track blocks and returned the items",
-  "create_oddities.wrench_track_removal.exited": "Exited track removal mode"
+  "create_oddities.wrench_track_removal.exited": "Exited track removal mode",
+  "create_oddities.config.modules.distant_horizons_track_lod": "Distant Horizons Track LOD",
+  "create_oddities.config.modules.distant_horizons_track_lod.enabled": "Enable Distant Horizons Track LOD",
+  "create_oddities.config.modules.cable_blueprint": "Cable Blueprint Node Preservation",
+  "create_oddities.config.modules.cable_blueprint.enabled": "Enable Cable Blueprint Node Preservation",
+  "create_oddities.config.modules.fence_encased_shaft": "Fence Encased Shaft",
+  "create_oddities.config.modules.fence_encased_shaft.enabled": "Enable Fence Encased Shaft"
 }

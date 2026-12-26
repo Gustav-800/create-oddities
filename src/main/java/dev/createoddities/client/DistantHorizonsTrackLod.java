@@ -160,7 +160,7 @@ public final class DistantHorizonsTrackLod {
             if (DhApi.getApiMajorVersion() != 7 || DhApi.getApiMinorVersion() < 2) {
                 return;
             }
-            boolean wanted = OdditiesConfig.isDistantHorizonsTrackLodEnabled();
+            boolean wanted = true;
             boolean firstSync = !createoddities$nativeExclusionSynced
                     || createoddities$nativeExclusionWanted != wanted;
 
@@ -236,6 +236,13 @@ public final class DistantHorizonsTrackLod {
         if (level == null || player == null) {
             createoddities$clearAll();
             return;
+        }
+        if (ModList.get().isLoaded("distanthorizons")) {
+            try {
+                syncNativeTrackExclusion();
+            } catch (Throwable ignored) {
+                // DH may not be initialized yet; the client setup tick retries.
+            }
         }
         if (!OdditiesConfig.isDistantHorizonsTrackLodEnabled()) {
             createoddities$clearAll();

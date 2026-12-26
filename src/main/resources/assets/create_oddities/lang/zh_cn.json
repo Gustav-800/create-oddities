@@ -27,5 +27,11 @@
   "create_oddities.wrench_track_removal.no_path": "未找到两段轨道之间的连续轨道",
   "create_oddities.wrench_track_removal.unloaded": "路径包含未加载区块，无法拆除",
   "create_oddities.wrench_track_removal.removed": "已拆除 %s 个轨道方块并返还物品",
-  "create_oddities.wrench_track_removal.exited": "已退出轨道拆除模式"
+  "create_oddities.wrench_track_removal.exited": "已退出轨道拆除模式",
+  "create_oddities.config.modules.distant_horizons_track_lod": "远景轨道 LOD（Distant Horizons）",
+  "create_oddities.config.modules.distant_horizons_track_lod.enabled": "启用远景轨道 LOD",
+  "create_oddities.config.modules.cable_blueprint": "蓝图电线节点保留",
+  "create_oddities.config.modules.cable_blueprint.enabled": "启用蓝图电线节点保留",
+  "create_oddities.config.modules.fence_encased_shaft": "栅栏包壳传动杆",
+  "create_oddities.config.modules.fence_encased_shaft.enabled": "启用栅栏包壳传动杆"
 }

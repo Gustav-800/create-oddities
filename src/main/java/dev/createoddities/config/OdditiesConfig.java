@@ -30,7 +30,8 @@ public final class OdditiesConfig {
                 .comment(
                         "Render simplified long-distance LOD geometry for Create tracks when Distant Horizons is installed.",
                         "安装 Distant Horizons 时，为 Create 轨道渲染简化的远景 LOD 几何。",
-                        "Client-side only; requires Distant Horizons 3.3.3+."
+                        "Client-side only; requires Distant Horizons 3.3.3+.",
+                        "仅客户端生效；需要 Distant Horizons 3.3.3 或更高版本。"
                 )
                 .define("enabled", true);
         builder.pop();
