@@ -97,9 +97,6 @@ public final class TrackGraphStraightRenderer {
         if (!farActive) {
             return;
         }
-        if (DistantHorizonsTrackHook.hasRenderedThisFrame()) {
-            return;
-        }
 
         if (createoddities$geometryDirty) {
             createoddities$closeCachedMeshes();
@@ -114,9 +111,7 @@ public final class TrackGraphStraightRenderer {
         Camera camera = event.getCamera();
         Vec3 cameraPos = camera.getPosition();
         Frustum frustum = event.getFrustum();
-        double maxDistance = farActive
-                ? TrackGraphCurveRenderer.getMaximumRenderDistance(mc)
-                : Math.max(64.0, mc.options.getEffectiveRenderDistance() * 16.0 + 64.0);
+        double maxDistance = Math.max(64.0, mc.options.getEffectiveRenderDistance() * 16.0 + 64.0);
         double maxDistanceSqr = maxDistance * maxDistance;
 
         List<Mesh> visible = new ArrayList<>();
@@ -184,9 +179,12 @@ public final class TrackGraphStraightRenderer {
         }
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
+        double farThreshold = Math.max(0.0, (mc.options.getEffectiveRenderDistance() - 2) * 16.0);
+        double farThresholdSqr = farThreshold * farThreshold;
         List<Mesh> visible = new ArrayList<>();
         for (Mesh mesh : createoddities$cachedMeshes) {
-            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
+            double distance = mesh.bounds.distanceToSqr(cameraPos);
+            if (distance <= maxDistanceSqr && distance > farThresholdSqr) {
                 visible.add(mesh);
             }
         }

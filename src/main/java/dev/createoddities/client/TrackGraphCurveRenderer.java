@@ -95,9 +95,6 @@ public final class TrackGraphCurveRenderer {
                 || !ModList.get().isLoaded("distanthorizons")) {
             return;
         }
-        if (DistantHorizonsTrackHook.hasRenderedThisFrame()) {
-            return;
-        }
 
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -179,9 +176,12 @@ public final class TrackGraphCurveRenderer {
         }
         double maxDistance = getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
+        double farThreshold = Math.max(0.0, (mc.options.getEffectiveRenderDistance() - 2) * 16.0);
+        double farThresholdSqr = farThreshold * farThreshold;
         List<CurveMesh> visible = new ArrayList<>();
         for (CurveMesh mesh : createoddities$cachedCurves) {
-            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
+            double distance = mesh.bounds.distanceToSqr(cameraPos);
+            if (distance <= maxDistanceSqr && distance > farThresholdSqr) {
                 visible.add(mesh);
             }
         }
