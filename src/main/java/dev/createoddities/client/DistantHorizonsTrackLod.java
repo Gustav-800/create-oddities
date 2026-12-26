@@ -25,6 +25,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -117,6 +118,28 @@ public final class DistantHorizonsTrackLod {
             return chunks * 16.0;
         } catch (Throwable ignored) {
             return -1;
+        }
+    }
+
+    /**
+     * Whether our custom far-track renderer should run at all. No DH, a
+     * disabled module, disabled DH LOD rendering, or an unusable render
+     * distance all fall back to Create's normal rendering path.
+     */
+    public static boolean isFarRenderingEnabled() {
+        if (!ModList.get().isLoaded("distanthorizons")
+                || !OdditiesConfig.isDistantHorizonsTrackLodEnabled()) {
+            return false;
+        }
+        try {
+            if (!Boolean.TRUE.equals(DhApi.Delayed.configs.graphics()
+                    .renderingEnabled()
+                    .getValue())) {
+                return false;
+            }
+            return getLodRenderDistanceBlocks() > 0;
+        } catch (Throwable ignored) {
+            return false;
         }
     }
 

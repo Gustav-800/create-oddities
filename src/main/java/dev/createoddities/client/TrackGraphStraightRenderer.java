@@ -16,7 +16,7 @@ import net.createmod.catnip.render.SuperRenderTypeBuffer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -57,7 +57,7 @@ public final class TrackGraphStraightRenderer {
             return;
         }
         if (!ModList.get().isLoaded("distanthorizons")
-                || !OdditiesConfig.isDistantHorizonsTrackLodEnabled()) {
+                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             return;
         }
 
@@ -103,7 +103,7 @@ public final class TrackGraphStraightRenderer {
                     edge.position.getZ() - cameraPos.z);
             mc.getBlockRenderer()
                     .renderSingleBlock(edge.state, ms, buffer,
-                            LevelRenderer.getLightColor(level, edge.position), OverlayTexture.NO_OVERLAY);
+                            LightTexture.FULL_SKY, OverlayTexture.NO_OVERLAY);
             ms.popPose();
             rendered = true;
         }

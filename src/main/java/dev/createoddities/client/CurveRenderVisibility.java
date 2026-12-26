@@ -1,34 +1,23 @@
 package dev.createoddities.client;
 
 import com.simibubi.create.content.trains.track.BezierConnection;
+import net.neoforged.fml.ModList;
 
 /**
- * Create normally renders curves only from endpoint block entities, which are
- * unavailable when their chunks are unloaded and are culled beyond
- * TrackRenderer's view distance. Curve rendering is therefore unified in
- * TrackGraphCurveRenderer, using the client track graph for every curve.
+ * Delegates curve rendering to the custom far-track renderer only while the
+ * Distant Horizons LOD integration is actually active. Otherwise Create's
+ * normal primary-endpoint curve rendering is kept so disabling DH or the
+ * module does not remove curves.
  */
 public final class CurveRenderVisibility {
-    private static boolean createoddities$graphRenderActive;
-
     private CurveRenderVisibility() {
     }
 
-    /**
-     * Endpoint BlockEntities are no longer used for curve rendering. All curves
-     * are drawn from the client track graph so a curve is visible from any
-     * point along it, independent of endpoint chunks and the 192-block
-     * TrackRenderer view distance.
-     */
     public static boolean shouldRender(BezierConnection connection) {
-        return createoddities$graphRenderActive;
-    }
-
-    public static void beginGraphRender() {
-        createoddities$graphRenderActive = true;
-    }
-
-    public static void endGraphRender() {
-        createoddities$graphRenderActive = false;
+        if (ModList.get().isLoaded("distanthorizons")
+                && DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+            return false;
+        }
+        return connection.isPrimary();
     }
 }

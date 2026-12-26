@@ -15,6 +15,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
@@ -41,9 +42,10 @@ import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_TOP;
  * CurveRenderVisibility, so curves remain visible from any point along them
  * regardless of endpoint chunks or TrackRenderer's 192-block view distance.
  *
- * <p>Visibility is decided per Bezier curve, not per segment. Once any part
- * of a curve intersects the DH/vanilla render horizon the whole curve is
- * submitted, so a long curve is never cut in half at the distance boundary.</p>
+ * <p>Visibility is bounded by Distant Horizons' LOD range while the custom
+ * renderer is active. Segments beyond that horizon are skipped; this is the
+ * same horizon used by the static far-track models rather than the much
+ * shorter vanilla chunk distance.</p>
  *
  * <p>This renderer never loads chunks.</p>
  */
@@ -63,19 +65,23 @@ public final class TrackGraphCurveRenderer {
      * tracks from disappearing just before DH's terrain fade.
      */
     public static double getMaximumRenderDistance(Minecraft mc) {
-        int renderDistance = mc.options.getEffectiveRenderDistance();
-        double maxDistance = Math.max(64.0, renderDistance * 16.0 + 64.0);
-        if (ModList.get().isLoaded("distanthorizons")) {
+        if (ModList.get().isLoaded("distanthorizons")
+                && DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             double lodDistance = DistantHorizonsTrackLod.getLodRenderDistanceBlocks();
             if (lodDistance > 0) {
-                maxDistance = Math.max(maxDistance, lodDistance + 64.0);
+                return lodDistance;
             }
         }
-        return maxDistance;
+        int renderDistance = mc.options.getEffectiveRenderDistance();
+        return Math.max(64.0, renderDistance * 16.0 + 64.0);
     }
 
     public static void render(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            return;
+        }
+        if (!ModList.get().isLoaded("distanthorizons")
+                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             return;
         }
 
@@ -111,7 +117,7 @@ public final class TrackGraphCurveRenderer {
             ms.pushPose();
             ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
                     origin.getZ() - cameraPos.z);
-            int visibleSegments = renderAllSegments(level, curve, ms, vb);
+            int visibleSegments = renderSegmentsWithin(level, curve, ms, vb, cameraPos, maxDistanceSqr);
             rendered |= visibleSegments > 0;
             createoddities$logCulling(curve, visibleSegments);
             ms.popPose();
@@ -122,8 +128,9 @@ public final class TrackGraphCurveRenderer {
         }
     }
 
-    public static int renderAllSegments(Level level, BezierConnection curve, PoseStack ms,
-                                        VertexConsumer vb) {
+    public static int renderSegmentsWithin(Level level, BezierConnection curve, PoseStack ms,
+                                           VertexConsumer vb, Vec3 cameraPos,
+                                           double maxDistanceSqr) {
         BlockPos origin = curve.bePositions.getFirst();
         BlockState air = Blocks.AIR.defaultBlockState();
         TrackMaterial.TrackModelHolder modelHolder = curve.getMaterial()
@@ -133,7 +140,10 @@ public final class TrackGraphCurveRenderer {
         BezierConnection.SegmentAngles segments = curve.getBakedSegments();
         for (int i = 1; i < segments.length; i++) {
             BlockPos lightPosition = segments.lightPosition[i].offset(origin);
-            int light = LevelRenderer.getLightColor(level, lightPosition);
+            if (!createoddities$withinRange(lightPosition, cameraPos, maxDistanceSqr)) {
+                continue;
+            }
+            int light = createoddities$light(level, lightPosition);
             CachedBuffers.partial(modelHolder.tie(), air)
                     .mulPose(segments.tieTransform[i].pose())
                     .mulNormal(segments.tieTransform[i].normal())
@@ -155,7 +165,10 @@ public final class TrackGraphCurveRenderer {
             BezierConnection.GirderAngles girders = curve.getBakedGirders();
             for (int i = 1; i < girders.length; i++) {
                 BlockPos lightPosition = girders.lightPosition[i].offset(origin);
-                int light = LevelRenderer.getLightColor(level, lightPosition);
+                if (!createoddities$withinRange(lightPosition, cameraPos, maxDistanceSqr)) {
+                    continue;
+                }
+                int light = createoddities$light(level, lightPosition);
                 for (boolean first : Iterate.trueAndFalse) {
                     PoseStack.Pose beamTransform = girders.beams[i].get(first);
                     CachedBuffers.partial(GIRDER_SEGMENT_MIDDLE, air)
@@ -177,6 +190,22 @@ public final class TrackGraphCurveRenderer {
             }
         }
         return visibleSegments;
+    }
+
+    private static boolean createoddities$withinRange(BlockPos position, Vec3 cameraPos, double maxDistanceSqr) {
+        double dx = position.getX() + 0.5 - cameraPos.x;
+        double dy = position.getY() + 0.5 - cameraPos.y;
+        double dz = position.getZ() + 0.5 - cameraPos.z;
+        return dx * dx + dy * dy + dz * dz <= maxDistanceSqr;
+    }
+
+    private static int createoddities$light(Level level, BlockPos position) {
+        if (level instanceof ClientLevel clientLevel
+                && clientLevel.getChunkSource()
+                        .getChunkNow(position.getX() >> 4, position.getZ() >> 4) == null) {
+            return LightTexture.FULL_SKY;
+        }
+        return LevelRenderer.getLightColor(level, position);
     }
 
     private static void createoddities$logCulling(BezierConnection curve, int visibleSegments) {

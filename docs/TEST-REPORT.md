@@ -5,14 +5,15 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 188050 bytes |
-| SHA-256 | `7767FA2307A49903ADCF4FDAEB6368A13C749D8DF261C6ABE43D3375FBF622F5` |
+| Size | 188868 bytes |
+| SHA-256 | `277056BFF8753551EF313421897489F4AA16BF4B7BABB72D46CCD7F296DA04B2` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
 - Static far tracks now render their real block models (straight, 45-degree diagonal, long 2:1 and slope); far culling follows DH render distance and uses the track block midpoint for chunk ownership
 - Old DH box LOD builder no longer runs; `DistantHorizonsTrackLod` only keeps the native-track exclusion logic
-- Curve renderer decides visibility per whole Bezier and submits all segments once the curve intersects the render horizon
+- Far rendering is now gated by DH availability, module config, DH LOD rendering enabled and a valid DH render distance
+- Far static tracks and curve segments are bounded by DH render distance; unloaded models use full-sky lighting
 
 ## 0.3.2 in-game verification (2026-12-26)
 

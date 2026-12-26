@@ -103,10 +103,11 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 - 配置：`modules.distant_horizons_track_lod.enabled`（默认启用）
 - 可选依赖：仅 `DistantHorizonsApi 7.2.0` 编译时依赖；DH 本体不打包
 - 数据源：客户端 `CreateClient.RAILWAYS` 轨道图（直轨与 `BezierConnection` 弯道）
-- 弯道：按整条贝塞尔曲线判断视距；只要曲线任一部分进入 DH/原版视距，就提交整条曲线的全部段，避免曲线在边界被截断；使用 Create 的 `tie`/`leftSegment`/`rightSegment` 原版模型与纹理
+- 弯道：沿贝塞尔曲线分段渲染，段距离以 DH LOD 范围为界；使用 Create 的 `tie`/`leftSegment`/`rightSegment` 原版模型与纹理
 - 渲染阶段：自定义弯道和直轨都在 AFTER_LEVEL 绘制，确保晚于 DH 在 translucent/tripwire 区块层中的渐变合成
 - 静态轨道：未加载区块中的直轨、45° 斜轨、2:1 长轨和坡道使用对应的真实 `BlockState` 模型渲染，不再生成 DH 盒子
-- 裁剪距离：优先采用 DH 的 `chunkRenderDistance * 16 + 64`，不再受原版视距截断
+- 裁剪距离：严格采用 DH 的 `chunkRenderDistance * 16`，不再受原版视距截断
+- 启用条件：仅当 DH 已安装、本模块配置启用、DH LOD 渲染启用且渲染距离有效时启用；否则恢复 Create 原生主端点曲线渲染
 - 区块边界：按轨道方块中心所在区块判断，避免长轨在区块边界被整段截断
 - 原生去重：DH 存在且本模块启用时，将全部 `TrackBlock`（包括长轨）加入 DH 渲染期忽略方块列表，并清除 DH 渲染缓存；配置关闭时恢复
 - 旧版 92,068 盒子的 DH 盒子 LOD 已停用，代码保留为历史回退参考
