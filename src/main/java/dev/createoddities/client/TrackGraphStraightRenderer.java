@@ -290,7 +290,8 @@ public final class TrackGraphStraightRenderer {
                     Block materialBlock = edge.getTrackMaterial().getBlock();
                     boolean longTrack = materialBlock instanceof LongTrainTrackBlock;
                     if (!longTrack) {
-                        List<Mesh> chainMeshes = createoddities$bakeChain(level, start, end, edge);
+                        List<Mesh> chainMeshes = createoddities$bakeChain(level, start, end, edge,
+                                node.getNormal(), other.getNormal());
                         meshes.addAll(chainMeshes);
                     }
 
@@ -338,24 +339,22 @@ public final class TrackGraphStraightRenderer {
      * renderer's own partial models. The normal and tangent are chosen so the
      * generated segment is a straight track, not a curved one.
      */
-    private static List<Mesh> createoddities$bakeChain(ClientLevel level, Vec3 start, Vec3 end, TrackEdge edge) {
+    private static List<Mesh> createoddities$bakeChain(ClientLevel level, Vec3 start, Vec3 end, TrackEdge edge,
+                                                         Vec3 startNormal, Vec3 endNormal) {
         Vec3 delta = end.subtract(start);
         double length = delta.length();
         if (length < 1.0E-4) {
             return List.of();
         }
         Vec3 direction = delta.scale(1.0 / length);
-        Vec3 normal = new Vec3(0, 1, 0);
-        if (Math.abs(normal.dot(direction)) > 0.99) {
-            normal = new Vec3(0, 0, 1);
-        }
-        normal = normal.subtract(direction.scale(normal.dot(direction))).normalize();
+        Vec3 normalA = createoddities$edgeNormal(startNormal, direction);
+        Vec3 normalB = createoddities$edgeNormal(endNormal, direction.scale(-1));
         BlockPos origin = BlockPos.containing(start);
         BezierConnection connection = new BezierConnection(
                 Couple.create(origin, BlockPos.containing(end)),
                 Couple.create(start, end),
                 Couple.create(direction, direction.scale(-1)),
-                Couple.create(normal, normal),
+                Couple.create(normalA, normalB),
                 true, false, edge.getTrackMaterial());
 
         BlockState air = Blocks.AIR.defaultBlockState();
@@ -400,6 +399,21 @@ public final class TrackGraphStraightRenderer {
                     buffer));
         }
         return meshes;
+    }
+
+    private static Vec3 createoddities$edgeNormal(Vec3 candidate, Vec3 direction) {
+        Vec3 normal = candidate == null ? Vec3.ZERO : candidate;
+        if (normal.lengthSqr() < 1.0E-6) {
+            normal = new Vec3(0, 1, 0);
+        }
+        if (Math.abs(normal.dot(direction)) > 0.99) {
+            normal = new Vec3(0, 0, 1);
+        }
+        normal = normal.subtract(direction.scale(normal.dot(direction)));
+        if (normal.lengthSqr() < 1.0E-6) {
+            normal = new Vec3(0, 1, 0).subtract(direction.scale(direction.y));
+        }
+        return normal.normalize();
     }
 
     private static AABB createoddities$groupBounds(BlockPos origin, BlockPos[] positions, List<Integer> indices) {
