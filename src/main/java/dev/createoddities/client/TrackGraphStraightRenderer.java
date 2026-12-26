@@ -383,22 +383,24 @@ public final class TrackGraphStraightRenderer {
         RenderType type = RenderType.cutoutMipped();
         for (Map.Entry<ChunkPos, List<Integer>> group : groups.entrySet()) {
             BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-            ShadedVertexConsumer shaded = new ShadedVertexConsumer(builder);
             PoseStack ms = new PoseStack();
             for (int i : group.getValue()) {
                 int light = createoddities$light(level, segments.lightPosition[i].offset(origin));
+                TrackVertexDiagnostic.logLightOnce("aligned.tie", light);
                 CachedBuffers.partial(holder.tie(), air)
                         .mulPose(segments.tieTransform[i].pose())
                         .mulNormal(segments.tieTransform[i].normal())
                         .light(light)
-                        .renderInto(ms, shaded);
+                        .renderInto(ms, new TrackVertexDiagnostic(builder, "aligned.tie"));
                 for (boolean first : Iterate.trueAndFalse) {
                     PoseStack.Pose transform = segments.railTransforms[i].get(first);
+                    String model = first ? "aligned.left" : "aligned.right";
+                    TrackVertexDiagnostic.logLightOnce(model, light);
                     CachedBuffers.partial(first ? holder.leftSegment() : holder.rightSegment(), air)
                             .mulPose(transform.pose())
                             .mulNormal(transform.normal())
                             .light(light)
-                            .renderInto(ms, shaded);
+                            .renderInto(ms, new TrackVertexDiagnostic(builder, model));
                 }
             }
             MeshData mesh = builder.build();

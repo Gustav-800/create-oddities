@@ -312,23 +312,25 @@ public final class TrackGraphCurveRenderer {
             }
             for (Map.Entry<ChunkPos, List<Integer>> group : railGroups.entrySet()) {
                 BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-                ShadedVertexConsumer shaded = new ShadedVertexConsumer(builder);
                 PoseStack ms = new PoseStack();
                 for (int i : group.getValue()) {
                     BlockPos lightPosition = segments.lightPosition[i].offset(origin);
                     int light = createoddities$light(level, lightPosition);
+                    TrackVertexDiagnostic.logLightOnce("curve.tie", light);
                     CachedBuffers.partial(modelHolder.tie(), air)
                             .mulPose(segments.tieTransform[i].pose())
                             .mulNormal(segments.tieTransform[i].normal())
                             .light(light)
-                            .renderInto(ms, shaded);
+                            .renderInto(ms, new TrackVertexDiagnostic(builder, "curve.tie"));
                     for (boolean first : Iterate.trueAndFalse) {
                         PoseStack.Pose transform = segments.railTransforms[i].get(first);
+                        String model = first ? "curve.left" : "curve.right";
+                        TrackVertexDiagnostic.logLightOnce(model, light);
                         CachedBuffers.partial(first ? modelHolder.leftSegment() : modelHolder.rightSegment(), air)
                                 .mulPose(transform.pose())
                                 .mulNormal(transform.normal())
                                 .light(light)
-                                .renderInto(ms, shaded);
+                                .renderInto(ms, new TrackVertexDiagnostic(builder, model));
                     }
                 }
                 MeshData mesh = builder.build();
@@ -353,24 +355,26 @@ public final class TrackGraphCurveRenderer {
                 }
                 for (Map.Entry<ChunkPos, List<Integer>> group : girderGroups.entrySet()) {
                     BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-                    ShadedVertexConsumer shaded = new ShadedVertexConsumer(builder);
                     PoseStack ms = new PoseStack();
                     for (int i : group.getValue()) {
                         int light = createoddities$light(level, girders.lightPosition[i].offset(origin));
                         for (boolean first : Iterate.trueAndFalse) {
                             PoseStack.Pose beamTransform = girders.beams[i].get(first);
+                            TrackVertexDiagnostic.logLightOnce("curve.girder.middle", light);
                             CachedBuffers.partial(GIRDER_SEGMENT_MIDDLE, air)
                                     .mulPose(beamTransform.pose())
                                     .mulNormal(beamTransform.normal())
                                     .light(light)
-                                    .renderInto(ms, shaded);
+                                    .renderInto(ms, new TrackVertexDiagnostic(builder, "curve.girder.middle"));
                             for (boolean top : Iterate.trueAndFalse) {
                                 PoseStack.Pose beamCapTransform = girders.beamCaps[i].get(top).get(first);
+                                String model = top ? "curve.girder.top" : "curve.girder.bottom";
+                                TrackVertexDiagnostic.logLightOnce(model, light);
                                 CachedBuffers.partial(top ? GIRDER_SEGMENT_TOP : GIRDER_SEGMENT_BOTTOM, air)
                                         .mulPose(beamCapTransform.pose())
                                         .mulNormal(beamCapTransform.normal())
                                         .light(light)
-                                        .renderInto(ms, shaded);
+                                        .renderInto(ms, new TrackVertexDiagnostic(builder, model));
                             }
                         }
                     }

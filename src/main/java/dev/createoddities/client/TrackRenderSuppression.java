@@ -23,7 +23,7 @@ public final class TrackRenderSuppression {
     public static boolean shouldHide(BlockState state) {
         boolean hide = state.getBlock() instanceof TrackBlock && BAKE_BYPASS.get() <= 0
                 && farActive;
-        if (state.getBlock() instanceof TrackBlock && BAKE_BYPASS.get() <= 0
+        if (state.getBlock() instanceof TrackBlock && BAKE_BYPASS.get() <= 0 && farActive
                 && DIAG_LOGGED.incrementAndGet() <= 12) {
             DIAG_LOGGER.info("Track suppression diag: block={} farActive={} hide={} thread={}",
                     state.getBlock(), farActive, hide, Thread.currentThread().getName());
