@@ -53,6 +53,7 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
             buf.writeFloat(pose.angleX());
             buf.writeFloat(pose.angleY());
             buf.writeBoolean(pose.keepTransverse());
+            buf.writeVarInt(pose.curveGroup());
         }
     }
 
@@ -87,7 +88,7 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
         for (int i = 0; i < boxCount; i++) {
             curveOutlines.add(new CurveOutlinePose(
                     buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readFloat(), buf.readBoolean()));
+                    buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readVarInt()));
         }
         return new WrenchSelectionSync(dimension, first, second, blocks, blockStates,
                 blockOutlineModes, List.copyOf(blockInnerX), List.copyOf(blockInnerZ),

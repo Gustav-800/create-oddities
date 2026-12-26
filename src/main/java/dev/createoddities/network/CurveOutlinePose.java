@@ -6,5 +6,5 @@ package dev.createoddities.network;
  * TrackRenderer.getModelAngles(normal, tangent).
  */
 public record CurveOutlinePose(float x, float y, float z, float angleX, float angleY,
-                               boolean keepTransverse) {
+                               boolean keepTransverse, int curveGroup) {
 }

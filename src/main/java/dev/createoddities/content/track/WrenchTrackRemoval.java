@@ -219,9 +219,10 @@ public final class WrenchTrackRemoval {
             RemovalPlan plan = createoddities$findRemovalPlan(level, selection.first(), selection.second());
             if (plan != null) {
                 blocks.addAll(plan.blocks);
+                int curveGroup = 0;
                 for (BezierConnection curve : plan.curves.values()) {
                     removalCurves.add(curve);
-                    createoddities$addCurveHighlight(curve, curveOutlines, true);
+                    createoddities$addCurveHighlight(curve, curveOutlines, true, curveGroup++);
                 }
             }
         }
@@ -268,6 +269,27 @@ public final class WrenchTrackRemoval {
     private static Vec3 createoddities$inwardDirection(BlockPos pos, BlockPos first, BlockPos second,
                                                        Set<BlockPos> selected, List<BezierConnection> curves) {
         BlockPos other = pos.equals(first) ? second : first;
+        // If the selected block is an endpoint of a curve that is part of the
+        // removal path, that curve tangent is authoritative. Neighbouring
+        // blocks can belong to a different branch/type at a junction.
+        for (BezierConnection curve : curves) {
+            if (curve.bePositions.getFirst().equals(pos)) {
+                Vec3 dir = curve.getPosition(Math.min(0.05, 1.0 / Math.max(8, curve.getSegmentCount())))
+                        .subtract(curve.getPosition(0.0));
+                dir = new Vec3(dir.x, 0.0, dir.z);
+                if (dir.lengthSqr() > 1.0E-8) {
+                    return dir.normalize();
+                }
+            }
+            if (curve.bePositions.getSecond().equals(pos)) {
+                Vec3 dir = curve.getPosition(Math.max(0.95, 1.0 - 1.0 / Math.max(8, curve.getSegmentCount())))
+                        .subtract(curve.getPosition(1.0));
+                dir = new Vec3(dir.x, 0.0, dir.z);
+                if (dir.lengthSqr() > 1.0E-8) {
+                    return dir.normalize();
+                }
+            }
+        }
         Vec3 fallback = Vec3.ZERO;
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
@@ -295,22 +317,6 @@ public final class WrenchTrackRemoval {
         if (fallback.lengthSqr() > 1.0E-6) {
             return fallback;
         }
-        for (BezierConnection curve : curves) {
-            if (curve.bePositions.getFirst().equals(pos)) {
-                Vec3 dir = curve.getPosition(0.03).subtract(curve.getPosition(0.0));
-                dir = new Vec3(dir.x, 0.0, dir.z);
-                if (dir.lengthSqr() > 1.0E-6) {
-                    return dir.normalize();
-                }
-            }
-            if (curve.bePositions.getSecond().equals(pos)) {
-                Vec3 dir = curve.getPosition(0.97).subtract(curve.getPosition(1.0));
-                dir = new Vec3(dir.x, 0.0, dir.z);
-                if (dir.lengthSqr() > 1.0E-6) {
-                    return dir.normalize();
-                }
-            }
-        }
         if (other != null) {
             Vec3 dir = Vec3.atCenterOf(other).subtract(Vec3.atCenterOf(pos));
             dir = new Vec3(dir.x, 0.0, dir.z);
@@ -329,7 +335,7 @@ public final class WrenchTrackRemoval {
 
     private static void createoddities$addCurveHighlight(BezierConnection curve,
                                                          List<CurveOutlinePose> outlines,
-                                                         boolean removeAllTransverse) {
+                                                         boolean removeAllTransverse, int curveGroup) {
         // Reproduce TrackBlockOutline.pickCurves() exactly for every curve
         // point that Create can select. The black selection box is rendered
         // from these (position, angles) pairs, so using the same LUT formula
@@ -352,7 +358,7 @@ public final class WrenchTrackRemoval {
             Vec3 angles = TrackRenderer.getModelAngles(curve.getNormal(t1), delta);
             outlines.add(new CurveOutlinePose(
                     (float) position.x, (float) position.y, (float) position.z,
-                    (float) angles.x, (float) angles.y, keepTransverse));
+                    (float) angles.x, (float) angles.y, keepTransverse, curveGroup));
         }
     }
 

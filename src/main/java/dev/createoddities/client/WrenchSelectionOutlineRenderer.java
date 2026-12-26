@@ -40,6 +40,7 @@ import com.mojang.math.Axis;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -51,6 +52,7 @@ public final class WrenchSelectionOutlineRenderer {
     private static final PoseStack IDENTITY_STACK = new PoseStack();
     private static final PoseStack.Pose IDENTITY_POSE = IDENTITY_STACK.last();
     private static final VoxelShape CURVE_TRACK_SHAPE = AllShapes.TRACK_ORTHO.get(Direction.SOUTH);
+    private static final List<float[]> CURVE_LONGITUDINAL_EDGES = collectCurveLongitudinalEdges();
 
     private WrenchSelectionOutlineRenderer() {
     }
@@ -139,12 +141,33 @@ public final class WrenchSelectionOutlineRenderer {
         }
     }
 
+    private static List<float[]> collectCurveLongitudinalEdges() {
+        List<float[]> edges = new ArrayList<>();
+        CURVE_TRACK_SHAPE.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
+            double dx = Math.abs(x2 - x1);
+            double dy = Math.abs(y2 - y1);
+            double dz = Math.abs(z2 - z1);
+            if (dz > 1.0E-6 && dz >= dx && dz >= dy) {
+                if (z1 <= z2) {
+                    edges.add(new float[]{(float) x1, (float) y1, (float) z1,
+                            (float) x2, (float) y2, (float) z2});
+                } else {
+                    edges.add(new float[]{(float) x2, (float) y2, (float) z2,
+                            (float) x1, (float) y1, (float) z1});
+                }
+            }
+        });
+        return edges;
+    }
+
     private static void renderCurveOutlines(PoseStack ms, VertexConsumer quads,
                                             List<CurveOutlinePose> outlines) {
         // Matches Create's TrackBlockOutline.drawCurveSelection transform:
         // the black selection shape is TRACK_ORTHO rotated by the curve point's
         // model angles. Draw the same shape as a red, world-thick outline at
         // each sampled point along the curve.
+        List<Vector3f> previousForward = null;
+        int previousGroup = Integer.MIN_VALUE;
         for (CurveOutlinePose outline : outlines) {
             ms.pushPose();
             ms.translate(outline.x(), outline.y() + 0.125 + 1.0 / 16.0, outline.z());
@@ -153,6 +176,23 @@ public final class WrenchSelectionOutlineRenderer {
             ms.translate(-0.5, -0.125, -0.5);
             renderShapeLocal(ms, quads, CURVE_TRACK_SHAPE, outline.keepTransverse() ? 0 : 1,
                     false, 0.0F, 0.0F, 0.0, 0.0);
+            // Bridge the matching longitudinal edges of consecutive frames in
+            // the same curve. Sharp bends otherwise show small breaks between
+            // adjacent oriented boxes.
+            Matrix4f poseMatrix = new Matrix4f(ms.last().pose());
+            List<Vector3f> currentForward = new ArrayList<>(CURVE_LONGITUDINAL_EDGES.size());
+            for (int i = 0; i < CURVE_LONGITUDINAL_EDGES.size(); i++) {
+                float[] edge = CURVE_LONGITUDINAL_EDGES.get(i);
+                Vector3f back = poseMatrix.transformPosition(edge[0], edge[1], edge[2], new Vector3f());
+                Vector3f forward = poseMatrix.transformPosition(edge[3], edge[4], edge[5], new Vector3f());
+                if (previousForward != null && outline.curveGroup() == previousGroup
+                        && i < previousForward.size()) {
+                    drawThickLine(quads, previousForward.get(i), back);
+                }
+                currentForward.add(forward);
+            }
+            previousForward = currentForward;
+            previousGroup = outline.curveGroup();
             ms.popPose();
         }
     }
@@ -202,16 +242,22 @@ public final class WrenchSelectionOutlineRenderer {
         Matrix4f transform = ms.last().pose();
         shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
             double dx = Math.abs(x2 - x1);
+            double dy = Math.abs(y2 - y1);
             double dz = Math.abs(z2 - z1);
             double along = longitudinalIsX ? dx : dz;
             double cross = longitudinalIsX ? dz : dx;
-            boolean transverse = cross > along && cross > 1.0E-6;
-            if (transverse && transverseMode == 1) {
+            boolean longitudinal = along > 1.0E-6 && along >= cross && along >= dy;
+            boolean nonLongitudinal = !longitudinal;
+            // Mode 1: interior runs drop every crossbar and vertical segment,
+            // keeping only beams along the track. Mode 2: selected endpoint
+            // blocks additionally drop the inner-facing crossbar/vertical
+            // segments on the side toward the path interior.
+            if (nonLongitudinal && transverseMode == 1) {
                 return;
             }
             Vector3f a = transform.transformPosition((float) x1, (float) y1, (float) z1, new Vector3f());
             Vector3f b = transform.transformPosition((float) x2, (float) y2, (float) z2, new Vector3f());
-            if (transverse && transverseMode == 2) {
+            if (nonLongitudinal && transverseMode == 2) {
                 float midX = (a.x + b.x) * 0.5F - (float) centerX;
                 float midZ = (a.z + b.z) * 0.5F - (float) centerZ;
                 if (midX * innerX + midZ * innerZ > 0.0F) {
