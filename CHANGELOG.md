@@ -12,6 +12,7 @@
 ### Notes
 
 - The 0.3.2 servo transmission is still in development; DH track LOD is implemented first and will be merged into the same 0.3.2 release.
+- Performance work for 0.3.2: the client track-graph curve renderer now submits only visible curve segments, and DH track LOD density/cache work is tracked as part of the same release.
 
 ## 0.3.1 — 2026-12-26
 

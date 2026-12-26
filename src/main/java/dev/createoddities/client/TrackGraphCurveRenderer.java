@@ -2,19 +2,25 @@ package dev.createoddities.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.simibubi.create.AllPartialModels;
 import com.simibubi.create.CreateClient;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import com.simibubi.create.content.trains.track.BezierConnection;
-import com.simibubi.create.content.trains.track.TrackRenderer;
+import com.simibubi.create.content.trains.track.TrackMaterial;
+import net.createmod.catnip.data.Iterate;
+import net.createmod.catnip.render.CachedBuffers;
 import net.createmod.catnip.render.DefaultSuperRenderTypeBuffer;
 import net.createmod.catnip.render.SuperRenderTypeBuffer;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -22,11 +28,20 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_BOTTOM;
+import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_MIDDLE;
+import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_TOP;
+
 /**
  * Unified client renderer for placed Bezier curves, driven by the already
  * synced client track graph. Create's endpoint renderers are disabled through
  * CurveRenderVisibility, so curves remain visible from any point along them
  * regardless of endpoint chunks or TrackRenderer's 192-block view distance.
+ *
+ * <p>The curve is rendered segment-by-segment and segments outside the
+ * camera's render distance are skipped. This keeps a 1000-block curve from
+ * submitting its entire 2000-segment mesh every frame while the player stands
+ * in the middle of it.</p>
  *
  * <p>This renderer never loads chunks.</p>
  */
@@ -65,30 +80,97 @@ public final class TrackGraphCurveRenderer {
         VertexConsumer vb = buffer.getBuffer(RenderType.cutoutMipped());
         boolean rendered = false;
 
-        CurveRenderVisibility.beginGraphRender();
-        try {
-            for (BezierConnection curve : createoddities$cachedCurves) {
-                AABB bounds = curve.getBounds();
-                if (bounds.inflate(2.0)
-                        .distanceToSqr(cameraPos) > maxDistanceSqr) {
-                    continue;
-                }
-
-                BlockPos origin = curve.bePositions.getFirst();
-                ms.pushPose();
-                ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
-                        origin.getZ() - cameraPos.z);
-                TrackRenderer.renderBezierTurn(level, curve, ms, vb);
-                ms.popPose();
-                rendered = true;
+        for (BezierConnection curve : createoddities$cachedCurves) {
+            AABB bounds = curve.getBounds();
+            if (bounds.inflate(2.0)
+                    .distanceToSqr(cameraPos) > maxDistanceSqr) {
+                continue;
             }
-        } finally {
-            CurveRenderVisibility.endGraphRender();
+
+            BlockPos origin = curve.bePositions.getFirst();
+            ms.pushPose();
+            ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
+                    origin.getZ() - cameraPos.z);
+            rendered |= createoddities$renderVisibleSegments(level, curve, ms, vb, cameraPos, maxDistanceSqr);
+            ms.popPose();
         }
 
         if (rendered) {
             buffer.draw();
         }
+    }
+
+    private static boolean createoddities$renderVisibleSegments(Level level, BezierConnection curve, PoseStack ms,
+                                                                 VertexConsumer vb, Vec3 cameraPos,
+                                                                 double maxDistanceSqr) {
+        BlockPos origin = curve.bePositions.getFirst();
+        BlockState air = Blocks.AIR.defaultBlockState();
+        TrackMaterial.TrackModelHolder modelHolder = curve.getMaterial()
+                .getModelHolder();
+        boolean rendered = false;
+
+        BezierConnection.SegmentAngles segments = curve.getBakedSegments();
+        for (int i = 1; i < segments.length; i++) {
+            BlockPos lightPosition = segments.lightPosition[i].offset(origin);
+            if (!createoddities$withinRange(lightPosition, cameraPos, maxDistanceSqr)) {
+                continue;
+            }
+
+            int light = LevelRenderer.getLightColor(level, lightPosition);
+            CachedBuffers.partial(modelHolder.tie(), air)
+                    .mulPose(segments.tieTransform[i].pose())
+                    .mulNormal(segments.tieTransform[i].normal())
+                    .light(light)
+                    .renderInto(ms, vb);
+
+            for (boolean first : Iterate.trueAndFalse) {
+                PoseStack.Pose transform = segments.railTransforms[i].get(first);
+                CachedBuffers.partial(first ? modelHolder.leftSegment() : modelHolder.rightSegment(), air)
+                        .mulPose(transform.pose())
+                        .mulNormal(transform.normal())
+                        .light(light)
+                        .renderInto(ms, vb);
+            }
+            rendered = true;
+        }
+
+        if (curve.hasGirder) {
+            BezierConnection.GirderAngles girders = curve.getBakedGirders();
+            for (int i = 1; i < girders.length; i++) {
+                BlockPos lightPosition = girders.lightPosition[i].offset(origin);
+                if (!createoddities$withinRange(lightPosition, cameraPos, maxDistanceSqr)) {
+                    continue;
+                }
+
+                int light = LevelRenderer.getLightColor(level, lightPosition);
+                for (boolean first : Iterate.trueAndFalse) {
+                    PoseStack.Pose beamTransform = girders.beams[i].get(first);
+                    CachedBuffers.partial(GIRDER_SEGMENT_MIDDLE, air)
+                            .mulPose(beamTransform.pose())
+                            .mulNormal(beamTransform.normal())
+                            .light(light)
+                            .renderInto(ms, vb);
+
+                    for (boolean top : Iterate.trueAndFalse) {
+                        PoseStack.Pose beamCapTransform = girders.beamCaps[i].get(top).get(first);
+                        CachedBuffers.partial(top ? GIRDER_SEGMENT_TOP : GIRDER_SEGMENT_BOTTOM, air)
+                                .mulPose(beamCapTransform.pose())
+                                .mulNormal(beamCapTransform.normal())
+                                .light(light)
+                                .renderInto(ms, vb);
+                    }
+                }
+                rendered = true;
+            }
+        }
+        return rendered;
+    }
+
+    private static boolean createoddities$withinRange(BlockPos position, Vec3 cameraPos, double maxDistanceSqr) {
+        double dx = position.getX() + 0.5 - cameraPos.x;
+        double dy = position.getY() + 0.5 - cameraPos.y;
+        double dz = position.getZ() + 0.5 - cameraPos.z;
+        return dx * dx + dy * dy + dz * dz <= maxDistanceSqr;
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
@@ -107,5 +189,4 @@ public final class TrackGraphCurveRenderer {
         }
         createoddities$cachedCurves = curves;
     }
-
 }

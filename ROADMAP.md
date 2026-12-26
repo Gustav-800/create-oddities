@@ -109,6 +109,7 @@
 - 使用 Distant Horizons 自定义 LOD 渲染对象（盒子组）显示远处的 Create 轨道
 - 覆盖对齐长轨的 2:1 直线，以及由客户端轨道图 `BezierConnection` 生成的弯道
 - 不放置代理方块、不额外加载区块；DH 未安装时自动跳过
+- 性能优化作为 0.3.2 配套内容：弯道渲染仅提交相机附近的分段；长弯道的 DH LOD 盒子和渐变更新需要控制开销，随 LOD 一同发布
 - 详细技术方案见 [docs/DH-TRACK-LOD-PLAN.md](docs/DH-TRACK-LOD-PLAN.md)
 
 DH 轨道 LOD 完成后继续伺服传动箱：
