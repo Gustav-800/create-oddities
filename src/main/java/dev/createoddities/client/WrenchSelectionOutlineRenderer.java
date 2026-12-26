@@ -75,8 +75,8 @@ public final class WrenchSelectionOutlineRenderer {
         PoseStack ms = event.getPoseStack();
         Vec3 camera = event.getCamera().getPosition();
         MultiBufferSource.BufferSource buffer = mc.renderBuffers().bufferSource();
-        // World-space thick ribbons: each edge is drawn as a camera-facing
-        // quad exactly 1/16 block wide, independent of glLineWidth limits.
+        // Actual world-space geometry: every outline edge is a square prism
+        // with a 1/16 x 1/16 block cross-section and six faces.
         VertexConsumer lines = buffer.getBuffer(RenderType.debugQuads());
 
         ms.pushPose();
@@ -108,7 +108,9 @@ public final class WrenchSelectionOutlineRenderer {
 
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
         buffer.endBatch(RenderType.debugQuads());
+        RenderSystem.enableCull();
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
     }
@@ -189,9 +191,10 @@ public final class WrenchSelectionOutlineRenderer {
     }
 
     /**
-     * Draws a camera-facing ribbon of world-space width 1/16 block. Vertices
-     * are already camera-relative because the caller translated the PoseStack
-     * by -camera, so the view vector from the midpoint is simply -midpoint.
+     * Draws one outline edge as a real 3D square prism of 1/16 x 1/16 block
+     * cross-section (the requested one in-world pixel). The prism is built in
+     * camera-relative world space, independent of view direction, so it looks
+     * the same at all angles and remains visible from both sides.
      */
     private static void drawThickLine(VertexConsumer quads, Vector3f a, Vector3f b) {
         Vector3f direction = new Vector3f(b).sub(a);
@@ -200,27 +203,32 @@ public final class WrenchSelectionOutlineRenderer {
             return;
         }
         direction.mul(1.0F / length);
-        Vector3f midpoint = new Vector3f(a).add(b).mul(0.5F);
-        Vector3f toCamera = new Vector3f(-midpoint.x, -midpoint.y, -midpoint.z);
-        if (toCamera.lengthSquared() < 1.0E-8F) {
-            toCamera.set(0.0F, 1.0F, 0.0F);
-        }
-        Vector3f side = direction.cross(toCamera, new Vector3f());
-        if (side.lengthSquared() < 1.0E-8F) {
-            side = new Vector3f(0.0F, 1.0F, 0.0F).cross(direction, new Vector3f());
-        }
-        if (side.lengthSquared() < 1.0E-8F) {
-            return;
-        }
-        side.normalize().mul(HALF_THICKNESS);
-        Vector3f a1 = new Vector3f(a).add(side);
-        Vector3f a2 = new Vector3f(a).sub(side);
-        Vector3f b1 = new Vector3f(b).add(side);
-        Vector3f b2 = new Vector3f(b).sub(side);
-        emit(quads, a1);
-        emit(quads, b1);
-        emit(quads, b2);
-        emit(quads, a2);
+        Vector3f up = Math.abs(direction.y) > 0.99F
+                ? new Vector3f(1.0F, 0.0F, 0.0F) : new Vector3f(0.0F, 1.0F, 0.0F);
+        Vector3f u = direction.cross(up, new Vector3f()).normalize().mul(HALF_THICKNESS);
+        Vector3f v = direction.cross(u, new Vector3f()).normalize().mul(HALF_THICKNESS);
+        Vector3f aPP = new Vector3f(a).add(u).add(v);
+        Vector3f aPN = new Vector3f(a).add(u).sub(v);
+        Vector3f aNN = new Vector3f(a).sub(u).sub(v);
+        Vector3f aNP = new Vector3f(a).sub(u).add(v);
+        Vector3f bPP = new Vector3f(b).add(u).add(v);
+        Vector3f bPN = new Vector3f(b).add(u).sub(v);
+        Vector3f bNN = new Vector3f(b).sub(u).sub(v);
+        Vector3f bNP = new Vector3f(b).sub(u).add(v);
+        emitQuad(quads, aPP, bPP, bPN, aPN);
+        emitQuad(quads, aPN, bPN, bNN, aNN);
+        emitQuad(quads, aNN, bNN, bNP, aNP);
+        emitQuad(quads, aNP, bNP, bPP, aPP);
+        emitQuad(quads, aPP, aPN, aNN, aNP);
+        emitQuad(quads, bPP, bNP, bNN, bPN);
+    }
+
+    private static void emitQuad(VertexConsumer quads, Vector3f p1, Vector3f p2,
+                                 Vector3f p3, Vector3f p4) {
+        emit(quads, p1);
+        emit(quads, p2);
+        emit(quads, p3);
+        emit(quads, p4);
     }
 
     private static void emit(VertexConsumer quads, Vector3f point) {

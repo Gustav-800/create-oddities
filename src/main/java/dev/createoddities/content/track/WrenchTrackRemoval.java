@@ -245,19 +245,27 @@ public final class WrenchTrackRemoval {
                         List.of(), List.of(), List.of()));
     }
 
-    private static final int MAX_CURVE_OUTLINE_SAMPLES = 64;
-
     private static void createoddities$addCurveHighlight(BezierConnection curve,
                                                          List<CurveOutlinePose> outlines) {
-        int samples = Math.max(2, Math.min(MAX_CURVE_OUTLINE_SAMPLES,
-                (int) Math.ceil(Math.max(1.0, curve.getLength()))));
-        for (int sample = 0; sample < samples; sample++) {
-            double t = (sample + 0.5) / samples;
-            Vec3 position = curve.getPosition(t);
-            double dt = 0.25 / samples;
-            Vec3 tangent = curve.getPosition(Math.min(1.0, t + dt))
-                    .subtract(curve.getPosition(Math.max(0.0, t - dt)));
-            Vec3 angles = TrackRenderer.getModelAngles(curve.getNormal(t), tangent);
+        // Reproduce TrackBlockOutline.pickCurves() exactly for every curve
+        // point that Create can select. The black selection box is rendered
+        // from these (position, angles) pairs, so using the same LUT formula
+        // makes our red preview coincide with it at every selectable segment.
+        float[] lut = curve.getStepLUT();
+        int n = (int) (curve.getLength() * 2.0);
+        if (n <= 0 || lut.length < 3) {
+            return;
+        }
+        int count = Math.min(lut.length - 2, 512);
+        for (int i = 0; i < count; i++) {
+            double t0 = lut[i] * i / (float) n;
+            double t1 = lut[i + 1] * (i + 1) / (float) n;
+            double t2 = lut[i + 2] * (i + 2) / (float) n;
+            Vec3 p0 = curve.getPosition(t0);
+            Vec3 p2 = curve.getPosition(t2);
+            Vec3 delta = p2.subtract(p0);
+            Vec3 position = p0.add(delta.scale(0.5));
+            Vec3 angles = TrackRenderer.getModelAngles(curve.getNormal(t1), delta);
             outlines.add(new CurveOutlinePose(
                     (float) position.x, (float) position.y, (float) position.z,
                     (float) angles.x, (float) angles.y));
