@@ -1,6 +1,10 @@
 package dev.createoddities.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Applies Minecraft's block-model directional shade to vertices produced by
@@ -14,6 +18,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
  * the track look flat or shadow-inverted.</p>
  */
 public final class ShadedVertexConsumer implements VertexConsumer {
+    private static final Logger DEBUG_LOGGER = LoggerFactory.getLogger("Create Oddities");
+    private static final AtomicInteger DEBUG_LOGGED = new AtomicInteger();
+
     private final VertexConsumer delegate;
     private int red;
     private int green;
@@ -91,7 +98,15 @@ public final class ShadedVertexConsumer implements VertexConsumer {
             return;
         }
         float shade = shadeForNormal(normalX, normalY, normalZ);
-        delegate.setColor(scale(red, shade), scale(green, shade), scale(blue, shade), alpha & 0xFF);
+        int outRed = scale(red, shade);
+        int outGreen = scale(green, shade);
+        int outBlue = scale(blue, shade);
+        if (DEBUG_LOGGED.incrementAndGet() <= 12) {
+            DEBUG_LOGGER.info("Shade diag: color=({},{},{},{}) normal=({},{},{}) shade={} out=({},{},{})",
+                    red & 0xFF, green & 0xFF, blue & 0xFF, alpha & 0xFF,
+                    normalX, normalY, normalZ, shade, outRed, outGreen, outBlue);
+        }
+        delegate.setColor(outRed, outGreen, outBlue, alpha & 0xFF);
         colorSent = true;
     }
 
