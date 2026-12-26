@@ -225,7 +225,8 @@ public final class WrenchTrackRemoval {
                 int curveGroup = 0;
                 for (BezierConnection curve : plan.curves.values()) {
                     removalCurves.add(curve);
-                    createoddities$addCurveHighlight(curve, curveOutlines, true, curveGroup++);
+                    createoddities$addCurveHighlight(curve, curveOutlines, true, curveGroup++,
+                        selection.first(), selection.second());
                 }
             }
         }
@@ -249,21 +250,6 @@ public final class WrenchTrackRemoval {
             curveEndpoints.add(curve.bePositions.getFirst());
             curveEndpoints.add(curve.bePositions.getSecond());
         }
-        Set<BlockPos> retainedCurveOpposites = new HashSet<>();
-        for (BezierConnection curve : removalCurves) {
-            BlockPos a = curve.bePositions.getFirst();
-            BlockPos b = curve.bePositions.getSecond();
-            if ((a.equals(selection.first()) || a.equals(selection.second())) && !b.equals(selection.second())) {
-                if (!b.equals(selection.first())) {
-                    retainedCurveOpposites.add(b);
-                }
-            }
-            if ((b.equals(selection.first()) || b.equals(selection.second())) && !a.equals(selection.second())) {
-                if (!a.equals(selection.first())) {
-                    retainedCurveOpposites.add(a);
-                }
-            }
-        }
         for (BlockPos pos : blocks) {
             if (singleSelection) {
                 outlineModes.add(0);
@@ -278,12 +264,6 @@ public final class WrenchTrackRemoval {
                         selectedBlocks, removalCurves);
                 innerX.add((float) inward.x);
                 innerZ.add((float) inward.z);
-            } else if (retainedCurveOpposites.contains(pos)) {
-                // Keep the closing frame at the far end of a curve when that
-                // end is not the other selected track block.
-                outlineModes.add(0);
-                innerX.add(0.0F);
-                innerZ.add(0.0F);
             } else {
                 outlineModes.add(1);
                 innerX.add(0.0F);
@@ -372,7 +352,8 @@ public final class WrenchTrackRemoval {
 
     private static void createoddities$addCurveHighlight(BezierConnection curve,
                                                          List<CurveOutlineBox> outlines,
-                                                         boolean removeAllTransverse, int curveGroup) {
+                                                         boolean removeAllTransverse, int curveGroup,
+                                                         BlockPos firstSelection, BlockPos secondSelection) {
         BezierConnection.SegmentAngles segments = curve.getBakedSegments();
         int length = segments.length;
         if (length <= 1) {
@@ -381,10 +362,17 @@ public final class WrenchTrackRemoval {
         int samples = Math.min(length - 1, MAX_CURVE_BOX_SAMPLES);
         float stride = samples <= 1 ? 1.0F : (float) (length - 2) / (samples - 1);
         Vec3 origin = Vec3.atLowerCornerOf(curve.bePositions.getFirst());
-        boolean keepAll = !removeAllTransverse;
+        boolean firstSelected = curve.bePositions.getFirst().equals(firstSelection)
+                || curve.bePositions.getFirst().equals(secondSelection);
+        boolean secondSelected = curve.bePositions.getSecond().equals(firstSelection)
+                || curve.bePositions.getSecond().equals(secondSelection);
+        boolean keepFirstFrame = !removeAllTransverse || !firstSelected;
+        boolean keepLastFrame = !removeAllTransverse || !secondSelected;
         for (int sample = 0; sample < samples; sample++) {
             int index = samples == 1 ? 1
                     : 1 + Math.round(sample * (length - 2.0F) / (samples - 1));
+            boolean keepAll = (sample == 0 && keepFirstFrame)
+                    || (sample == samples - 1 && keepLastFrame);
             addOrientedBox(outlines, segments.tieTransform[index], TIE_MIN, TIE_MAX, stride, origin,
                     curveGroup, 0, keepAll);
             addOrientedBox(outlines, segments.railTransforms[index].get(true), RAIL_MIN, RAIL_MAX, stride, origin,
