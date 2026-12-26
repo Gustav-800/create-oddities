@@ -108,7 +108,7 @@ public final class StaticShadeVertexConsumer implements VertexConsumer {
         int outGreen = scale(green, shade);
         int outBlue = scale(blue, shade);
         AtomicInteger count = DIAG_LOGGED.computeIfAbsent(label, key -> new AtomicInteger());
-        if (count.incrementAndGet() <= 4) {
+        if (count.incrementAndGet() <= 24) {
             LOGGER.info("Static shade diag: model={} in=({},{},{}) normal=({},{},{}) shade={} out=({},{},{})",
                     label, red & 0xFF, green & 0xFF, blue & 0xFF, normalX, normalY, normalZ,
                     shade, outRed, outGreen, outBlue);
