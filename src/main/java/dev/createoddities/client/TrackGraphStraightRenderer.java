@@ -70,6 +70,7 @@ import java.util.Set;
 public final class TrackGraphStraightRenderer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static long createoddities$lastLogMs;
+    private static long createoddities$lastFarDiagMs;
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
@@ -161,8 +162,9 @@ public final class TrackGraphStraightRenderer {
         long now = System.currentTimeMillis();
         if (now - createoddities$lastLogMs >= 5000L) {
             createoddities$lastLogMs = now;
-            LOGGER.info("Aligned track renderer near: chains={} blocks={} meshes={}",
-                    createoddities$cachedChains, createoddities$cachedBlocks, visible.size());
+            LOGGER.info("Aligned track renderer near: chains={} blocks={} meshes={} lightmapTex={}",
+                    createoddities$cachedChains, createoddities$cachedBlocks, visible.size(),
+                    RenderSystem.getShaderTexture(2));
         }
     }
 
@@ -222,6 +224,12 @@ public final class TrackGraphStraightRenderer {
             VertexBuffer.unbind();
         }
         type.clearRenderState();
+        long diagNow = System.currentTimeMillis();
+        if (diagNow - createoddities$lastFarDiagMs >= 5000L) {
+            createoddities$lastFarDiagMs = diagNow;
+            LOGGER.info("Aligned track renderer far: meshes={} lightmapTex={} shader={}",
+                    visible.size(), RenderSystem.getShaderTexture(2), shader == null ? -1 : shader.getId());
+        }
         // ShaderInstance caches the last bound program id. We changed the raw
         // program inside DH and restore it afterwards, so invalidate the cache
         // on the actual shader object before handing control back.
@@ -372,6 +380,21 @@ public final class TrackGraphStraightRenderer {
         }
 
         lightSamples.addAll(uniqueBlocks.keySet());
+        // Long Train Tracks are baked with smooth block lighting/AO. A light
+        // next to a block can change a face vertex without changing the light
+        // at the block center, so include the six immediate neighbours too.
+        for (List<StraightBlock> longBlocks : longBlocksByChunk.values()) {
+            for (StraightBlock block : longBlocks) {
+                BlockPos pos = block.position;
+                lightSamples.add(pos);
+                lightSamples.add(pos.above());
+                lightSamples.add(pos.below());
+                lightSamples.add(pos.north());
+                lightSamples.add(pos.south());
+                lightSamples.add(pos.east());
+                lightSamples.add(pos.west());
+            }
+        }
         createoddities$cachedMeshes = meshes;
         createoddities$cachedChains = chains;
         createoddities$cachedBlocks = uniqueBlocks.size();

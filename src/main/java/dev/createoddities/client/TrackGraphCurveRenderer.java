@@ -60,6 +60,8 @@ import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_TOP;
  */
 public final class TrackGraphCurveRenderer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
+    private static long createoddities$lastDiagMs;
+    private static long createoddities$lastFarDiagMs;
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static int createoddities$cachedLoadedChunks = -1;
@@ -168,6 +170,12 @@ public final class TrackGraphCurveRenderer {
             }
             VertexBuffer.unbind();
         }
+        long diagNow = System.currentTimeMillis();
+        if (diagNow - createoddities$lastDiagMs >= 5000L) {
+            createoddities$lastDiagMs = diagNow;
+            LOGGER.info("Curve track renderer near: meshes={} lightmapTex={}",
+                    visible.size(), RenderSystem.getShaderTexture(2));
+        }
         type.clearRenderState();
     }
 
@@ -223,6 +231,12 @@ public final class TrackGraphCurveRenderer {
             VertexBuffer.unbind();
         }
         type.clearRenderState();
+        long diagNow = System.currentTimeMillis();
+        if (diagNow - createoddities$lastFarDiagMs >= 5000L) {
+            createoddities$lastFarDiagMs = diagNow;
+            LOGGER.info("Curve track renderer far: meshes={} lightmapTex={} shader={}",
+                    visible.size(), RenderSystem.getShaderTexture(2), shader == null ? -1 : shader.getId());
+        }
         // ShaderInstance caches the last bound program id. We changed the raw
         // program inside DH and restore it afterwards, so invalidate the cache
         // on the actual shader object before handing control back.
