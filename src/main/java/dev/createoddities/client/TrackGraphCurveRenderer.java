@@ -22,6 +22,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,7 +35,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_BOTTOM;
 import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_MIDDLE;
@@ -248,10 +251,7 @@ public final class TrackGraphCurveRenderer {
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             graph.invalidateBounds();
             for (BezierConnection curve : graph.getBounds(level).beziers) {
-                CurveMesh mesh = CurveMesh.bake(curve, level);
-                if (mesh != null) {
-                    curves.add(mesh);
-                }
+                curves.addAll(CurveMesh.bake(curve, level));
             }
         }
         createoddities$cachedCurves = curves;
@@ -276,74 +276,114 @@ public final class TrackGraphCurveRenderer {
             this.segments = segments;
         }
 
-        private static CurveMesh bake(BezierConnection curve, Level level) {
+        private static List<CurveMesh> bake(BezierConnection curve, Level level) {
             BlockPos origin = curve.bePositions.getFirst();
             BlockState air = Blocks.AIR.defaultBlockState();
-            TrackMaterial.TrackModelHolder modelHolder = curve.getMaterial()
-                    .getModelHolder();
+            TrackMaterial.TrackModelHolder modelHolder = curve.getMaterial().getModelHolder();
             BezierConnection.SegmentAngles segments = curve.getBakedSegments();
             RenderType type = RenderType.cutoutMipped();
+            List<CurveMesh> meshes = new ArrayList<>();
 
-            BufferBuilder builder = Tesselator.getInstance()
-                    .begin(type.mode, type.format);
-            PoseStack ms = new PoseStack();
-            int bakedSegments = 0;
-
+            Map<ChunkPos, List<Integer>> railGroups = new LinkedHashMap<>();
             for (int i = 1; i < segments.length; i++) {
-                BlockPos lightPosition = segments.lightPosition[i].offset(origin);
-                int light = createoddities$light(level, lightPosition);
-                CachedBuffers.partial(modelHolder.tie(), air)
-                        .mulPose(segments.tieTransform[i].pose())
-                        .mulNormal(segments.tieTransform[i].normal())
-                        .light(light)
-                        .renderInto(ms, builder);
-
-                for (boolean first : Iterate.trueAndFalse) {
-                    PoseStack.Pose transform = segments.railTransforms[i].get(first);
-                    CachedBuffers.partial(first ? modelHolder.leftSegment() : modelHolder.rightSegment(), air)
-                            .mulPose(transform.pose())
-                            .mulNormal(transform.normal())
+                BlockPos world = segments.lightPosition[i].offset(origin);
+                railGroups.computeIfAbsent(new ChunkPos(world), key -> new ArrayList<>()).add(i);
+            }
+            for (Map.Entry<ChunkPos, List<Integer>> group : railGroups.entrySet()) {
+                BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
+                PoseStack ms = new PoseStack();
+                for (int i : group.getValue()) {
+                    BlockPos lightPosition = segments.lightPosition[i].offset(origin);
+                    int light = createoddities$light(level, lightPosition);
+                    CachedBuffers.partial(modelHolder.tie(), air)
+                            .mulPose(segments.tieTransform[i].pose())
+                            .mulNormal(segments.tieTransform[i].normal())
                             .light(light)
                             .renderInto(ms, builder);
+                    for (boolean first : Iterate.trueAndFalse) {
+                        PoseStack.Pose transform = segments.railTransforms[i].get(first);
+                        CachedBuffers.partial(first ? modelHolder.leftSegment() : modelHolder.rightSegment(), air)
+                                .mulPose(transform.pose())
+                                .mulNormal(transform.normal())
+                                .light(light)
+                                .renderInto(ms, builder);
+                    }
                 }
-                bakedSegments++;
+                MeshData mesh = builder.build();
+                if (mesh == null) {
+                    continue;
+                }
+                VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                vertexBuffer.bind();
+                vertexBuffer.upload(mesh);
+                VertexBuffer.unbind();
+                meshes.add(new CurveMesh(origin,
+                        groupBounds(origin, segments.lightPosition, group.getValue()),
+                        vertexBuffer, group.getValue().size()));
             }
 
             if (curve.hasGirder) {
                 BezierConnection.GirderAngles girders = curve.getBakedGirders();
+                Map<ChunkPos, List<Integer>> girderGroups = new LinkedHashMap<>();
                 for (int i = 1; i < girders.length; i++) {
-                    BlockPos lightPosition = girders.lightPosition[i].offset(origin);
-                    int light = createoddities$light(level, lightPosition);
-                    for (boolean first : Iterate.trueAndFalse) {
-                        PoseStack.Pose beamTransform = girders.beams[i].get(first);
-                        CachedBuffers.partial(GIRDER_SEGMENT_MIDDLE, air)
-                                .mulPose(beamTransform.pose())
-                                .mulNormal(beamTransform.normal())
-                                .light(light)
-                                .renderInto(ms, builder);
-
-                        for (boolean top : Iterate.trueAndFalse) {
-                            PoseStack.Pose beamCapTransform = girders.beamCaps[i].get(top).get(first);
-                            CachedBuffers.partial(top ? GIRDER_SEGMENT_TOP : GIRDER_SEGMENT_BOTTOM, air)
-                                    .mulPose(beamCapTransform.pose())
-                                    .mulNormal(beamCapTransform.normal())
+                    BlockPos world = girders.lightPosition[i].offset(origin);
+                    girderGroups.computeIfAbsent(new ChunkPos(world), key -> new ArrayList<>()).add(i);
+                }
+                for (Map.Entry<ChunkPos, List<Integer>> group : girderGroups.entrySet()) {
+                    BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
+                    PoseStack ms = new PoseStack();
+                    for (int i : group.getValue()) {
+                        int light = createoddities$light(level, girders.lightPosition[i].offset(origin));
+                        for (boolean first : Iterate.trueAndFalse) {
+                            PoseStack.Pose beamTransform = girders.beams[i].get(first);
+                            CachedBuffers.partial(GIRDER_SEGMENT_MIDDLE, air)
+                                    .mulPose(beamTransform.pose())
+                                    .mulNormal(beamTransform.normal())
                                     .light(light)
                                     .renderInto(ms, builder);
+                            for (boolean top : Iterate.trueAndFalse) {
+                                PoseStack.Pose beamCapTransform = girders.beamCaps[i].get(top).get(first);
+                                CachedBuffers.partial(top ? GIRDER_SEGMENT_TOP : GIRDER_SEGMENT_BOTTOM, air)
+                                        .mulPose(beamCapTransform.pose())
+                                        .mulNormal(beamCapTransform.normal())
+                                        .light(light)
+                                        .renderInto(ms, builder);
+                            }
                         }
                     }
-                    bakedSegments++;
+                    MeshData mesh = builder.build();
+                    if (mesh == null) {
+                        continue;
+                    }
+                    VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                    vertexBuffer.bind();
+                    vertexBuffer.upload(mesh);
+                    VertexBuffer.unbind();
+                    meshes.add(new CurveMesh(origin,
+                            groupBounds(origin, girders.lightPosition, group.getValue()),
+                            vertexBuffer, group.getValue().size()));
                 }
             }
+            return meshes;
+        }
 
-            MeshData mesh = builder.build();
-            if (mesh == null) {
-                return null;
+        private static AABB groupBounds(BlockPos origin, BlockPos[] positions, List<Integer> indices) {
+            double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE;
+            double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+            for (int i : indices) {
+                BlockPos p = positions[i];
+                double x = p.getX();
+                double y = p.getY();
+                double z = p.getZ();
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                minZ = Math.min(minZ, z);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+                maxZ = Math.max(maxZ, z);
             }
-            VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-            vertexBuffer.bind();
-            vertexBuffer.upload(mesh);
-            VertexBuffer.unbind();
-            return new CurveMesh(origin, curve.getBounds().inflate(2.0), vertexBuffer, bakedSegments);
+            return new AABB(minX - 3.0, minY - 3.0, minZ - 3.0,
+                    maxX + 3.0, maxY + 3.0, maxZ + 3.0);
         }
     }
 }
