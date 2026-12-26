@@ -11,10 +11,12 @@ import dev.createoddities.content.fence.FenceEncasedShaftRenderer;
 import dev.createoddities.content.fence.OdditiesBlocks;
 import dev.createoddities.content.track.LongTrainTrackBlock;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.neoforged.api.distmarker.Dist;
@@ -29,6 +31,7 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -108,10 +111,30 @@ public final class OdditiesClientEvents {
         TrackGraphStraightRenderer.invalidateGeometry();
     }
 
+    @SubscribeEvent
+    public static void onChunkLoad(ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ClientLevel)
+                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+            return;
+        }
+        boolean relevant = false;
+        for (LevelChunkSection section : event.getChunk().getSections()) {
+            if (!section.hasOnlyAir() && section.maybeHas(state ->
+                    state.getBlock() instanceof TrackBlock || state.getLightEmission() > 0)) {
+                relevant = true;
+                break;
+            }
+        }
+        if (relevant) {
+            TrackLightingEvents.requestChunkLoadRebuild(event.getChunk().getPos());
+        }
+    }
+
     private static boolean createoddities$lastTrackSuppressionActive;
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        TrackLightingEvents.tickDelayed();
         boolean trackSuppressionActive = ModList.get().isLoaded("distanthorizons")
                 && DistantHorizonsTrackLod.isFarRenderingEnabled();
         TrackRenderSuppression.setFarActive(trackSuppressionActive);
