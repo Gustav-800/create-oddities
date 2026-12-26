@@ -33,6 +33,7 @@ public final class DistantHorizonsTrackHook {
     private static boolean registered;
     private static boolean loggedFailure;
     private static boolean loggedCallback;
+    private static boolean depthStateLogged;
 
     private DistantHorizonsTrackHook() {
     }
@@ -82,15 +83,23 @@ public final class DistantHorizonsTrackHook {
     }
 
     public static void applyDepthStateForDh() {
-        try {
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthMask(true);
-            if (DhApi.Delayed.renderProxy.getDepthDirection()
-                    == com.seibel.distanthorizons.api.enums.config.EDhApiDepthDirection.REVERSE_Z) {
-                GL11.glDepthFunc(GL11.GL_GEQUAL);
+        // DH's LOD depth buffer is reverse-Z (near = 1, far = 0). Testing
+        // with the vanilla LEQUAL function lets geometry farther than the
+        // terrain pass in front of it, which made track ties show through
+        // the ground in the far pass. Force GEQUAL for this DH-only draw.
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(true);
+        GL11.glDepthFunc(GL11.GL_GEQUAL);
+        if (!depthStateLogged) {
+            depthStateLogged = true;
+            String direction;
+            try {
+                direction = String.valueOf(DhApi.Delayed.renderProxy.getDepthDirection());
+            } catch (Throwable throwable) {
+                direction = "unavailable(" + throwable.getClass().getSimpleName() + ")";
             }
-        } catch (Throwable ignored) {
-            // Fall back to Minecraft's default forward depth state.
+            LOGGER.info("DH far depth state: direction={} depthFunc=0x{}",
+                    direction, Integer.toHexString(GL11.glGetInteger(GL11.GL_DEPTH_FUNC)));
         }
     }
 

@@ -8,6 +8,7 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
 import java.nio.ByteBuffer;
+import java.nio.DoubleBuffer;
 import java.nio.IntBuffer;
 
 /**
@@ -17,6 +18,8 @@ import java.nio.IntBuffer;
  */
 public final class GlStateSnapshot {
     private static final int TEXTURE_UNITS = 8;
+    private static final DoubleBuffer DEPTH_RANGE_BUFFER = org.lwjgl.BufferUtils.createDoubleBuffer(2);
+    private static final ByteBuffer COLOR_MASK_BUFFER = ByteBuffer.allocateDirect(4);
 
     private final int drawFramebuffer;
     private final int readFramebuffer;
@@ -87,11 +90,13 @@ public final class GlStateSnapshot {
         readInts(GL11.GL_VIEWPORT, viewport);
         polygonMode = GL11.glGetInteger(GL11.GL_POLYGON_MODE);
         framebufferSrgb = GL30.glIsEnabled(GL30.GL_FRAMEBUFFER_SRGB);
-        java.nio.DoubleBuffer range = org.lwjgl.BufferUtils.createDoubleBuffer(2);
+        DoubleBuffer range = DEPTH_RANGE_BUFFER;
+        range.clear();
         GL11.glGetDoublev(GL11.GL_DEPTH_RANGE, range);
         depthRangeNear = range.get(0);
         depthRangeFar = range.get(1);
-        ByteBuffer mask = ByteBuffer.allocateDirect(4);
+        ByteBuffer mask = COLOR_MASK_BUFFER;
+        mask.clear();
         GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, mask);
         for (int i = 0; i < 4; i++) {
             colorMask[i] = mask.get(i) != 0;

@@ -14,6 +14,8 @@ import org.joml.Vector4f;
  * maximum-distance filter.</p>
  */
 public final class FarTrackCuller {
+    private static final Vector4f SCRATCH = new Vector4f();
+
     private FarTrackCuller() {
     }
 
@@ -25,7 +27,7 @@ public final class FarTrackCuller {
     }
 
     public static boolean isVisible(Matrix4f clipFromWorld, AABB bounds) {
-        Vector4f corner = new Vector4f();
+        Vector4f corner = SCRATCH;
         boolean anyInFront = false;
         boolean allLeft = true;
         boolean allRight = true;

@@ -52,7 +52,7 @@ import java.util.Map;
 public final class WrenchSelectionOutlineRenderer {
     private static final float HALF_THICKNESS = 0.5F / 16.0F;
     private static final float CURVE_TIE_RAISE = 3.0F / 16.0F;
-    private static final float FRAME_DOWN_EXTRA = 2.0F / 16.0F;
+    private static final float FRAME_DOWN_EXTRA = 2.5F / 16.0F;
     private static final PoseStack IDENTITY_STACK = new PoseStack();
     private static final PoseStack.Pose IDENTITY_POSE = IDENTITY_STACK.last();
 
