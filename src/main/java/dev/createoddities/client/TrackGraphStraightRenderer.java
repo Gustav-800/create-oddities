@@ -101,9 +101,10 @@ public final class TrackGraphStraightRenderer {
             }
             inRangeEdges++;
 
+            BlockPos origin = edge.curve.bePositions.getFirst();
             ms.pushPose();
-            ms.translate(edge.start.x - cameraPos.x, edge.start.y - cameraPos.y,
-                    edge.start.z - cameraPos.z);
+            ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
+                    origin.getZ() - cameraPos.z);
             rendered |= TrackGraphCurveRenderer.renderVisibleSegments(
                     level, edge.curve, ms, vb, cameraPos, maxDistanceSqr) > 0;
             ms.popPose();
@@ -180,7 +181,7 @@ public final class TrackGraphStraightRenderer {
         Vec3 up = new Vec3(0, 1, 0);
         return new BezierConnection(
                 Couple.create(BlockPos.containing(start), BlockPos.containing(end)),
-                Couple.create(Vec3.ZERO, direction),
+                Couple.create(start, end),
                 Couple.create(normalized, normalized),
                 Couple.create(up, up),
                 true,
