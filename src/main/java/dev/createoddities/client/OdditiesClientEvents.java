@@ -109,7 +109,6 @@ public final class OdditiesClientEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         boolean trackSuppressionActive = ModList.get().isLoaded("distanthorizons")
                 && DistantHorizonsTrackLod.isFarRenderingEnabled();
-        TrackRenderSuppression.setFarActive(trackSuppressionActive);
         if (trackSuppressionActive != createoddities$lastTrackSuppressionActive) {
             createoddities$lastTrackSuppressionActive = trackSuppressionActive;
             Minecraft mc = Minecraft.getInstance();

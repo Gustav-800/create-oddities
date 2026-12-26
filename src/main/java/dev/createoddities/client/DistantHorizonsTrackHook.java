@@ -1,6 +1,5 @@
 package dev.createoddities.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.rendering.EDhApiRenderPass;
@@ -8,7 +7,6 @@ import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeG
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiEventParam;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
@@ -96,19 +94,6 @@ public final class DistantHorizonsTrackHook {
                 TrackGraphStraightRenderer.renderDeferred(modelView, projection, camera);
             } finally {
                 snapshot.restore();
-                // Raw GL was returned to DH's program, but ShaderInstance has
-                // a static lastProgramId cache. clear() resets it so the next
-                // Minecraft/Create shader genuinely calls glUseProgram instead
-                // of reusing DH's shader for near-track lighting.
-                ShaderInstance current = RenderSystem.getShader();
-                if (current != null) {
-                    current.clear();
-                }
-                RenderSystem.setShader(() -> null);
-                for (int i = 0; i < 3; i++) {
-                    RenderSystem.setShaderTexture(i, 0);
-                }
-                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             }
             lastRenderNanos = System.nanoTime();
         } catch (Throwable throwable) {

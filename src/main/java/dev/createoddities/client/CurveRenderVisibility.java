@@ -14,7 +14,8 @@ public final class CurveRenderVisibility {
     }
 
     public static boolean shouldRender(BezierConnection connection) {
-        if (TrackRenderSuppression.isFarActive()) {
+        if (ModList.get().isLoaded("distanthorizons")
+                && DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             return false;
         }
         return connection.isPrimary();
