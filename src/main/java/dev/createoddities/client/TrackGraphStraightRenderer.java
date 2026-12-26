@@ -172,9 +172,6 @@ public final class TrackGraphStraightRenderer {
      * render pass, while DH's framebuffer and depth buffer are bound.
      */
     public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos) {
-        // DIAGNOSTIC: temporarily skip far aligned VBOs to identify DH-native or custom source.
-        if (true) return;
-
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null
@@ -196,6 +193,10 @@ public final class TrackGraphStraightRenderer {
         List<Mesh> visible = new ArrayList<>();
         for (Mesh mesh : createoddities$cachedMeshes) {
             if (createoddities$chunkReady(level, mesh.chunk)) {
+                continue;
+            }
+            // DIAGNOSTIC: skip long-train blockstate VBOs in the far pass only.
+            if (mesh.longTrack) {
                 continue;
             }
             if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
@@ -473,7 +474,7 @@ public final class TrackGraphStraightRenderer {
             VertexBuffer.unbind();
             meshes.add(new Mesh(origin,
                     createoddities$groupBounds(origin, segments.lightPosition, group.getValue()),
-                    group.getKey(), buffer));
+                    group.getKey(), false, buffer));
         }
         return meshes;
     }
@@ -558,7 +559,7 @@ public final class TrackGraphStraightRenderer {
         buffer.bind();
         buffer.upload(mesh);
         VertexBuffer.unbind();
-        return new Mesh(origin, bounds, chunkPos, buffer);
+        return new Mesh(origin, bounds, chunkPos, true, buffer);
     }
 
     private static ChainPlan createoddities$planForEdge(Vec3 start, Vec3 end, TrackMaterial material) {
@@ -649,6 +650,6 @@ public final class TrackGraphStraightRenderer {
     private record StraightBlock(BlockPos position, BlockState state) {
     }
 
-    private record Mesh(BlockPos origin, AABB bounds, ChunkPos chunk, VertexBuffer buffer) {
+    private record Mesh(BlockPos origin, AABB bounds, ChunkPos chunk, boolean longTrack, VertexBuffer buffer) {
     }
 }
