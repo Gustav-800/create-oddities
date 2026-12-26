@@ -8,7 +8,7 @@ version = "${file.jarVersion}"
 displayName = "Create Oddities"
 authors = "Gustav800"
 logoFile = "icon.png"
-description = '''Create Oddities is a modular collection of fixes, tweaks and additions for Create and its addons. 0.3.2 development adds optional Distant Horizons track LOD rendering for long tracks and Bezier curves; the servo transmission is still in development. It keeps the 0.3.1 assisted track placement preview, client-track-graph curve rendering and Xaero train-map fixes, the 0.3.0 eight-direction 2:1 Long Train Track, plus the module framework, CCA blueprint support, encased fence/bar shafts, and the Create: Aeronautics velocity-sensor unit selector. Create is required; Create: Aeronautics / Simulated, Create: Crafts & Additions and Distant Horizons are optional.'''
+description = '''Create Oddities is a modular collection of fixes, tweaks and additions for Create and its addons. 0.3.2 development adds optional Distant Horizons far-track rendering for aligned tracks and Bezier curves, with performance optimizations; the servo transmission is deferred to 0.3.3. It keeps the 0.3.1 assisted track placement preview, client-track-graph curve rendering and Xaero train-map fixes, the 0.3.0 eight-direction 2:1 Long Train Track, plus the module framework, CCA blueprint support, encased fence/bar shafts, and the Create: Aeronautics velocity-sensor unit selector. Create is required; Create: Aeronautics / Simulated, Create: Crafts & Additions and Distant Horizons are optional.'''
 
 [[mixins]]
 config = "create_oddities.mixins.json"

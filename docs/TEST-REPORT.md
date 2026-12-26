@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 193311 bytes |
-| SHA-256 | `94CF84B55935304E782DD4083549A97C20B0C5E15FA1E283C6B87ABA9FF775D7` |
+| Size | 194360 bytes |
+| SHA-256 | `05894E1716297CE21DFF03FED1C7789EBB188920A2EF11237C7B718151639950` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -22,7 +22,8 @@
 - Bezier curves are baked into per-curve static VertexBuffers and drawn with distance/frustum culling
 - Curve VBO drawing uses event.getModelViewMatrix() (full RenderSystem view rotation) plus world translation
 - Removed per-block frustum culling for static far tracks; added state mismatch diagnostics
-- Long-track graph-edge positions now apply the canonical half-axis offset to reach the real block position
+- Straight graph edges are expanded along their block axis into every physical track-block position before rendering
+- 0.3.2 scope is now DH far-track rendering only; servo transmission deferred to 0.3.3
 
 ## 0.3.2 in-game verification (2026-12-26)
 
