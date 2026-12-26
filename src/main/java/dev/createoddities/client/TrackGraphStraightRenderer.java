@@ -27,6 +27,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.fml.ModList;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,8 +43,10 @@ import java.util.Map;
  * oriented along the track without DH's axis-aligned boxes.</p>
  */
 public final class TrackGraphStraightRenderer {
+    private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final double SEGMENT_LENGTH = 0.5;
     private static final double RAIL_OFFSET = 0.965;
+    private static long createoddities$lastLogMs;
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
@@ -81,17 +85,21 @@ public final class TrackGraphStraightRenderer {
         SuperRenderTypeBuffer buffer = DefaultSuperRenderTypeBuffer.getInstance();
         VertexConsumer vb = buffer.getBuffer(RenderType.cutoutMipped());
         boolean rendered = false;
+        int unloadedEdges = 0;
+        int inRangeEdges = 0;
 
         for (StraightEdge edge : createoddities$cachedEdges) {
             if (createoddities$chunkLoaded(level, edge.start) || createoddities$chunkLoaded(level, edge.end)) {
                 continue;
             }
+            unloadedEdges++;
 
             Vec3 midpoint = edge.start.add(edge.end)
                     .scale(0.5);
             if (midpoint.distanceToSqr(cameraPos) > maxDistanceSqr) {
                 continue;
             }
+            inRangeEdges++;
 
             ms.pushPose();
             ms.translate(edge.start.x - cameraPos.x, edge.start.y - cameraPos.y,
@@ -99,6 +107,13 @@ public final class TrackGraphStraightRenderer {
             createoddities$renderEdgeLocal(level, edge, ms, vb);
             ms.popPose();
             rendered = true;
+        }
+
+        long now = System.currentTimeMillis();
+        if (now - createoddities$lastLogMs >= 5000L) {
+            createoddities$lastLogMs = now;
+            LOGGER.info("Straight far-track: cachedEdges={} unloadedEdges={} inRangeEdges={} rendered={}",
+                    createoddities$cachedEdges.size(), unloadedEdges, inRangeEdges, rendered);
         }
 
         if (rendered) {
@@ -207,6 +222,7 @@ public final class TrackGraphStraightRenderer {
             }
         }
         createoddities$cachedEdges = edges;
+        LOGGER.info("Straight far-track edges cached: {}", edges.size());
     }
 
     private record StraightEdge(Vec3 start, Vec3 end, TrackMaterial material) {
