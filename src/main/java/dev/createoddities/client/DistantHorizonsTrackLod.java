@@ -339,7 +339,7 @@ public final class DistantHorizonsTrackLod {
             group.setBlockLight(0);
             group.setActive(false);
             register.add(group);
-            built.add(new LodGroup(group, chunk.chunkX, chunk.chunkZ));
+            built.add(new LodGroup(group, chunk.chunkX, chunk.chunkZ, chunk.minY, chunk.maxY));
         }
         createoddities$groups = built;
         int totalNodes = 0;
@@ -500,6 +500,8 @@ public final class DistantHorizonsTrackLod {
         int chunkZ = Math.floorDiv(Mth.floor((minZ + maxZ) * 0.5), CHUNK_SIZE);
         long key = ((long) chunkX << 32) ^ (chunkZ & 0xFFFFFFFFL);
         ChunkBoxes chunk = chunks.computeIfAbsent(key, ignored -> new ChunkBoxes(chunkX, chunkZ));
+        chunk.minY = Math.min(chunk.minY, minY);
+        chunk.maxY = Math.max(chunk.maxY, maxY);
         chunk.boxes.add(new DhApiRenderableBox(
                 new DhApiVec3d(minX, minY, minZ),
                 new DhApiVec3d(maxX, maxY, maxZ),
@@ -517,7 +519,8 @@ public final class DistantHorizonsTrackLod {
             double minZ = group.chunkZ * (double) CHUNK_SIZE;
             double dx = createoddities$distanceToInterval(player.getX(), minX, minX + CHUNK_SIZE);
             double dz = createoddities$distanceToInterval(player.getZ(), minZ, minZ + CHUNK_SIZE);
-            double distance = Math.sqrt(dx * dx + dz * dz);
+            double dy = createoddities$distanceToInterval(player.getY(), group.minY, group.maxY);
+            double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
             double fade = Mth.clamp((distance - fadeStart) / (fadeEnd - fadeStart), 0.0, 1.0);
             // Smoothstep makes the LOD match the fading vanilla track more naturally.
             fade = fade * fade * (3.0 - 2.0 * fade);
@@ -582,6 +585,8 @@ public final class DistantHorizonsTrackLod {
         final List<DhApiRenderableBox> boxes = new ArrayList<>();
         final int chunkX;
         final int chunkZ;
+        double minY = Double.POSITIVE_INFINITY;
+        double maxY = Double.NEGATIVE_INFINITY;
 
         ChunkBoxes(int chunkX, int chunkZ) {
             this.chunkX = chunkX;
@@ -593,12 +598,16 @@ public final class DistantHorizonsTrackLod {
         final IDhApiRenderableBoxGroup group;
         final int chunkX;
         final int chunkZ;
+        final double minY;
+        final double maxY;
         int alphaStep = -1;
 
-        LodGroup(IDhApiRenderableBoxGroup group, int chunkX, int chunkZ) {
+        LodGroup(IDhApiRenderableBoxGroup group, int chunkX, int chunkZ, double minY, double maxY) {
             this.group = group;
             this.chunkX = chunkX;
             this.chunkZ = chunkZ;
+            this.minY = minY;
+            this.maxY = maxY;
         }
     }
 }

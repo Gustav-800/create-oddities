@@ -24,6 +24,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +48,8 @@ import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_TOP;
  * <p>This renderer never loads chunks.</p>
  */
 public final class TrackGraphCurveRenderer {
+    private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
+    private static long createoddities$lastCullingLogMs;
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static List<BezierConnection> createoddities$cachedCurves = List.of();
@@ -91,7 +95,9 @@ public final class TrackGraphCurveRenderer {
             ms.pushPose();
             ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
                     origin.getZ() - cameraPos.z);
-            rendered |= createoddities$renderVisibleSegments(level, curve, ms, vb, cameraPos, maxDistanceSqr);
+            int visibleSegments = createoddities$renderVisibleSegments(level, curve, ms, vb, cameraPos, maxDistanceSqr);
+            rendered |= visibleSegments > 0;
+            createoddities$logCulling(curve, visibleSegments);
             ms.popPose();
         }
 
@@ -100,14 +106,14 @@ public final class TrackGraphCurveRenderer {
         }
     }
 
-    private static boolean createoddities$renderVisibleSegments(Level level, BezierConnection curve, PoseStack ms,
-                                                                 VertexConsumer vb, Vec3 cameraPos,
-                                                                 double maxDistanceSqr) {
+    private static int createoddities$renderVisibleSegments(Level level, BezierConnection curve, PoseStack ms,
+                                                              VertexConsumer vb, Vec3 cameraPos,
+                                                              double maxDistanceSqr) {
         BlockPos origin = curve.bePositions.getFirst();
         BlockState air = Blocks.AIR.defaultBlockState();
         TrackMaterial.TrackModelHolder modelHolder = curve.getMaterial()
                 .getModelHolder();
-        boolean rendered = false;
+        int visibleSegments = 0;
 
         BezierConnection.SegmentAngles segments = curve.getBakedSegments();
         for (int i = 1; i < segments.length; i++) {
@@ -131,7 +137,7 @@ public final class TrackGraphCurveRenderer {
                         .light(light)
                         .renderInto(ms, vb);
             }
-            rendered = true;
+            visibleSegments++;
         }
 
         if (curve.hasGirder) {
@@ -160,10 +166,23 @@ public final class TrackGraphCurveRenderer {
                                 .renderInto(ms, vb);
                     }
                 }
-                rendered = true;
+                visibleSegments++;
             }
         }
-        return rendered;
+        return visibleSegments;
+    }
+
+    private static void createoddities$logCulling(BezierConnection curve, int visibleSegments) {
+        if (curve.getLength() < 512.0) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - createoddities$lastCullingLogMs < 5000L) {
+            return;
+        }
+        createoddities$lastCullingLogMs = now;
+        LOGGER.info("Track curve culling: length={} totalSegments={} visibleSegments={}",
+                (long) curve.getLength(), curve.getSegmentCount(), visibleSegments);
     }
 
     private static boolean createoddities$withinRange(BlockPos position, Vec3 cameraPos, double maxDistanceSqr) {
