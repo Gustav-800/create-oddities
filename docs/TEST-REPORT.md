@@ -5,8 +5,8 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 237700 bytes |
-| SHA-256 | `5D4B1B8A52E40DBFDA992E95BCE3869D2F4477B167A7918842CC2DC3A19448DF` |
+| Size | 244401 bytes |
+| SHA-256 | `F38DC537BCB0CAB5F88CF4B3AC3BDD16B75C0A3175C9C480E2319076ABDC62FA` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
@@ -27,11 +27,11 @@
 - Added independent wrench continuous removal mode with red wireframe path preview, air-click and item-switch exit, weighted shortest-arc selection on loops
 - Wrench preview now syncs block states and outlines static diagonal/slope/long tracks with rotated Create long-track shapes; Bezier curves use sampled left/right rail polylines and cross ties instead of cubes
 - Wrench outline is drawn with 3px red lines, depth testing disabled while the mode is active, and the original block highlight is cancelled to avoid the black/double outline flicker
-- Reverted to the early stable rendering path: static aligned tracks use the real blockstate VBO overlay and normal chunk models remain visible; removed the hidden-original TrackBlock mixin and the DH depth bridge
 - Wrench outline is 3px red, depth-test disabled while the mode is active, and the original block highlight is cancelled
 - Bezier curves use sampled left/right rail polylines plus cross ties instead of cubes
 
-- Aligned tracks now use the same synthetic straight-Bezier partial-model geometry as curves; normal chunk TrackBlock models are hidden client-side while the custom renderer owns them
+- Aligned tracks use the same synthetic straight-Bezier partial-model geometry as curves; normal chunk TrackBlock models are hidden client-side while the custom renderer owns them
+- When DH is active, both custom track renderers draw from DistantHorizonsTrackHook inside DH's generic render setup callback, using DH's active framebuffer/depth buffer instead of a later Minecraft stage
 - Long Train Tracks keep their 2:1 blockstate meshes; all other static shapes use the partial-model path
 - Creative-mode wrench removal returns no items
 - 0.3.2 scope is now DH far-track rendering only; servo transmission deferred to 0.3.3

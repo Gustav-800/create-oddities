@@ -95,6 +95,9 @@ public final class TrackGraphCurveRenderer {
                 || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             return;
         }
+        if (DistantHorizonsTrackHook.hasRenderedThisFrame()) {
+            return;
+        }
 
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -140,6 +143,53 @@ public final class TrackGraphCurveRenderer {
         Matrix4f baseModelView = new Matrix4f(event.getModelViewMatrix());
         Matrix4f projection = event.getProjectionMatrix();
 
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        type.setupRenderState();
+        ShaderInstance shader = RenderSystem.getShader();
+        if (shader != null) {
+            for (CurveMesh mesh : visible) {
+                Matrix4f modelView = new Matrix4f(baseModelView);
+                modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
+                        mesh.origin.getY() - (float) cameraPos.y,
+                        mesh.origin.getZ() - (float) cameraPos.z);
+                mesh.buffer.bind();
+                mesh.buffer.drawWithShader(modelView, projection, shader);
+            }
+            VertexBuffer.unbind();
+        }
+        type.clearRenderState();
+    }
+
+    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null || mc.player == null
+                || !ModList.get().isLoaded("distanthorizons")
+                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+            return;
+        }
+        if (createoddities$geometryDirty) {
+            createoddities$closeCachedCurves();
+            createoddities$cachedVersion = Integer.MIN_VALUE;
+            createoddities$geometryDirty = false;
+        }
+        createoddities$refreshCache(level);
+        if (createoddities$cachedCurves.isEmpty()) {
+            return;
+        }
+        double maxDistance = getMaximumRenderDistance(mc);
+        double maxDistanceSqr = maxDistance * maxDistance;
+        List<CurveMesh> visible = new ArrayList<>();
+        for (CurveMesh mesh : createoddities$cachedCurves) {
+            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
+                visible.add(mesh);
+            }
+        }
+        if (visible.isEmpty()) {
+            return;
+        }
+        RenderType type = RenderType.cutoutMipped();
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
         type.setupRenderState();

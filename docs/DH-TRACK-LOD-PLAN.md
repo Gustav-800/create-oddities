@@ -147,7 +147,6 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 
 ## 静态远景衔接
 
-对齐轨道由统一自定义渲染器处理：普通直轨、45° 斜轨和坡道使用与弯道相同的 Create tie/leftSegment/rightSegment 部分模型生成直线贝塞尔几何，正常区块内的 TrackBlock 模型在客户端被隐藏，因此前景与远景、直线与弯道使用同一套模型和光照。长列车轨道保留 2:1 方块模型，以按区块烘焙的 VBO 绘制。
+对齐轨道由统一自定义渲染器处理：普通直轨、45° 斜轨和坡道使用与弯道相同的 Create tie/leftSegment/rightSegment 部分模型生成直线贝塞尔几何，正常区块内的 TrackBlock 模型在客户端被隐藏。长列车轨道保留 2:1 方块模型，以按区块烘焙的 VBO 绘制。
 
-
-渲染阶段使用 `RenderLevelStageEvent.Stage.AFTER_WEATHER`。静态对齐轨道使用真实方块模型的区块 VBO 覆盖，正常区块模型保持可见；不使用隐藏原版 TrackBlock 的注入，也不使用额外的 DH 深度桥接着色器。
+为了让自定义几何真正参与 DH 的深度遮挡，`DistantHorizonsTrackHook` 注册 `DhApiBeforeGenericRenderSetupEvent`，在 DH 通用渲染阶段、DH 的帧缓冲与深度缓冲仍处于激活状态时绘制弯道与对齐轨道 VBO。DH 建筑与地形因此能正常遮挡轨道，同时轨道保持在 LOD 地形之上。未安装/禁用 DH 时，仍由 Minecraft 的 `AFTER_WEATHER` 路径绘制近景自定义几何。
