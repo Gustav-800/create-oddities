@@ -58,7 +58,7 @@ public final class TrackGraphCurveRenderer {
     }
 
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return;
         }
 
@@ -95,7 +95,7 @@ public final class TrackGraphCurveRenderer {
             ms.pushPose();
             ms.translate(origin.getX() - cameraPos.x, origin.getY() - cameraPos.y,
                     origin.getZ() - cameraPos.z);
-            int visibleSegments = createoddities$renderVisibleSegments(level, curve, ms, vb, cameraPos, maxDistanceSqr);
+            int visibleSegments = renderVisibleSegments(level, curve, ms, vb, cameraPos, maxDistanceSqr);
             rendered |= visibleSegments > 0;
             createoddities$logCulling(curve, visibleSegments);
             ms.popPose();
@@ -106,7 +106,7 @@ public final class TrackGraphCurveRenderer {
         }
     }
 
-    private static int createoddities$renderVisibleSegments(Level level, BezierConnection curve, PoseStack ms,
+    public static int renderVisibleSegments(Level level, BezierConnection curve, PoseStack ms,
                                                               VertexConsumer vb, Vec3 cameraPos,
                                                               double maxDistanceSqr) {
         BlockPos origin = curve.bePositions.getFirst();

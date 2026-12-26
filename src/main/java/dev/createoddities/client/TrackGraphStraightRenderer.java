@@ -8,10 +8,10 @@ import com.simibubi.create.content.trains.graph.TrackEdge;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import com.simibubi.create.content.trains.graph.TrackNode;
 import com.simibubi.create.content.trains.graph.TrackNodeLocation;
+import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackMaterial;
-import com.simibubi.create.content.trains.track.TrackRenderer;
 import dev.createoddities.config.OdditiesConfig;
-import net.createmod.catnip.render.CachedBuffers;
+import net.createmod.catnip.data.Couple;
 import net.createmod.catnip.render.DefaultSuperRenderTypeBuffer;
 import net.createmod.catnip.render.SuperRenderTypeBuffer;
 import net.minecraft.client.Camera;
@@ -56,7 +56,7 @@ public final class TrackGraphStraightRenderer {
     }
 
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return;
         }
         if (!ModList.get().isLoaded("distanthorizons")
@@ -104,9 +104,9 @@ public final class TrackGraphStraightRenderer {
             ms.pushPose();
             ms.translate(edge.start.x - cameraPos.x, edge.start.y - cameraPos.y,
                     edge.start.z - cameraPos.z);
-            createoddities$renderEdgeLocal(level, edge, ms, vb);
+            rendered |= TrackGraphCurveRenderer.renderVisibleSegments(
+                    level, edge.curve, ms, vb, cameraPos, maxDistanceSqr) > 0;
             ms.popPose();
-            rendered = true;
         }
 
         long now = System.currentTimeMillis();
@@ -118,69 +118,6 @@ public final class TrackGraphStraightRenderer {
 
         if (rendered) {
             buffer.draw();
-        }
-    }
-
-    private static void createoddities$renderEdgeLocal(Level level, StraightEdge edge, PoseStack ms,
-                                                       VertexConsumer vb) {
-        Vec3 direction = edge.end.subtract(edge.start);
-        double length = direction.length();
-        if (length < 1.0E-4) {
-            return;
-        }
-        // Match BezierConnection's lateral vector: faceNormal (up) cross
-        // direction. The opposite sign makes getModelAngles return roll=180°
-        // and flips the tie/rail models below the track.
-        Vec3 lateral = new Vec3(direction.z, 0, -direction.x).normalize();
-        TrackMaterial.TrackModelHolder modelHolder = edge.material
-                .getModelHolder();
-        BlockState air = Blocks.AIR.defaultBlockState();
-
-        int segments = Math.max(1, (int) Math.ceil(length / SEGMENT_LENGTH));
-        for (int i = 0; i < segments; i++) {
-            double t0 = i / (double) segments;
-            double t1 = (i + 1) / (double) segments;
-            Vec3 segmentStart = direction.scale(t0);
-            Vec3 segmentEnd = direction.scale(t1);
-            Vec3 midpoint = direction.scale((t0 + t1) * 0.5);
-            int light = LevelRenderer.getLightColor(level, BlockPos.containing(edge.start.add(midpoint)));
-
-            // Ties use the same model orientation convention as Create's
-            // curved-track SegmentAngles.
-            Vec3 tieAngles = TrackRenderer.getModelAngles(lateral, direction);
-            PoseStack tiePose = new PoseStack();
-            tiePose.translate(midpoint.x, midpoint.y, midpoint.z);
-            tiePose.mulPose(Axis.YP.rotation((float) tieAngles.y));
-            tiePose.mulPose(Axis.XP.rotation((float) tieAngles.x));
-            tiePose.mulPose(Axis.ZP.rotation((float) tieAngles.z));
-            tiePose.translate(-0.5f, -2.0f / 16.0f - 1.0f / 256.0f, 0);
-            CachedBuffers.partial(modelHolder.tie(), air)
-                    .mulPose(tiePose.last().pose())
-                    .mulNormal(tiePose.last().normal())
-                    .light(light)
-                    .renderInto(ms, vb);
-
-            for (int side = -1; side <= 1; side += 2) {
-                double offset = side * RAIL_OFFSET;
-                Vec3 railStart = segmentStart.add(lateral.scale(offset));
-                Vec3 railEnd = segmentEnd.add(lateral.scale(offset));
-                Vec3 railDirection = railEnd.subtract(railStart);
-                Vec3 railAngles = TrackRenderer.getModelAngles(lateral, railDirection);
-
-                PoseStack railPose = new PoseStack();
-                railPose.translate(railStart.x, railStart.y, railStart.z);
-                railPose.mulPose(Axis.YP.rotation((float) railAngles.y));
-                railPose.mulPose(Axis.XP.rotation((float) railAngles.x));
-                railPose.mulPose(Axis.ZP.rotation((float) railAngles.z));
-                railPose.translate(0, -2.0f / 16.0f - 1.0f / 256.0f, -1.0f / 32.0f);
-                railPose.scale(1, 1, (float) railDirection.length() * 2.1f);
-
-                CachedBuffers.partial(side < 0 ? modelHolder.leftSegment() : modelHolder.rightSegment(), air)
-                        .mulPose(railPose.last().pose())
-                        .mulNormal(railPose.last().normal())
-                        .light(light)
-                        .renderInto(ms, vb);
-            }
         }
     }
 
@@ -219,7 +156,11 @@ public final class TrackGraphStraightRenderer {
                     Vec3 start = node.getLocation().getLocation();
                     Vec3 end = other.getLocation().getLocation();
                     if (start.distanceToSqr(end) > 1.0E-4) {
-                        edges.add(new StraightEdge(start, end, edge.getTrackMaterial()));
+                        BezierConnection curve = createoddities$createStraightCurve(start, end,
+                                edge.getTrackMaterial());
+                        if (curve != null) {
+                            edges.add(new StraightEdge(start, end, curve));
+                        }
                     }
                 }
             }
@@ -228,6 +169,25 @@ public final class TrackGraphStraightRenderer {
         LOGGER.info("Straight far-track edges cached: {}", edges.size());
     }
 
-    private record StraightEdge(Vec3 start, Vec3 end, TrackMaterial material) {
+    private static BezierConnection createoddities$createStraightCurve(Vec3 start, Vec3 end,
+                                                                        TrackMaterial material) {
+        Vec3 direction = end.subtract(start);
+        double length = direction.length();
+        if (length < 1.0E-4) {
+            return null;
+        }
+        Vec3 normalized = direction.scale(1.0 / length);
+        Vec3 up = new Vec3(0, 1, 0);
+        return new BezierConnection(
+                Couple.create(BlockPos.containing(start), BlockPos.containing(end)),
+                Couple.create(Vec3.ZERO, direction),
+                Couple.create(normalized, normalized),
+                Couple.create(up, up),
+                true,
+                false,
+                material);
+    }
+
+    private record StraightEdge(Vec3 start, Vec3 end, BezierConnection curve) {
     }
 }

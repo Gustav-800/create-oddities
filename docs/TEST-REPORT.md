@@ -5,12 +5,12 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 188,416 bytes |
-| SHA-256 | `0EB310D33E97E31D9E0D08122A75CC755FD211203BFA74B6804E5EC815C838FC` |
+| Size | 187,159 bytes |
+| SHA-256 | `743AFFD1CEEF92B57F6CE397AAB5251707AA77F6FBA159A76F023FB39500B185` |
 | Status | Compile and existing tests passed; waiting for in-game verification |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
-- Straight far tracks now use Create's `tie`/`leftSegment`/`rightSegment` partial models with original textures and orientations
+- Straight far tracks now use Create's `tie`/`leftSegment`/`rightSegment` partial models by constructing a straight `BezierConnection` and reusing the proven curve segment renderer
 - Old DH box LOD builder no longer runs; `DistantHorizonsTrackLod` only keeps the native-track exclusion logic
 - Curve renderer retains per-segment culling
 
