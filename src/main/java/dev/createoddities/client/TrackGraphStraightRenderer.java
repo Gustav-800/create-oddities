@@ -11,10 +11,14 @@ import com.simibubi.create.content.trains.graph.TrackEdge;
 import com.simibubi.create.content.trains.graph.TrackGraph;
 import com.simibubi.create.content.trains.graph.TrackNode;
 import com.simibubi.create.content.trains.graph.TrackNodeLocation;
+import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackBlock;
 import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackShape;
 import dev.createoddities.content.track.LongTrainTrackBlock;
+import net.createmod.catnip.data.Couple;
+import net.createmod.catnip.data.Iterate;
+import net.createmod.catnip.render.CachedBuffers;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -27,18 +31,18 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.util.RandomSource;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,17 +52,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Far renderer for Create's static / aligned tracks.
+ * Unified custom renderer for aligned/static Create tracks.
  *
- * <p>Create's track graph merges straight runs into long TrackEdges. This
- * renderer expands every edge along its block axis, then bakes all resulting
- * static models into one VertexBuffer per chunk. In the hot path each visible
- * chunk costs a distance/frustum test and one VBO draw call.</p>
+ * <p>Curves are rendered from Create's tie/rail partial models. Aligned
+ * straight runs are now rendered from synthetic straight Bezier segments
+ * using exactly the same partial models, lighting and tie spacing, so curves
+ * and straight tracks no longer look like two different renderers. Normal
+ * chunk-rendered TrackBlock models are hidden client-side while this renderer
+ * owns all aligned tracks.</p>
  *
- * <p>A chunk is handled by the far renderer when it is outside the vanilla
- * render distance OR not loaded yet. Loaded chunks inside the vanilla render
- * distance stay on Create's normal chunk renderer. This fills the old gap
- * between the loaded render distance and the DH LOD horizon.</p>
+ * <p>Long Train Tracks keep their custom 2:1 block models and are baked as
+ * per-chunk blockstate meshes; all other static shapes use the partial-model
+ * path.</p>
  */
 public final class TrackGraphStraightRenderer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
@@ -66,7 +71,7 @@ public final class TrackGraphStraightRenderer {
 
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
-    private static List<ChunkMesh> createoddities$cachedChunks = List.of();
+    private static List<Mesh> createoddities$cachedMeshes = List.of();
     private static int createoddities$cachedChains;
     private static int createoddities$cachedBlocks;
     private static volatile boolean createoddities$geometryDirty;
@@ -82,38 +87,37 @@ public final class TrackGraphStraightRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             return;
         }
-        if (!ModList.get().isLoaded("distanthorizons")
-                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
-            return;
-        }
-
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) {
             return;
         }
+        boolean farActive = ModList.get().isLoaded("distanthorizons")
+                && DistantHorizonsTrackLod.isFarRenderingEnabled();
+        if (farActive && DistantHorizonsTrackHook.hasRenderedThisFrame()) {
+            return;
+        }
 
         if (createoddities$geometryDirty) {
-            createoddities$closeCachedChunks();
+            createoddities$closeCachedMeshes();
             createoddities$cachedVersion = Integer.MIN_VALUE;
             createoddities$geometryDirty = false;
         }
         createoddities$refreshCache(level);
-        if (createoddities$cachedChunks.isEmpty()) {
+        if (createoddities$cachedMeshes.isEmpty()) {
             return;
         }
 
         Camera camera = event.getCamera();
         Vec3 cameraPos = camera.getPosition();
         Frustum frustum = event.getFrustum();
-        double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
+        double maxDistance = farActive
+                ? TrackGraphCurveRenderer.getMaximumRenderDistance(mc)
+                : Math.max(64.0, mc.options.getEffectiveRenderDistance() * 16.0 + 64.0);
         double maxDistanceSqr = maxDistance * maxDistance;
-        // Render all aligned track chunks with the custom VBO whenever the DH
-        // far renderer is active. Normal chunk models remain underneath, but
-        // the opaque custom copy now covers them everywhere, exactly like the
-        // curve renderer does for curves. This removes the normal/far seam.
-        List<ChunkMesh> visible = new ArrayList<>();
-        for (ChunkMesh mesh : createoddities$cachedChunks) {
+
+        List<Mesh> visible = new ArrayList<>();
+        for (Mesh mesh : createoddities$cachedMeshes) {
             if (mesh.bounds.distanceToSqr(cameraPos) > maxDistanceSqr) {
                 continue;
             }
@@ -130,54 +134,90 @@ public final class TrackGraphStraightRenderer {
         Matrix4f baseModelView = new Matrix4f(event.getModelViewMatrix());
         Matrix4f projection = event.getProjectionMatrix();
         RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(false);
+        RenderSystem.depthMask(true);
         type.setupRenderState();
-        RenderSystem.depthMask(false);
-        // Same geometry is still drawn by Create's normal chunk renderer below;
-        // polygon offset makes the custom copy win the depth test without
-        // z-fighting or the old black artifact.
-        GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
-        GL11.glPolygonOffset(-1.0F, -1.0F);
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            createoddities$drawChunks(visible, baseModelView, projection, shader, cameraPos);
+            for (Mesh mesh : visible) {
+                Matrix4f modelView = new Matrix4f(baseModelView);
+                modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
+                        mesh.origin.getY() - (float) cameraPos.y,
+                        mesh.origin.getZ() - (float) cameraPos.z);
+                mesh.buffer.bind();
+                mesh.buffer.drawWithShader(modelView, projection, shader);
+            }
+            VertexBuffer.unbind();
         }
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
         type.clearRenderState();
-        RenderSystem.depthMask(true);
 
         long now = System.currentTimeMillis();
         if (now - createoddities$lastLogMs >= 5000L) {
             createoddities$lastLogMs = now;
-            LOGGER.info("Straight far-track: chains={} blocks={} visibleChunks={} maxDistance={}",
-                    createoddities$cachedChains, createoddities$cachedBlocks, visible.size(), (int) maxDistance);
+            LOGGER.info("Aligned track renderer: chains={} blocks={} meshes={} far={} maxDistance={}",
+                    createoddities$cachedChains, createoddities$cachedBlocks, visible.size(), farActive,
+                    (int) maxDistance);
         }
     }
 
-    private static void createoddities$drawChunks(List<ChunkMesh> chunks, Matrix4f baseModelView,
-                                                  Matrix4f projection, ShaderInstance shader, Vec3 cameraPos) {
-        for (ChunkMesh mesh : chunks) {
-            Matrix4f modelView = new Matrix4f(baseModelView);
-            modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
-                    mesh.origin.getY() - (float) cameraPos.y,
-                    mesh.origin.getZ() - (float) cameraPos.z);
-            mesh.buffer.bind();
-            mesh.buffer.drawWithShader(modelView, projection, shader);
+    /**
+     * Draws the same VBO meshes from inside Distant Horizons' generic-object
+     * render pass, while DH's framebuffer and depth buffer are bound.
+     */
+    public static void renderDeferred(Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null || mc.player == null
+                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+            return;
         }
-        VertexBuffer.unbind();
+        if (createoddities$geometryDirty) {
+            createoddities$closeCachedMeshes();
+            createoddities$cachedVersion = Integer.MIN_VALUE;
+            createoddities$geometryDirty = false;
+        }
+        createoddities$refreshCache(level);
+        if (createoddities$cachedMeshes.isEmpty()) {
+            return;
+        }
+        double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
+        double maxDistanceSqr = maxDistance * maxDistance;
+        List<Mesh> visible = new ArrayList<>();
+        for (Mesh mesh : createoddities$cachedMeshes) {
+            if (mesh.bounds.distanceToSqr(cameraPos) <= maxDistanceSqr) {
+                visible.add(mesh);
+            }
+        }
+        if (visible.isEmpty()) {
+            return;
+        }
+        RenderType type = RenderType.cutoutMipped();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(true);
+        type.setupRenderState();
+        ShaderInstance shader = RenderSystem.getShader();
+        if (shader != null) {
+            for (Mesh mesh : visible) {
+                Matrix4f modelView = new Matrix4f(baseModelView);
+                modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
+                        mesh.origin.getY() - (float) cameraPos.y,
+                        mesh.origin.getZ() - (float) cameraPos.z);
+                mesh.buffer.bind();
+                mesh.buffer.drawWithShader(modelView, projection, shader);
+            }
+            VertexBuffer.unbind();
+        }
+        type.clearRenderState();
     }
 
-    private static void createoddities$closeCachedChunks() {
-        for (ChunkMesh mesh : createoddities$cachedChunks) {
+    private static void createoddities$closeCachedMeshes() {
+        for (Mesh mesh : createoddities$cachedMeshes) {
             try {
                 mesh.buffer.close();
             } catch (Throwable ignored) {
                 // GL context may already be gone during reload/shutdown.
             }
         }
-        createoddities$cachedChunks = List.of();
+        createoddities$cachedMeshes = List.of();
     }
 
     private static boolean createoddities$chunkLoaded(ClientLevel level, BlockPos position) {
@@ -186,7 +226,7 @@ public final class TrackGraphStraightRenderer {
     }
 
     private static int createoddities$light(ClientLevel level, BlockPos position) {
-        if (level.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) == null) {
+        if (!createoddities$chunkLoaded(level, position)) {
             return LightTexture.FULL_SKY;
         }
         return LevelRenderer.getLightColor(level, position);
@@ -199,11 +239,13 @@ public final class TrackGraphStraightRenderer {
             return;
         }
 
-        createoddities$closeCachedChunks();
+        createoddities$closeCachedMeshes();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
         Map<BlockPos, BlockState> uniqueBlocks = new LinkedHashMap<>();
         Map<String, Integer> stateCounts = new LinkedHashMap<>();
+        Map<ChunkPos, List<StraightBlock>> longBlocksByChunk = new LinkedHashMap<>();
+        List<Mesh> meshes = new ArrayList<>();
         int chains = 0;
 
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
@@ -233,6 +275,14 @@ public final class TrackGraphStraightRenderer {
                         continue;
                     }
                     chains++;
+                    Block materialBlock = edge.getTrackMaterial().getBlock();
+                    boolean longTrack = materialBlock instanceof LongTrainTrackBlock;
+                    if (!longTrack) {
+                        Mesh chainMesh = createoddities$bakeChain(level, start, end, edge);
+                        if (chainMesh != null) {
+                            meshes.add(chainMesh);
+                        }
+                    }
 
                     Vec3 a = start;
                     Vec3 b = end;
@@ -247,52 +297,137 @@ public final class TrackGraphStraightRenderer {
                     }
                     int count = Math.max(1, (int) Math.round(length / stepLength));
                     for (int i = 0; i < count; i++) {
-                        Vec3 center = a.add(plan.step.scale(i + 0.5));
-                        BlockPos position = BlockPos.containing(center);
+                        BlockPos position = BlockPos.containing(a.add(plan.step.scale(i + 0.5)));
                         uniqueBlocks.putIfAbsent(position, plan.state);
                         stateCounts.merge(createoddities$stateLabel(plan.state), 1, Integer::sum);
-                    }
-                }
-            }
-        }
-
-        Map<ChunkPos, List<StraightBlock>> byChunk = new LinkedHashMap<>();
-        for (Map.Entry<BlockPos, BlockState> entry : uniqueBlocks.entrySet()) {
-            ChunkPos chunkPos = new ChunkPos(entry.getKey());
-            byChunk.computeIfAbsent(chunkPos, key -> new ArrayList<>())
-                    .add(new StraightBlock(entry.getKey(), entry.getValue()));
-        }
-
-        List<ChunkMesh> chunks = new ArrayList<>(byChunk.size());
-        int checked = 0;
-        int mismatches = 0;
-        for (Map.Entry<ChunkPos, List<StraightBlock>> entry : byChunk.entrySet()) {
-            ChunkMesh mesh = ChunkMesh.bake(level, entry.getKey(), entry.getValue());
-            if (mesh == null) {
-                continue;
-            }
-            chunks.add(mesh);
-            for (StraightBlock block : entry.getValue()) {
-                if (createoddities$chunkLoaded(level, block.position)) {
-                    checked++;
-                    BlockState actual = level.getBlockState(block.position);
-                    if (!createoddities$sameTrackState(actual, block.state)) {
-                        mismatches++;
-                        if (mismatches <= 8) {
-                            LOGGER.info("Straight track state mismatch: pos={} expected={} actual={}",
-                                    block.position, createoddities$stateLabel(block.state),
-                                    createoddities$stateLabel(actual));
+                        if (longTrack) {
+                            longBlocksByChunk.computeIfAbsent(new ChunkPos(position), key -> new ArrayList<>())
+                                    .add(new StraightBlock(position, plan.state));
                         }
                     }
                 }
             }
         }
 
-        createoddities$cachedChunks = chunks;
+        for (Map.Entry<ChunkPos, List<StraightBlock>> entry : longBlocksByChunk.entrySet()) {
+            Mesh mesh = createoddities$bakeBlockstateChunk(level, entry.getKey(), entry.getValue());
+            if (mesh != null) {
+                meshes.add(mesh);
+            }
+        }
+
+        createoddities$cachedMeshes = meshes;
         createoddities$cachedChains = chains;
         createoddities$cachedBlocks = uniqueBlocks.size();
-        LOGGER.info("Straight far-track chunks baked: chains={} blocks={} chunks={} states={} loadedStateChecked={} stateMismatches={}",
-                chains, uniqueBlocks.size(), chunks.size(), stateCounts, checked, mismatches);
+        LOGGER.info("Aligned track meshes baked: chains={} blocks={} meshes={} states={}",
+                chains, uniqueBlocks.size(), meshes.size(), stateCounts);
+    }
+
+    /**
+     * Builds a straight Bezier using the graph node endpoints and the curve
+     * renderer's own partial models. The normal and tangent are chosen so the
+     * generated segment is a straight track, not a curved one.
+     */
+    private static Mesh createoddities$bakeChain(ClientLevel level, Vec3 start, Vec3 end, TrackEdge edge) {
+        Vec3 delta = end.subtract(start);
+        double length = delta.length();
+        if (length < 1.0E-4) {
+            return null;
+        }
+        Vec3 direction = delta.scale(1.0 / length);
+        Vec3 normal = new Vec3(0, 1, 0);
+        if (Math.abs(normal.dot(direction)) > 0.99) {
+            normal = new Vec3(0, 0, 1);
+        }
+        normal = normal.subtract(direction.scale(normal.dot(direction))).normalize();
+        BlockPos origin = BlockPos.containing(start);
+        BezierConnection connection = new BezierConnection(
+                Couple.create(origin, BlockPos.containing(end)),
+                Couple.create(start, end),
+                Couple.create(direction, direction.scale(-1)),
+                Couple.create(normal, normal),
+                true, false, edge.getTrackMaterial());
+
+        BlockState air = Blocks.AIR.defaultBlockState();
+        TrackMaterial.TrackModelHolder holder = edge.getTrackMaterial().getModelHolder();
+        BezierConnection.SegmentAngles segments = connection.getBakedSegments();
+        RenderType type = RenderType.cutoutMipped();
+        BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
+        PoseStack ms = new PoseStack();
+        for (int i = 1; i < segments.length; i++) {
+            int light = createoddities$light(level, segments.lightPosition[i].offset(origin));
+            CachedBuffers.partial(holder.tie(), air)
+                    .mulPose(segments.tieTransform[i].pose())
+                    .mulNormal(segments.tieTransform[i].normal())
+                    .light(light)
+                    .renderInto(ms, builder);
+            for (boolean first : Iterate.trueAndFalse) {
+                PoseStack.Pose transform = segments.railTransforms[i].get(first);
+                CachedBuffers.partial(first ? holder.leftSegment() : holder.rightSegment(), air)
+                        .mulPose(transform.pose())
+                        .mulNormal(transform.normal())
+                        .light(light)
+                        .renderInto(ms, builder);
+            }
+        }
+        MeshData mesh = builder.build();
+        if (mesh == null) {
+            return null;
+        }
+        VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+        buffer.bind();
+        buffer.upload(mesh);
+        VertexBuffer.unbind();
+        return new Mesh(origin, connection.getBounds().inflate(2.0), buffer);
+    }
+
+    private static Mesh createoddities$bakeBlockstateChunk(ClientLevel level, ChunkPos chunkPos,
+                                                           List<StraightBlock> blocks) {
+        int minX = chunkPos.getMinBlockX();
+        int minZ = chunkPos.getMinBlockZ();
+        int minY = Integer.MAX_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        for (StraightBlock block : blocks) {
+            minY = Math.min(minY, block.position.getY());
+            maxY = Math.max(maxY, block.position.getY());
+        }
+        BlockPos origin = new BlockPos(minX, minY, minZ);
+        AABB bounds = new AABB(minX - 2.0, minY - 2.0, minZ - 2.0,
+                minX + 18.0, maxY + 3.0, minZ + 18.0);
+        RenderType type = RenderType.cutoutMipped();
+        BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
+        MultiBufferSource source = renderType -> builder;
+        PoseStack ms = new PoseStack();
+        TrackRenderSuppression.beginBake();
+        try {
+            for (StraightBlock block : blocks) {
+                ms.pushPose();
+                ms.translate(block.position.getX() - origin.getX(),
+                        block.position.getY() - origin.getY(),
+                        block.position.getZ() - origin.getZ());
+                if (createoddities$chunkLoaded(level, block.position)) {
+                    Minecraft.getInstance().getBlockRenderer().renderBatched(
+                            block.state, block.position, level, ms, builder, true,
+                            RandomSource.create(block.position.asLong()), ModelData.EMPTY, type);
+                } else {
+                    Minecraft.getInstance().getBlockRenderer()
+                            .renderSingleBlock(block.state, ms, source,
+                                    LightTexture.FULL_SKY, OverlayTexture.NO_OVERLAY);
+                }
+                ms.popPose();
+            }
+        } finally {
+            TrackRenderSuppression.endBake();
+        }
+        MeshData mesh = builder.build();
+        if (mesh == null) {
+            return null;
+        }
+        VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+        buffer.bind();
+        buffer.upload(mesh);
+        VertexBuffer.unbind();
+        return new Mesh(origin, bounds, buffer);
     }
 
     private static ChainPlan createoddities$planForEdge(Vec3 start, Vec3 end, TrackMaterial material) {
@@ -377,74 +512,12 @@ public final class TrackGraphStraightRenderer {
         return block.builtInRegistryHolder().key().location().toString();
     }
 
-    private static boolean createoddities$sameTrackState(BlockState actual, BlockState expected) {
-        if (!actual.is(expected.getBlock())) {
-            return false;
-        }
-        return !actual.hasProperty(TrackBlock.SHAPE) || !expected.hasProperty(TrackBlock.SHAPE)
-                || actual.getValue(TrackBlock.SHAPE) == expected.getValue(TrackBlock.SHAPE);
-    }
-
     private record ChainPlan(BlockState state, Vec3 step) {
     }
 
     private record StraightBlock(BlockPos position, BlockState state) {
     }
 
-    private static final class ChunkMesh {
-        private final BlockPos origin;
-        private final AABB bounds;
-        private final VertexBuffer buffer;
-
-        private ChunkMesh(BlockPos origin, AABB bounds, VertexBuffer buffer) {
-            this.origin = origin;
-            this.bounds = bounds;
-            this.buffer = buffer;
-        }
-
-        private static ChunkMesh bake(ClientLevel level, ChunkPos chunkPos, List<StraightBlock> blocks) {
-            int minX = chunkPos.getMinBlockX();
-            int minZ = chunkPos.getMinBlockZ();
-            int minY = Integer.MAX_VALUE;
-            int maxY = Integer.MIN_VALUE;
-            for (StraightBlock block : blocks) {
-                minY = Math.min(minY, block.position.getY());
-                maxY = Math.max(maxY, block.position.getY());
-            }
-            BlockPos origin = new BlockPos(minX, minY, minZ);
-            AABB bounds = new AABB(minX - 2.0, minY - 2.0, minZ - 2.0,
-                    minX + 18.0, maxY + 3.0, minZ + 18.0);
-            RenderType type = RenderType.cutoutMipped();
-            BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-            MultiBufferSource source = renderType -> builder;
-            PoseStack ms = new PoseStack();
-            for (StraightBlock block : blocks) {
-                ms.pushPose();
-                ms.translate(block.position.getX() - origin.getX(),
-                        block.position.getY() - origin.getY(),
-                        block.position.getZ() - origin.getZ());
-                if (createoddities$chunkLoaded(level, block.position)) {
-                    // Use the real level so ambient occlusion and smooth light
-                    // match Create's normal chunk-rendered track model exactly.
-                    Minecraft.getInstance().getBlockRenderer().renderBatched(
-                            block.state, block.position, level, ms, builder, true,
-                            RandomSource.create(block.position.asLong()), ModelData.EMPTY, type);
-                } else {
-                    Minecraft.getInstance().getBlockRenderer()
-                            .renderSingleBlock(block.state, ms, source,
-                                    LightTexture.FULL_SKY, OverlayTexture.NO_OVERLAY);
-                }
-                ms.popPose();
-            }
-            MeshData mesh = builder.build();
-            if (mesh == null) {
-                return null;
-            }
-            VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
-            vertexBuffer.bind();
-            vertexBuffer.upload(mesh);
-            VertexBuffer.unbind();
-            return new ChunkMesh(origin, bounds, vertexBuffer);
-        }
+    private record Mesh(BlockPos origin, AABB bounds, VertexBuffer buffer) {
     }
 }
