@@ -35,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -104,21 +105,31 @@ public final class TrackGraphStraightRenderer {
         Frustum frustum = event.getFrustum();
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
-        int viewChunks = Math.max(1, mc.options.getEffectiveRenderDistance() - 2);
+        int viewChunks = mc.options.getEffectiveRenderDistance();
+        int fadeStart = Math.max(0, viewChunks - 2);
+        int fadeEnd = Math.max(viewChunks, fadeStart + 1);
         int cameraChunkX = (int) Math.floor(cameraPos.x) >> 4;
         int cameraChunkZ = (int) Math.floor(cameraPos.z) >> 4;
 
-        List<ChunkMesh> visible = new ArrayList<>();
+        List<VisibleChunk> visible = new ArrayList<>();
         for (ChunkMesh mesh : createoddities$cachedChunks) {
             int chunkX = mesh.origin.getX() >> 4;
             int chunkZ = mesh.origin.getZ() >> 4;
-            boolean inVanillaView = Math.abs(chunkX - cameraChunkX) <= viewChunks
-                    && Math.abs(chunkZ - cameraChunkZ) <= viewChunks;
-            // Keep two chunks of overlap inside the normal render distance so
-            // the far path crossfades/overlaps with Create's normal models, the
-            // same seam strategy used by curves. Deeper chunks stay vanilla.
-            if (inVanillaView && createoddities$chunkLoaded(level, mesh.origin)) {
+            int dx = Math.abs(chunkX - cameraChunkX);
+            int dz = Math.abs(chunkZ - cameraChunkZ);
+            int chunkDistance = Math.max(dx, dz);
+            boolean loaded = createoddities$chunkLoaded(level, mesh.origin);
+            float alpha;
+            if (!loaded) {
+                alpha = 1.0F;
+            } else if (chunkDistance <= fadeStart) {
+                // Deep inside the normal render distance: Create's chunk
+                // renderer owns the model.
                 continue;
+            } else if (chunkDistance <= fadeEnd) {
+                alpha = Math.min(1.0F, (chunkDistance - fadeStart) / (float) (fadeEnd - fadeStart));
+            } else {
+                alpha = 1.0F;
             }
             if (mesh.bounds.distanceToSqr(cameraPos) > maxDistanceSqr) {
                 continue;
@@ -126,31 +137,42 @@ public final class TrackGraphStraightRenderer {
             if (frustum != null && !frustum.isVisible(mesh.bounds)) {
                 continue;
             }
-            visible.add(mesh);
+            visible.add(new VisibleChunk(mesh, alpha));
         }
         if (visible.isEmpty()) {
             return;
         }
 
-        RenderType type = RenderType.cutoutMipped();
+        // Draw the far geometry as an alpha overlay. In the two-chunk overlap
+        // the normal model remains below while the far model fades in; the
+        // polygon offset plus depth-write-off prevents z-fighting/flashing that
+        // previously made the overlap look black.
+        RenderType type = RenderType.translucent();
         Matrix4f baseModelView = new Matrix4f(event.getModelViewMatrix());
         Matrix4f projection = event.getProjectionMatrix();
         RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(true);
+        RenderSystem.depthMask(false);
         type.setupRenderState();
+        GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+        GL11.glPolygonOffset(-1.0F, -1.0F);
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
-            for (ChunkMesh mesh : visible) {
+            for (VisibleChunk visibleChunk : visible) {
+                ChunkMesh mesh = visibleChunk.mesh;
                 Matrix4f modelView = new Matrix4f(baseModelView);
                 modelView.translate(mesh.origin.getX() - (float) cameraPos.x,
                         mesh.origin.getY() - (float) cameraPos.y,
                         mesh.origin.getZ() - (float) cameraPos.z);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, visibleChunk.alpha);
                 mesh.buffer.bind();
                 mesh.buffer.drawWithShader(modelView, projection, shader);
             }
             VertexBuffer.unbind();
         }
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
         type.clearRenderState();
+        RenderSystem.depthMask(true);
 
         long now = System.currentTimeMillis();
         if (now - createoddities$lastLogMs >= 5000L) {
@@ -373,6 +395,9 @@ public final class TrackGraphStraightRenderer {
     }
 
     private record StraightBlock(BlockPos position, BlockState state) {
+    }
+
+    private record VisibleChunk(ChunkMesh mesh, float alpha) {
     }
 
     private static final class ChunkMesh {
