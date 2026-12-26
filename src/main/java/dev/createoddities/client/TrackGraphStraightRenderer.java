@@ -76,9 +76,7 @@ public final class TrackGraphStraightRenderer {
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static int createoddities$cachedLoadedChunks = -1;
     private static long createoddities$rebuildAfterNanos;
-    private static List<BlockPos> createoddities$lightSamples = List.of();
-    private static long createoddities$lightHash;
-    private static long createoddities$lastLightCheckNanos;
+    private static Map<ChunkPos, List<StraightBlock>> createoddities$longBlocksByChunk = Map.of();
     private static List<Mesh> createoddities$cachedMeshes = List.of();
     private static int createoddities$cachedChains;
     private static int createoddities$cachedBlocks;
@@ -105,14 +103,13 @@ public final class TrackGraphStraightRenderer {
         if (!farActive) {
             return;
         }
-        createoddities$refreshLightingIfChanged(level);
-
         if (createoddities$geometryDirty) {
             createoddities$closeCachedMeshes();
             createoddities$cachedVersion = Integer.MIN_VALUE;
             createoddities$geometryDirty = false;
         }
         createoddities$refreshCache(level);
+        createoddities$refreshDirtyChunks(level);
         if (createoddities$cachedMeshes.isEmpty()) {
             return;
         }
@@ -178,13 +175,13 @@ public final class TrackGraphStraightRenderer {
                 || !ModList.get().isLoaded("distanthorizons")) {
             return;
         }
-        createoddities$refreshLightingIfChanged(level);
         if (createoddities$geometryDirty) {
             createoddities$closeCachedMeshes();
             createoddities$cachedVersion = Integer.MIN_VALUE;
             createoddities$geometryDirty = false;
         }
         createoddities$refreshCache(level);
+        createoddities$refreshDirtyChunks(level);
         if (createoddities$cachedMeshes.isEmpty()) {
             return;
         }
@@ -265,26 +262,75 @@ public final class TrackGraphStraightRenderer {
         return light == 0 ? LightTexture.FULL_SKY : light;
     }
 
-    private static long createoddities$computeLightHash(ClientLevel level, List<BlockPos> samples) {
-        long hash = 1125899906842597L;
-        for (BlockPos position : samples) {
-            hash = 31L * hash + (createoddities$light(level, position) ^ position.asLong());
-        }
-        return hash;
-    }
-
-    private static void createoddities$refreshLightingIfChanged(ClientLevel level) {
-        long now = System.nanoTime();
-        if (now - createoddities$lastLightCheckNanos < 250_000_000L
-                || createoddities$lightSamples.isEmpty()) {
+    private static void createoddities$refreshDirtyChunks(ClientLevel level) {
+        Set<ChunkPos> dirty = TrackLightingEvents.drainStraight();
+        if (dirty.isEmpty() || createoddities$cachedMeshes.isEmpty()) {
             return;
         }
-        createoddities$lastLightCheckNanos = now;
-        long hash = createoddities$computeLightHash(level, createoddities$lightSamples);
-        if (hash != createoddities$lightHash) {
-            createoddities$lightHash = hash;
-            createoddities$geometryDirty = true;
+        boolean intersects = false;
+        for (Mesh mesh : createoddities$cachedMeshes) {
+            if (dirty.contains(mesh.chunk)) {
+                intersects = true;
+                break;
+            }
         }
+        if (!intersects) {
+            return;
+        }
+        List<Mesh> updated = new ArrayList<>(createoddities$cachedMeshes.size() + 16);
+        for (Mesh mesh : createoddities$cachedMeshes) {
+            if (dirty.contains(mesh.chunk)) {
+                try {
+                    mesh.buffer.close();
+                } catch (Throwable ignored) {
+                    // GL context may already be gone during shutdown/reload.
+                }
+            } else {
+                updated.add(mesh);
+            }
+        }
+        for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
+            for (TrackNodeLocation location : graph.getNodes()) {
+                if (!level.dimension().equals(location.dimension)) {
+                    continue;
+                }
+                TrackNode node = graph.locateNode(location);
+                Map<TrackNode, TrackEdge> connections = graph.getConnectionsFrom(node);
+                int hashCode = node.hashCode();
+                for (Map.Entry<TrackNode, TrackEdge> entry : connections.entrySet()) {
+                    TrackNode other = entry.getKey();
+                    if (other.hashCode() > hashCode) {
+                        continue;
+                    }
+                    TrackEdge edge = entry.getValue();
+                    if (edge.getTurn() != null || edge.isInterDimensional()) {
+                        continue;
+                    }
+                    Vec3 start = node.getLocation().getLocation();
+                    Vec3 end = other.getLocation().getLocation();
+                    if (start.distanceToSqr(end) <= 1.0E-4) {
+                        continue;
+                    }
+                    ChainPlan plan = createoddities$planForEdge(start, end, edge.getTrackMaterial());
+                    if (plan == null || edge.getTrackMaterial().getBlock() instanceof LongTrainTrackBlock) {
+                        continue;
+                    }
+                    updated.addAll(createoddities$bakeChain(level, start, end, edge,
+                            node.getNormal(), other.getNormal(), dirty));
+                }
+            }
+        }
+        for (Map.Entry<ChunkPos, List<StraightBlock>> entry : createoddities$longBlocksByChunk.entrySet()) {
+            if (!dirty.contains(entry.getKey())) {
+                continue;
+            }
+            Mesh mesh = createoddities$bakeBlockstateChunk(level, entry.getKey(), entry.getValue());
+            if (mesh != null) {
+                updated.add(mesh);
+            }
+        }
+        createoddities$cachedMeshes = updated;
+        LOGGER.info("Aligned track dirty chunks rebuilt: chunks={} meshes={}", dirty.size(), updated.size());
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
@@ -308,7 +354,6 @@ public final class TrackGraphStraightRenderer {
         Map<String, Integer> stateCounts = new LinkedHashMap<>();
         Map<ChunkPos, List<StraightBlock>> longBlocksByChunk = new LinkedHashMap<>();
         List<Mesh> meshes = new ArrayList<>();
-        Set<BlockPos> lightSamples = new LinkedHashSet<>();
         int chains = 0;
 
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
@@ -342,7 +387,7 @@ public final class TrackGraphStraightRenderer {
                     boolean longTrack = materialBlock instanceof LongTrainTrackBlock;
                     if (!longTrack) {
                         List<Mesh> chainMeshes = createoddities$bakeChain(level, start, end, edge,
-                                node.getNormal(), other.getNormal(), lightSamples);
+                                node.getNormal(), other.getNormal(), null);
                         meshes.addAll(chainMeshes);
                     }
 
@@ -378,28 +423,11 @@ public final class TrackGraphStraightRenderer {
             }
         }
 
-        lightSamples.addAll(uniqueBlocks.keySet());
-        // Long Train Tracks are baked with smooth block lighting/AO. A light
-        // next to a block can change a face vertex without changing the light
-        // at the block center, so include the six immediate neighbours too.
-        for (List<StraightBlock> longBlocks : longBlocksByChunk.values()) {
-            for (StraightBlock block : longBlocks) {
-                BlockPos pos = block.position;
-                lightSamples.add(pos);
-                lightSamples.add(pos.above());
-                lightSamples.add(pos.below());
-                lightSamples.add(pos.north());
-                lightSamples.add(pos.south());
-                lightSamples.add(pos.east());
-                lightSamples.add(pos.west());
-            }
-        }
         createoddities$cachedMeshes = meshes;
         createoddities$cachedChains = chains;
         createoddities$cachedBlocks = uniqueBlocks.size();
-        createoddities$lightSamples = new ArrayList<>(lightSamples);
-        createoddities$lightHash = createoddities$computeLightHash(level, createoddities$lightSamples);
-        createoddities$lastLightCheckNanos = System.nanoTime();
+        createoddities$longBlocksByChunk = longBlocksByChunk;
+        TrackLightingEvents.clearStraight();
         LOGGER.info("Aligned track meshes baked: chains={} blocks={} meshes={} states={}",
                 chains, uniqueBlocks.size(), meshes.size(), stateCounts);
     }
@@ -410,7 +438,7 @@ public final class TrackGraphStraightRenderer {
      * generated segment is a straight track, not a curved one.
      */
     private static List<Mesh> createoddities$bakeChain(ClientLevel level, Vec3 start, Vec3 end, TrackEdge edge,
-                                                         Vec3 startNormal, Vec3 endNormal, Set<BlockPos> lightSamples) {
+                                                         Vec3 startNormal, Vec3 endNormal, Set<ChunkPos> onlyChunks) {
         Vec3 delta = end.subtract(start);
         double length = delta.length();
         if (length < 1.0E-4) {
@@ -438,11 +466,13 @@ public final class TrackGraphStraightRenderer {
         List<Mesh> meshes = new ArrayList<>();
         RenderType type = RenderType.cutoutMipped();
         for (Map.Entry<ChunkPos, List<Integer>> group : groups.entrySet()) {
+            if (onlyChunks != null && !onlyChunks.contains(group.getKey())) {
+                continue;
+            }
             BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
             PoseStack ms = new PoseStack();
             for (int i : group.getValue()) {
                 BlockPos lightPosition = segments.lightPosition[i].offset(origin);
-                lightSamples.add(lightPosition);
                 int light = createoddities$light(level, lightPosition);
                 CachedBuffers.partial(holder.tie(), air)
                         .disableDiffuse()

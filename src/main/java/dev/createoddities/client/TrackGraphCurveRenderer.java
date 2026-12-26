@@ -66,9 +66,6 @@ public final class TrackGraphCurveRenderer {
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static int createoddities$cachedLoadedChunks = -1;
     private static long createoddities$rebuildAfterNanos;
-    private static List<BlockPos> createoddities$lightSamples = List.of();
-    private static long createoddities$lightHash;
-    private static long createoddities$lastLightCheckNanos;
     private static List<CurveMesh> createoddities$cachedCurves = List.of();
     private static volatile boolean createoddities$geometryDirty;
 
@@ -119,8 +116,8 @@ public final class TrackGraphCurveRenderer {
             createoddities$cachedVersion = Integer.MIN_VALUE;
             createoddities$geometryDirty = false;
         }
-        createoddities$refreshLightingIfChanged(level);
         createoddities$refreshCache(level);
+        createoddities$refreshDirtyChunks(level);
         if (createoddities$cachedCurves.isEmpty()) {
             return;
         }
@@ -191,8 +188,8 @@ public final class TrackGraphCurveRenderer {
             createoddities$cachedVersion = Integer.MIN_VALUE;
             createoddities$geometryDirty = false;
         }
-        createoddities$refreshLightingIfChanged(level);
         createoddities$refreshCache(level);
+        createoddities$refreshDirtyChunks(level);
         if (createoddities$cachedCurves.isEmpty()) {
             return;
         }
@@ -270,26 +267,41 @@ public final class TrackGraphCurveRenderer {
         return level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null;
     }
 
-    private static long createoddities$computeLightHash(ClientLevel level, List<BlockPos> samples) {
-        long hash = 1125899906842597L;
-        for (BlockPos position : samples) {
-            hash = 31L * hash + (createoddities$light(level, position) ^ position.asLong());
-        }
-        return hash;
-    }
-
-    private static void createoddities$refreshLightingIfChanged(ClientLevel level) {
-        long now = System.nanoTime();
-        if (now - createoddities$lastLightCheckNanos < 250_000_000L
-                || createoddities$lightSamples.isEmpty()) {
+    private static void createoddities$refreshDirtyChunks(ClientLevel level) {
+        Set<ChunkPos> dirty = TrackLightingEvents.drainCurve();
+        if (dirty.isEmpty() || createoddities$cachedCurves.isEmpty()) {
             return;
         }
-        createoddities$lastLightCheckNanos = now;
-        long hash = createoddities$computeLightHash(level, createoddities$lightSamples);
-        if (hash != createoddities$lightHash) {
-            createoddities$lightHash = hash;
-            createoddities$geometryDirty = true;
+        boolean intersects = false;
+        for (CurveMesh mesh : createoddities$cachedCurves) {
+            if (dirty.contains(mesh.chunk)) {
+                intersects = true;
+                break;
+            }
         }
+        if (!intersects) {
+            return;
+        }
+        List<CurveMesh> updated = new ArrayList<>(createoddities$cachedCurves.size() + 16);
+        for (CurveMesh mesh : createoddities$cachedCurves) {
+            if (dirty.contains(mesh.chunk)) {
+                try {
+                    mesh.buffer.close();
+                } catch (Throwable ignored) {
+                    // GL context may already be gone during shutdown/reload.
+                }
+            } else {
+                updated.add(mesh);
+            }
+        }
+        for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
+            graph.invalidateBounds();
+            for (BezierConnection curve : graph.getBounds(level).beziers) {
+                updated.addAll(CurveMesh.bake(curve, level, dirty));
+            }
+        }
+        createoddities$cachedCurves = updated;
+        LOGGER.info("Track curve dirty chunks rebuilt: chunks={} meshes={}", dirty.size(), updated.size());
     }
 
     private static void createoddities$refreshCache(ClientLevel level) {
@@ -310,17 +322,14 @@ public final class TrackGraphCurveRenderer {
         createoddities$cachedLoadedChunks = loadedChunks;
         createoddities$rebuildAfterNanos = changed ? now + 1_000_000_000L : 0L;
         List<CurveMesh> curves = new ArrayList<>();
-        Set<BlockPos> lightSamples = new LinkedHashSet<>();
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             graph.invalidateBounds();
             for (BezierConnection curve : graph.getBounds(level).beziers) {
-                curves.addAll(CurveMesh.bake(curve, level, lightSamples));
+                curves.addAll(CurveMesh.bake(curve, level, null));
             }
         }
         createoddities$cachedCurves = curves;
-        createoddities$lightSamples = new ArrayList<>(lightSamples);
-        createoddities$lightHash = createoddities$computeLightHash(level, createoddities$lightSamples);
-        createoddities$lastLightCheckNanos = System.nanoTime();
+        TrackLightingEvents.clearCurve();
         LOGGER.info("Track curve meshes baked: curves={} segments={}",
                 curves.size(), curves.stream().mapToInt(mesh -> mesh.segments).sum());
     }
@@ -344,7 +353,7 @@ public final class TrackGraphCurveRenderer {
             this.segments = segments;
         }
 
-        private static List<CurveMesh> bake(BezierConnection curve, Level level, Set<BlockPos> lightSamples) {
+        private static List<CurveMesh> bake(BezierConnection curve, Level level, Set<ChunkPos> onlyChunks) {
             BlockPos origin = curve.bePositions.getFirst();
             BlockState air = Blocks.AIR.defaultBlockState();
             TrackMaterial.TrackModelHolder modelHolder = curve.getMaterial().getModelHolder();
@@ -358,11 +367,13 @@ public final class TrackGraphCurveRenderer {
                 railGroups.computeIfAbsent(new ChunkPos(world), key -> new ArrayList<>()).add(i);
             }
             for (Map.Entry<ChunkPos, List<Integer>> group : railGroups.entrySet()) {
+                if (onlyChunks != null && !onlyChunks.contains(group.getKey())) {
+                    continue;
+                }
                 BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
                 PoseStack ms = new PoseStack();
                 for (int i : group.getValue()) {
                     BlockPos lightPosition = segments.lightPosition[i].offset(origin);
-                    lightSamples.add(lightPosition);
                     int light = createoddities$light(level, lightPosition);
                     CachedBuffers.partial(modelHolder.tie(), air)
                             .disableDiffuse()
@@ -401,11 +412,13 @@ public final class TrackGraphCurveRenderer {
                     girderGroups.computeIfAbsent(new ChunkPos(world), key -> new ArrayList<>()).add(i);
                 }
                 for (Map.Entry<ChunkPos, List<Integer>> group : girderGroups.entrySet()) {
+                    if (onlyChunks != null && !onlyChunks.contains(group.getKey())) {
+                        continue;
+                    }
                     BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
                     PoseStack ms = new PoseStack();
                     for (int i : group.getValue()) {
                         BlockPos lightPosition = girders.lightPosition[i].offset(origin);
-                        lightSamples.add(lightPosition);
                         int light = createoddities$light(level, lightPosition);
                         for (boolean first : Iterate.trueAndFalse) {
                             PoseStack.Pose beamTransform = girders.beams[i].get(first);
