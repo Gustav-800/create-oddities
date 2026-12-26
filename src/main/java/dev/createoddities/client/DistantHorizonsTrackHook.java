@@ -63,8 +63,28 @@ public final class DistantHorizonsTrackHook {
         }
     }
 
+    /**
+     * DH renders with raw GL and changes state outside GlStateManager. Its
+     * post-processing can therefore leave the GlStateManager cache stale.
+     * Force the exact state cutoutMipped needs before near-track drawing.
+     */
+    public static void applyNearTrackGlState() {
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthFunc(GL11.GL_LEQUAL);
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL11.GL_CULL_FACE);
+        GL11.glCullFace(GL11.GL_BACK);
+        GL11.glFrontFace(GL11.GL_CCW);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        GL11.glColorMask(true, true, true, true);
+        GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, GL11.GL_FILL);
+    }
+
     public static void applyDepthStateForDh() {
         try {
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthMask(true);
             if (DhApi.Delayed.renderProxy.getDepthDirection()
                     == com.seibel.distanthorizons.api.enums.config.EDhApiDepthDirection.REVERSE_Z) {
                 GL11.glDepthFunc(GL11.GL_GEQUAL);

@@ -134,6 +134,7 @@ public final class TrackGraphStraightRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
         type.setupRenderState();
+        DistantHorizonsTrackHook.applyNearTrackGlState();
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
             // ShaderInstance caches lastProgramId statically; DH changes GL
