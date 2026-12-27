@@ -21,7 +21,12 @@ public record FarTrainSync(ResourceLocation dimension, List<CarriageSnapshot> ca
             StreamCodec.of(FarTrainSync::encode, FarTrainSync::decode);
 
     public record CarriageSnapshot(UUID trainId, int carriageIndex, Vec3 position,
-                                    float yaw, float pitch, int structureHash, CompoundTag structure) {
+                                    float yaw, float pitch, int structureHash, CompoundTag structure,
+                                    int bogeySpacing, List<BogeySnapshot> bogeys) {
+    }
+
+    public record BogeySnapshot(ResourceLocation style, ResourceLocation size,
+                                boolean upsideDown, CompoundTag data) {
     }
 
     private static void encode(RegistryFriendlyByteBuf buf, FarTrainSync payload) {
@@ -39,6 +44,14 @@ public record FarTrainSync(ResourceLocation dimension, List<CarriageSnapshot> ca
             buf.writeBoolean(carriage.structure() != null);
             if (carriage.structure() != null) {
                 buf.writeNbt(carriage.structure());
+            }
+            buf.writeVarInt(carriage.bogeySpacing());
+            buf.writeVarInt(carriage.bogeys().size());
+            for (BogeySnapshot bogey : carriage.bogeys()) {
+                buf.writeResourceLocation(bogey.style());
+                buf.writeResourceLocation(bogey.size());
+                buf.writeBoolean(bogey.upsideDown());
+                buf.writeNbt(bogey.data());
             }
         }
     }
@@ -58,7 +71,21 @@ public record FarTrainSync(ResourceLocation dimension, List<CarriageSnapshot> ca
             float pitch = buf.readFloat();
             int hash = buf.readVarInt();
             CompoundTag structure = buf.readBoolean() ? buf.readNbt() : null;
-            carriages.add(new CarriageSnapshot(trainId, index, position, yaw, pitch, hash, structure));
+            int bogeySpacing = buf.readVarInt();
+            int bogeyCount = buf.readVarInt();
+            if (bogeyCount < 0 || bogeyCount > 4) {
+                throw new IllegalArgumentException("Invalid bogey count " + bogeyCount);
+            }
+            List<BogeySnapshot> bogeys = new ArrayList<>(bogeyCount);
+            for (int j = 0; j < bogeyCount; j++) {
+                ResourceLocation style = buf.readResourceLocation();
+                ResourceLocation size = buf.readResourceLocation();
+                boolean upsideDown = buf.readBoolean();
+                CompoundTag data = buf.readNbt();
+                bogeys.add(new BogeySnapshot(style, size, upsideDown, data));
+            }
+            carriages.add(new CarriageSnapshot(trainId, index, position, yaw, pitch, hash, structure,
+                    bogeySpacing, List.copyOf(bogeys)));
         }
         return new FarTrainSync(dimension, List.copyOf(carriages));
     }

@@ -3,6 +3,7 @@ package dev.createoddities.network;
 import com.simibubi.create.Create;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.trains.entity.Carriage;
+import com.simibubi.create.content.trains.entity.CarriageBogey;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.graph.DimensionPalette;
@@ -80,13 +81,28 @@ public final class FarTrainServerSync {
                     double dz = first.z - second.z;
                     float yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) + 180.0F;
                     float pitch = (float) -(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * 180.0 / Math.PI);
+                    List<FarTrainSync.BogeySnapshot> bogeys = new ArrayList<>(2);
+                    addBogey(bogeys, carriage.bogeys.getFirst());
+                    if (carriage.bogeys.getSecond() != null) {
+                        addBogey(bogeys, carriage.bogeys.getSecond());
+                    }
                     snapshots.add(new FarTrainSync.CarriageSnapshot(train.id, index,
-                            dimensional.positionAnchor, yaw, pitch, structure.hash(), structure.tag()));
+                            dimensional.positionAnchor, yaw, pitch, structure.hash(), structure.tag(),
+                            carriage.bogeySpacing, List.copyOf(bogeys)));
                 }
             }
             PacketDistributor.sendToPlayer(player,
                     new FarTrainSync(level.dimension().location(), List.copyOf(snapshots)));
         }
+    }
+
+    private static void addBogey(List<FarTrainSync.BogeySnapshot> bogeys, CarriageBogey bogey) {
+        if (bogey == null || bogey.getStyle() == null || bogey.getSize() == null) {
+            return;
+        }
+        CompoundTag data = bogey.bogeyData == null ? new CompoundTag() : bogey.bogeyData.copy();
+        bogeys.add(new FarTrainSync.BogeySnapshot(bogey.getStyle().id,
+                bogey.getSize().id(), bogey.isUpsideDown(), data));
     }
 
     private static CachedStructure structureFor(ServerLevel level, Train train, Carriage carriage, int index) {
