@@ -90,6 +90,9 @@ public final class FarTrainRenderer {
     private static final Map<CarriageKey, Long> SMOKE_DIAG_LAST = new HashMap<>();
     private static final Map<UUID, Long> REAL_SMOKE_CANCEL_DIAG_LAST = new HashMap<>();
     private static long lastSmokeRenderDiagMs;
+    // Reused per-frame collection buffers for smoke rendering (render thread only).
+    private static final List<FarSmokePuff> NEAR_SMOKE_PUFFS = new ArrayList<>();
+    private static final List<FarSmokePuff> FAR_SMOKE_PUFFS = new ArrayList<>();
     private static volatile PendingFarSmoke pendingFarSmokeAfterDh;
 
     private static final class PendingFarSmoke {
@@ -1028,6 +1031,10 @@ public final class FarTrainRenderer {
         final FarSmokeEmitter emitter;
         final float aspect;
 
+        // Per-frame sort key (far-to-near). Filled once per smoke render pass so
+        // the comparator does not recompute distanceToSqr on every comparison.
+        double renderSortKey;
+
         FarSmokePuff(Vec3 origin, Vec3 velocity, long birthNanos, long lifetimeNanos,
                      float startSize, float endSize, float seed, float alpha,
                      float red, float green, float blue, ResourceLocation texture, int frameCount,
@@ -1759,20 +1766,27 @@ public final class FarTrainRenderer {
             float v0 = frame / (float) frames;
             float v1 = (frame + 1.0F) / frames;
             double time = (now - puff.birthNanos) * 1.0E-9;
-            Vec3 center;
+            // Compute the billboard center with scalars: this runs for every
+            // puff every frame, so avoid allocating intermediate Vec3s.
+            double centerX;
+            double centerY;
+            double centerZ;
             if (puff.tracked) {
                 // Railways TemporaryData.moveParticles() pins tracked
                 // ChimneyPushParticle position to the chimney; no free drift.
-                center = puff.origin;
+                centerX = puff.origin.x;
+                centerY = puff.origin.y;
+                centerZ = puff.origin.z;
             } else {
-                center = puff.origin.add(puff.velocity.scale(time));
-                Vec3 bob = new Vec3(left.x, left.y, left.z).scale(Math.sin(puff.seed + time * 0.7) * 0.08);
-                center = center.add(bob);
+                double bob = Math.sin(puff.seed + time * 0.7) * 0.08;
+                centerX = puff.origin.x + puff.velocity.x * time + left.x * bob;
+                centerY = puff.origin.y + puff.velocity.y * time + left.y * bob;
+                centerZ = puff.origin.z + puff.velocity.z * time + left.z * bob;
             }
-            int light = particleFormat ? farLight(level, center) : 0;
-            float cx = (float) (center.x - cameraPos.x);
-            float cy = (float) (center.y - cameraPos.y);
-            float cz = (float) (center.z - cameraPos.z);
+            int light = particleFormat ? farLight(level, centerX, centerY, centerZ) : 0;
+            float cx = (float) (centerX - cameraPos.x);
+            float cy = (float) (centerY - cameraPos.y);
+            float cz = (float) (centerZ - cameraPos.z);
             if (particleFormat) {
                 addSmokeVertex(builder, cx - left.x * size - up.x * hSize, cy - left.y * size - up.y * hSize,
                         cz - left.z * size - up.z * hSize, 0.0F, v1, alpha, puff.red, puff.green, puff.blue, light);
@@ -1799,7 +1813,8 @@ public final class FarTrainRenderer {
     private static void renderNearSmokeExplicit(Minecraft mc, ClientLevel level, List<VisibleCarriage> visible,
                                                  Matrix4f baseModelView, Matrix4f projection,
                                                  Vec3 cameraPos, long now) {
-        List<FarSmokePuff> puffs = new ArrayList<>();
+        List<FarSmokePuff> puffs = NEAR_SMOKE_PUFFS;
+        puffs.clear();
         for (VisibleCarriage render : visible) {
             for (FarSmokePuff puff : render.cached().farSmokePuffs) {
                 if (now - puff.birthNanos < puff.lifetimeNanos) {
@@ -1816,8 +1831,10 @@ public final class FarTrainRenderer {
             }
             return;
         }
-        puffs.sort((a, b) -> Double.compare(
-                b.origin.distanceToSqr(cameraPos), a.origin.distanceToSqr(cameraPos)));
+        for (FarSmokePuff puff : puffs) {
+            puff.renderSortKey = puff.origin.distanceToSqr(cameraPos);
+        }
+        puffs.sort((a, b) -> Double.compare(b.renderSortKey, a.renderSortKey));
         Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
         Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
         LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups = new LinkedHashMap<>();
@@ -1911,22 +1928,25 @@ public final class FarTrainRenderer {
     private static void renderFarSmoke(Minecraft mc, ClientLevel level, List<VisibleCarriage> visible,
                                        Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos,
                                        long now, boolean farPass) {
-        List<FarSmokePuff> puffs = new ArrayList<>();
-        StringBuilder carriagePuffs = new StringBuilder();
+        long diagMs = System.currentTimeMillis();
+        boolean smokeDiag = diagMs - lastSmokeRenderDiagMs >= 1000L;
+        if (smokeDiag) {
+            lastSmokeRenderDiagMs = diagMs;
+        }
+        List<FarSmokePuff> puffs = FAR_SMOKE_PUFFS;
+        puffs.clear();
+        StringBuilder carriagePuffs = smokeDiag ? new StringBuilder() : null;
         for (VisibleCarriage render : visible) {
-            carriagePuffs.append("[train=").append(render.view().trainId())
-                    .append(",idx=").append(render.view().carriageIndex())
-                    .append(",puffs=").append(render.cached().farSmokePuffs.size()).append("]");
+            if (smokeDiag) {
+                carriagePuffs.append("[train=").append(render.view().trainId())
+                        .append(",idx=").append(render.view().carriageIndex())
+                        .append(",puffs=").append(render.cached().farSmokePuffs.size()).append("]");
+            }
             for (FarSmokePuff puff : render.cached().farSmokePuffs) {
                 if (now - puff.birthNanos < puff.lifetimeNanos) {
                     puffs.add(puff);
                 }
             }
-        }
-        long diagMs = System.currentTimeMillis();
-        boolean smokeDiag = diagMs - lastSmokeRenderDiagMs >= 1000L;
-        if (smokeDiag) {
-            lastSmokeRenderDiagMs = diagMs;
         }
         if (puffs.isEmpty()) {
             if (smokeDiag) {
@@ -1935,8 +1955,10 @@ public final class FarTrainRenderer {
             }
             return;
         }
-        puffs.sort((a, b) -> Double.compare(
-                b.origin.distanceToSqr(cameraPos), a.origin.distanceToSqr(cameraPos)));
+        for (FarSmokePuff puff : puffs) {
+            puff.renderSortKey = puff.origin.distanceToSqr(cameraPos);
+        }
+        puffs.sort((a, b) -> Double.compare(b.renderSortKey, a.renderSortKey));
         Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
         Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
         LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups = new LinkedHashMap<>();
@@ -2466,13 +2488,18 @@ public final class FarTrainRenderer {
     }
 
     private static int farLight(ClientLevel level, Vec3 position) {
+        return farLight(level, position.x, position.y, position.z);
+    }
+
+    private static int farLight(ClientLevel level, double x, double y, double z) {
         try {
-            BlockPos pos = BlockPos.containing(position);
-            ChunkPos chunk = new ChunkPos(pos);
-            if (level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) {
+            int ix = Mth.floor(x);
+            int iy = Mth.floor(y);
+            int iz = Mth.floor(z);
+            if (level.getChunkSource().getChunkNow(ix >> 4, iz >> 4) == null) {
                 return LightTexture.FULL_SKY;
             }
-            int light = LevelRenderer.getLightColor(level, pos);
+            int light = LevelRenderer.getLightColor(level, new BlockPos(ix, iy, iz));
             return light == 0 ? LightTexture.FULL_SKY : light;
         } catch (Throwable ignored) {
             return LightTexture.FULL_SKY;
