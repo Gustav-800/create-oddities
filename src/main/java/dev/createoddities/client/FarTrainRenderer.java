@@ -493,6 +493,10 @@ public final class FarTrainRenderer {
 
     private static PoseStack localTransform(CarriageContraptionEntity carrier, PoseSample view) {
         carrier.setPos(view.position);
+        carrier.yaw = view.yaw;
+        carrier.pitch = view.pitch;
+        carrier.prevYaw = view.yaw;
+        carrier.prevPitch = view.pitch;
         carrier.setYRot(view.yaw);
         carrier.setXRot(view.pitch);
         carrier.setOldPosAndRot();
@@ -590,7 +594,7 @@ public final class FarTrainRenderer {
                 if (buffer.isEmpty()) {
                     continue;
                 }
-                buffer.reset().light(LightTexture.FULL_SKY);
+                buffer.reset().light(LightTexture.FULL_BRIGHT);
                 BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
                 buffer.renderInto(poseStack, builder);
                 MeshData mesh = builder.build();
