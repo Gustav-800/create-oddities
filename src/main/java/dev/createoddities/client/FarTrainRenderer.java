@@ -344,32 +344,12 @@ public final class FarTrainRenderer {
         return SUPPRESSED_VISUALS.containsKey(entity.getUUID());
     }
 
-    /**
-     * With Flywheel enabled the native carriage renderer skips the baked block
-     * layers and only draws its actors/block-entity visuals. Keep those actors
-     * visible while the real entity is still tracking the train; when the live
-     * entity has gone stale far away its renderer must be canceled to avoid
-     * leaving actors behind at the old position.
-     */
     public static boolean shouldCancelNativeRenderer(CarriageContraptionEntity entity) {
-        if (!isLiveEntitySuppressed(entity)) {
-            return false;
-        }
-        try {
-            if (!VisualizationManager.supportsVisualization(entity.level())) {
-                return true;
-            }
-            FarTrainSync snapshot = FarTrainState.current();
-            if (snapshot != null) {
-                for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
-                    if (liveEntity(view) == entity) {
-                        return entity.position().distanceToSqr(view.position()) > 64.0;
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return true;
+        // Whenever our far model owns a carriage, the native entity renderer is
+        // canceled completely. Its actors are rendered separately on the far
+        // model's dummy carrier at the delayed far pose, so they work even when
+        // the real client entity has frozen far outside tracked range.
+        return isLiveEntitySuppressed(entity);
     }
 
     public static void releaseSuppressedVisuals() {
@@ -706,6 +686,71 @@ public final class FarTrainRenderer {
                     drawLayer(mc, layer, bogeyView, projection, farPass);
                 }
             }
+        }
+        if (!farPass) {
+            renderFarActors(mc, level, snapshot, baseModelView, cameraPos, now, maxDistanceSqr, takeoverDistanceSqr);
+        }
+    }
+
+    private static void renderFarActors(Minecraft mc, ClientLevel level, FarTrainSync snapshot,
+                                        Matrix4f baseModelView, Vec3 cameraPos, long now,
+                                        double maxDistanceSqr, double takeoverDistanceSqr) {
+        boolean renderedAny = false;
+        MultiBufferSource.BufferSource source = mc.renderBuffers().bufferSource();
+        for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
+            CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
+            CachedCarriage cached = CACHE.get(key);
+            if (cached == null) {
+                continue;
+            }
+            double distanceSqr = view.position().distanceToSqr(cameraPos);
+            if (distanceSqr > maxDistanceSqr) {
+                continue;
+            }
+            if (liveEntity(view) != null && distanceSqr < takeoverDistanceSqr) {
+                continue;
+            }
+            if (!VisualizationManager.supportsVisualization(level)) {
+                continue;
+            }
+            try {
+                PoseSample pose = cached.pose.sample(now);
+                CarriageContraptionEntity carrier = cached.model.carrier;
+                carrier.validForRender = true;
+                carrier.firstPositionUpdate = false;
+                carrier.setPos(pose.position);
+                carrier.xo = pose.position.x;
+                carrier.yo = pose.position.y;
+                carrier.zo = pose.position.z;
+                carrier.yaw = pose.yaw;
+                carrier.pitch = pose.pitch;
+                carrier.prevYaw = pose.yaw;
+                carrier.prevPitch = pose.pitch;
+                carrier.setYRot(pose.yaw);
+                carrier.setXRot(pose.pitch);
+                carrier.setOldPosAndRot();
+                var renderer = mc.getEntityRenderDispatcher().getRenderer(carrier);
+                if (!(renderer instanceof CarriageContraptionEntityRenderer carriageRenderer)) {
+                    continue;
+                }
+                PoseStack actorPose = new PoseStack();
+                Matrix4f viewMatrix = new Matrix4f(baseModelView);
+                viewMatrix.translate((float) (pose.position.x - cameraPos.x),
+                        (float) (pose.position.y - cameraPos.y),
+                        (float) (pose.position.z - cameraPos.z));
+                actorPose.mulPose(viewMatrix);
+                carriageRenderer.render(carrier, 0.0F, 1.0F, actorPose, source,
+                        farLight(level, pose.position));
+                renderedAny = true;
+            } catch (Throwable throwable) {
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("Could not render far carriage actors: {}", throwable.toString());
+                }
+            }
+        }
+        if (renderedAny) {
+            source.endBatch();
         }
     }
 
