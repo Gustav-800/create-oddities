@@ -740,11 +740,17 @@ public final class FarTrainRenderer {
         // cleanup path. This keeps medium-distance custom carriages and their
         // smoke on one rendering/compositing chain; native Railways smoke stays
         // active only before custom takeover.
-        List<VisibleCarriage> smokeCarriages = new ArrayList<>();
+        List<VisibleCarriage> dhSmokeCarriages = new ArrayList<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey smokeKey = new CarriageKey(view.trainId(), view.carriageIndex());
             CachedCarriage smokeCached = CACHE.get(smokeKey);
             if (smokeCached == null) {
+                continue;
+            }
+            // Near-owned carriages draw their smoke in the near main pass
+            // after their own body/track layers, so they must not also be
+            // submitted to the earlier DH FBO cleanup pass.
+            if (smokeCached.readiness == READINESS_NEAR) {
                 continue;
             }
             double smokeDistanceSqr = view.position().distanceToSqr(cameraPos);
@@ -754,10 +760,20 @@ public final class FarTrainRenderer {
             if (liveCarriageExists(view) && smokeDistanceSqr < takeoverDistanceSqr) {
                 continue;
             }
-            smokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now)));
+            dhSmokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now)));
         }
-        pendingFarSmokeAfterDh = smokeCarriages.isEmpty() ? null : new PendingFarSmoke(smokeCarriages,
+        pendingFarSmokeAfterDh = dhSmokeCarriages.isEmpty() ? null : new PendingFarSmoke(dhSmokeCarriages,
                 new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
+        if (!farPass) {
+            try {
+                renderFarSmoke(mc, level, visible, baseModelView, projection, cameraPos, now, false);
+            } catch (Throwable throwable) {
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("Could not render near-pass far Railways smoke: {}", throwable.toString());
+                }
+            }
+        }
     }
 
     public static void renderPendingFarSmokeAfterDh() {
@@ -1152,18 +1168,28 @@ public final class FarTrainRenderer {
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, vpBefore);
         int fboBefore = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.enableDepthTest();
+        float savedFogStart = RenderSystem.getShaderFogStart();
+        float savedFogEnd = RenderSystem.getShaderFogEnd();
+        RenderSystem.setShaderFogStart(100000000.0F);
+        RenderSystem.setShaderFogEnd(200000000.0F);
+        // Use raw GL for smoke state: DH's helpers also use raw GL and do not
+        // update RenderSystem's cached blend/depth state. RenderSystem calls
+        // after applyNearTrackGlState() can therefore be silent no-ops.
+        GL11.glDisable(GL11.GL_CULL_FACE);
         if (farPass) {
+            RenderSystem.enableDepthTest();
             DistantHorizonsTrackHook.applyDepthStateForDh();
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         } else {
             DistantHorizonsTrackHook.applyNearTrackGlState();
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            // Near smoke is drawn after the opaque main-pass carriage and
+            // tracks; keep it above those layers (and before vanilla particles).
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
         }
-        RenderSystem.depthMask(false);
+        GL11.glDepthMask(false);
         // BufferUploader.drawWithShader() re-reads RenderSystem's cached
         // model-view/projection matrices and VertexBuffer.drawWithShader()
         // re-applies them, overwriting any uniforms set directly on the
@@ -1251,9 +1277,16 @@ public final class FarTrainRenderer {
             if (shader != null) {
                 shader.clear();
             }
+            GL11.glDepthMask(true);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_CULL_FACE);
             RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
             RenderSystem.disableBlend();
             RenderSystem.enableCull();
+            RenderSystem.setShaderFogStart(savedFogStart);
+            RenderSystem.setShaderFogEnd(savedFogEnd);
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
     }
