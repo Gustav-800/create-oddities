@@ -79,6 +79,12 @@ public final class FarTrainRenderer {
     private record CarriageKey(UUID trainId, int carriageIndex) {
     }
 
+    // Empirically measured from client diagnostics: the native carriage entity
+    // is interpolated/tracked ~0.16-0.21 s behind the server anchor target.
+    // Delay our snapshot-driven far pose by the same wall-clock amount so a
+    // near/far takeover does not jump backwards visually.
+    private static final long NATIVE_LAG_NANOS = 200_000_000L;
+
     private static final int READINESS_FAR = 0;
     private static final int READINESS_NEAR = 1;
     private static final int READINESS_MIXED = 2;
@@ -110,54 +116,68 @@ public final class FarTrainRenderer {
     }
 
     private static final class PoseState {
-        private static final long DEFAULT_DURATION_NANOS = 50_000_000L;
-        Vec3 fromPosition;
-        Vec3 toPosition;
-        float fromYaw;
-        float toYaw;
-        float fromPitch;
-        float toPitch;
-        long startNanos;
-        long durationNanos;
-        long lastTargetNanos;
+        private static final int MAX_SAMPLES = 32;
+        private final long[] times = new long[MAX_SAMPLES];
+        private final Vec3[] positions = new Vec3[MAX_SAMPLES];
+        private final float[] yaws = new float[MAX_SAMPLES];
+        private final float[] pitches = new float[MAX_SAMPLES];
+        private int count;
 
         PoseState(FarTrainSync.CarriageSnapshot view, long now) {
-            this.fromPosition = view.position();
-            this.toPosition = view.position();
-            this.fromYaw = view.yaw();
-            this.toYaw = view.yaw();
-            this.fromPitch = view.pitch();
-            this.toPitch = view.pitch();
-            this.startNanos = now;
-            this.durationNanos = DEFAULT_DURATION_NANOS;
-            this.lastTargetNanos = now;
+            add(now, view.position(), view.yaw(), view.pitch());
         }
 
         void update(FarTrainSync.CarriageSnapshot view, long now) {
-            if (view.position().distanceToSqr(toPosition) < 1.0E-7
-                    && Math.abs(Math.toRadians(Mth.wrapDegrees(view.yaw() - toYaw))) < 1.0E-4
-                    && Math.abs(view.pitch() - toPitch) < 1.0E-3) {
-                return;
+            if (count > 0) {
+                int last = count - 1;
+                if (view.position().distanceToSqr(positions[last]) < 1.0E-7
+                        && Math.abs(Math.toRadians(Mth.wrapDegrees(view.yaw() - yaws[last]))) < 1.0E-4
+                        && Math.abs(view.pitch() - pitches[last]) < 1.0E-3) {
+                    return;
+                }
             }
-            PoseSample current = sample(now);
-            long interval = now - lastTargetNanos;
-            this.fromPosition = current.position;
-            this.fromYaw = current.yaw;
-            this.fromPitch = current.pitch;
-            this.toPosition = view.position();
-            this.toYaw = view.yaw();
-            this.toPitch = view.pitch();
-            this.startNanos = now;
-            this.durationNanos = Math.max(20_000_000L, Math.min(200_000_000L, interval));
-            this.lastTargetNanos = now;
+            add(now, view.position(), view.yaw(), view.pitch());
+        }
+
+        private void add(long time, Vec3 position, float yaw, float pitch) {
+            if (count == MAX_SAMPLES) {
+                System.arraycopy(times, 1, times, 0, MAX_SAMPLES - 1);
+                System.arraycopy(positions, 1, positions, 0, MAX_SAMPLES - 1);
+                System.arraycopy(yaws, 1, yaws, 0, MAX_SAMPLES - 1);
+                System.arraycopy(pitches, 1, pitches, 0, MAX_SAMPLES - 1);
+                count--;
+            }
+            times[count] = time;
+            positions[count] = position;
+            yaws[count] = yaw;
+            pitches[count] = pitch;
+            count++;
+        }
+
+        private PoseSample at(int index) {
+            return new PoseSample(positions[index], yaws[index], pitches[index]);
         }
 
         PoseSample sample(long now) {
-            float progress = durationNanos <= 0L ? 1.0F
-                    : Math.max(0.0F, Math.min(1.0F, (float) (now - startNanos) / durationNanos));
-            Vec3 position = fromPosition.lerp(toPosition, progress);
-            float yaw = Mth.wrapDegrees(fromYaw + (float) Mth.wrapDegrees(toYaw - fromYaw) * progress);
-            float pitch = fromPitch + (toPitch - fromPitch) * progress;
+            if (count == 0) {
+                return new PoseSample(Vec3.ZERO, 0.0F, 0.0F);
+            }
+            long renderTime = now - NATIVE_LAG_NANOS;
+            if (count == 1 || renderTime <= times[0]) {
+                return at(0);
+            }
+            if (renderTime >= times[count - 1]) {
+                return at(count - 1);
+            }
+            int i = 0;
+            while (i + 1 < count && times[i + 1] < renderTime) {
+                i++;
+            }
+            long span = times[i + 1] - times[i];
+            float progress = span <= 0L ? 1.0F : (float) (renderTime - times[i]) / span;
+            Vec3 position = positions[i].lerp(positions[i + 1], progress);
+            float yaw = Mth.wrapDegrees(yaws[i] + (float) Mth.wrapDegrees(yaws[i + 1] - yaws[i]) * progress);
+            float pitch = pitches[i] + (pitches[i + 1] - pitches[i]) * progress;
             return new PoseSample(position, yaw, pitch);
         }
     }
@@ -193,64 +213,107 @@ public final class FarTrainRenderer {
     }
 
     private static final class BogeyModel {
+        private static final int MAX_SAMPLES = 32;
         final CarriageBogey bogey;
         final int index;
         final List<Layer> layers;
-        float fromYaw;
-        float toYaw;
-        float fromPitch;
-        float toPitch;
-        float fromWheel;
-        float toWheel;
-        long startNanos;
-        long durationNanos;
-        long lastTargetNanos;
+        private final long[] times = new long[MAX_SAMPLES];
+        private final float[] yaws = new float[MAX_SAMPLES];
+        private final float[] pitches = new float[MAX_SAMPLES];
+        private final float[] wheels = new float[MAX_SAMPLES];
+        private int count;
+        private float bakedWheelAngle = 0.0F;
+        private float currentWheelAngle = 0.0F;
 
         BogeyModel(CarriageBogey bogey, int index, FarTrainSync.BogeySnapshot state, List<Layer> layers, long now) {
             this.bogey = bogey;
             this.index = index;
             this.layers = layers;
-            this.fromYaw = this.toYaw = state.yaw();
-            this.fromPitch = this.toPitch = state.pitch();
-            this.fromWheel = this.toWheel = state.wheelAngle();
-            this.startNanos = this.lastTargetNanos = now;
-            this.durationNanos = 50_000_000L;
+            add(now, state.yaw(), state.pitch(), state.wheelAngle());
+            this.currentWheelAngle = state.wheelAngle();
         }
 
         void update(FarTrainSync.BogeySnapshot state, long now) {
-            boolean changed = Math.abs(Math.toRadians(Mth.wrapDegrees(state.yaw() - toYaw))) > 1.0E-4
-                    || Math.abs(state.pitch() - toPitch) > 1.0E-3
-                    || Math.abs(Mth.wrapDegrees(state.wheelAngle() - toWheel)) > 0.05F;
-            if (!changed) {
-                return;
+            if (count > 0) {
+                int last = count - 1;
+                if (Math.abs(Math.toRadians(Mth.wrapDegrees(state.yaw() - yaws[last]))) < 1.0E-4
+                        && Math.abs(state.pitch() - pitches[last]) < 1.0E-3
+                        && Math.abs(Mth.wrapDegrees(state.wheelAngle() - wheels[last])) < 0.01F) {
+                    return;
+                }
             }
-            float progress = durationNanos <= 0L ? 1.0F
-                    : Math.max(0.0F, Math.min(1.0F, (float) (now - startNanos) / durationNanos));
-            float yaw = Mth.wrapDegrees(fromYaw + (float) Mth.wrapDegrees(toYaw - fromYaw) * progress);
-            float pitch = fromPitch + (toPitch - fromPitch) * progress;
-            float wheel = fromWheel + Mth.wrapDegrees(toWheel - fromWheel) * progress;
-            long interval = now - lastTargetNanos;
-            this.fromYaw = yaw;
-            this.fromPitch = pitch;
-            this.fromWheel = wheel;
-            this.toYaw = state.yaw();
-            this.toPitch = state.pitch();
-            this.toWheel = state.wheelAngle();
-            this.startNanos = now;
-            this.durationNanos = Math.max(20_000_000L, Math.min(200_000_000L, interval));
-            this.lastTargetNanos = now;
+            add(now, state.yaw(), state.pitch(), state.wheelAngle());
+        }
+
+        private void add(long time, float yaw, float pitch, float wheel) {
+            if (count == MAX_SAMPLES) {
+                System.arraycopy(times, 1, times, 0, MAX_SAMPLES - 1);
+                System.arraycopy(yaws, 1, yaws, 0, MAX_SAMPLES - 1);
+                System.arraycopy(pitches, 1, pitches, 0, MAX_SAMPLES - 1);
+                System.arraycopy(wheels, 1, wheels, 0, MAX_SAMPLES - 1);
+                count--;
+            }
+            times[count] = time;
+            yaws[count] = yaw;
+            pitches[count] = pitch;
+            wheels[count] = wheel;
+            count++;
         }
 
         void applyAngles(long now) {
-            float progress = durationNanos <= 0L ? 1.0F
-                    : Math.max(0.0F, Math.min(1.0F, (float) (now - startNanos) / durationNanos));
-            float yaw = Mth.wrapDegrees(fromYaw + (float) Mth.wrapDegrees(toYaw - fromYaw) * progress);
-            float pitch = fromPitch + (toPitch - fromPitch) * progress;
-            float wheel = fromWheel + Mth.wrapDegrees(toWheel - fromWheel) * progress;
+            if (count == 0) {
+                return;
+            }
+            long renderTime = now - NATIVE_LAG_NANOS;
+            float yaw;
+            float pitch;
+            float wheel;
+            if (count == 1 || renderTime <= times[0]) {
+                yaw = yaws[0]; pitch = pitches[0]; wheel = wheels[0];
+            } else if (renderTime >= times[count - 1]) {
+                int last = count - 1;
+                yaw = yaws[last]; pitch = pitches[last]; wheel = wheels[last];
+            } else {
+                int i = 0;
+                while (i + 1 < count && times[i + 1] < renderTime) {
+                    i++;
+                }
+                long span = times[i + 1] - times[i];
+                float progress = span <= 0L ? 1.0F : (float) (renderTime - times[i]) / span;
+                yaw = Mth.wrapDegrees(yaws[i] + (float) Mth.wrapDegrees(yaws[i + 1] - yaws[i]) * progress);
+                pitch = pitches[i] + (pitches[i + 1] - pitches[i]) * progress;
+                wheel = Mth.wrapDegrees(wheels[i] + Mth.wrapDegrees(wheels[i + 1] - wheels[i]) * progress);
+            }
+            currentWheelAngle = wheel;
             if (bogey instanceof BogeyAngles angles) {
                 angles.createoddities$getYaw().setValue(yaw);
                 angles.createoddities$getPitch().setValue(pitch);
                 angles.createoddities$getWheelAngle().setValue(wheel);
+            }
+        }
+
+        void rebuildWheelLayersIfNeeded(ClientLevel level, FarTrainSync.CarriageSnapshot view, int light) {
+            if (Math.abs(Mth.wrapDegrees(currentWheelAngle - bakedWheelAngle)) < 0.05F) {
+                return;
+            }
+            try {
+                CaptureSource capture = new CaptureSource();
+                PoseStack poseStack = new PoseStack();
+                bogey.getStyle().render(bogey.getSize(), 1.0F, poseStack, capture, light,
+                        OverlayTexture.NO_OVERLAY, currentWheelAngle, bogey.bogeyData, bogey.isUpsideDown());
+                List<Layer> fresh = capture.finish();
+                if (!fresh.isEmpty()) {
+                    closeLayers(layers);
+                    layers.addAll(fresh);
+                    bakedWheelAngle = currentWheelAngle;
+                } else {
+                    closeLayers(fresh);
+                }
+            } catch (Throwable throwable) {
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("Could not rebuild far carriage bogey wheel layers: {}", throwable.toString());
+                }
             }
         }
     }
@@ -279,6 +342,34 @@ public final class FarTrainRenderer {
 
     public static boolean isLiveEntitySuppressed(CarriageContraptionEntity entity) {
         return SUPPRESSED_VISUALS.containsKey(entity.getUUID());
+    }
+
+    /**
+     * With Flywheel enabled the native carriage renderer skips the baked block
+     * layers and only draws its actors/block-entity visuals. Keep those actors
+     * visible while the real entity is still tracking the train; when the live
+     * entity has gone stale far away its renderer must be canceled to avoid
+     * leaving actors behind at the old position.
+     */
+    public static boolean shouldCancelNativeRenderer(CarriageContraptionEntity entity) {
+        if (!isLiveEntitySuppressed(entity)) {
+            return false;
+        }
+        try {
+            if (!VisualizationManager.supportsVisualization(entity.level())) {
+                return true;
+            }
+            FarTrainSync snapshot = FarTrainState.current();
+            if (snapshot != null) {
+                for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
+                    if (liveEntity(view) == entity) {
+                        return entity.position().distanceToSqr(view.position()) > 64.0;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return true;
     }
 
     public static void releaseSuppressedVisuals() {
@@ -598,8 +689,10 @@ public final class FarTrainRenderer {
             for (Layer layer : cached.model.layers) {
                 drawLayer(mc, layer, modelView, projection, farPass);
             }
+            int bogeyLight = farLight(level, view.position());
             for (BogeyModel bogey : cached.model.bogeys) {
                 bogey.applyAngles(now);
+                bogey.rebuildWheelLayersIfNeeded(level, view, bogeyLight);
                 PoseStack bogeyPose = new PoseStack();
                 CarriageContraptionEntityRenderer.translateBogey(bogeyPose, bogey.bogey,
                         cached.model.bogeySpacing, cached.model.carrier.getViewYRot(1.0F),

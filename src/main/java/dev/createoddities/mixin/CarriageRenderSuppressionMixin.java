@@ -18,7 +18,7 @@ public abstract class CarriageRenderSuppressionMixin {
                                                        float yaw, float partialTicks,
                                                        PoseStack poseStack, MultiBufferSource buffer,
                                                        int packedLight, CallbackInfo ci) {
-        if (FarTrainRenderer.isLiveEntitySuppressed(entity)) {
+        if (FarTrainRenderer.shouldCancelNativeRenderer(entity)) {
             ci.cancel();
         }
     }

@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -40,6 +41,17 @@ public final class FarTrainServerSync {
 
     private static final Map<StructureKey, CachedStructure> STRUCTURES = new HashMap<>();
     private static final Map<UUID, Map<String, Integer>> SENT_STRUCTURES = new HashMap<>();
+    private static final Map<WheelKey, WheelState> WHEEL_STATES = new HashMap<>();
+
+    private record WheelKey(ResourceLocation dimension, UUID trainId, int carriageIndex, int bogeyIndex) {
+    }
+
+    private static final class WheelState {
+        Vec3 lastCenter;
+        float angle;
+    }
+
+
     private static long serverTicks;
 
     private record StructureKey(ResourceLocation dimension, UUID trainId, int carriageIndex) {
@@ -126,6 +138,7 @@ public final class FarTrainServerSync {
                     if (carriage.bogeys.getSecond() != null) {
                         addBogey(bogeys, carriage.bogeys.getSecond());
                     }
+                    applyWheelAngles(level, train, index, carriage, bogeys);
                     String structureKey = level.dimension().location() + "|" + train.id + "|" + index;
                     CompoundTag structureTag = null;
                     if (!Objects.equals(sent.get(structureKey), structure.hash())) {
@@ -169,6 +182,46 @@ public final class FarTrainServerSync {
         try {
             CARRIAGE_SERIALIZE.invoke(carriage, entity);
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static void applyWheelAngles(ServerLevel level, Train train, int carriageIndex,
+                                         Carriage carriage, List<FarTrainSync.BogeySnapshot> snapshots) {
+        Vec3 forward = null;
+        var dimensional = carriage.getDimensionalIfPresent(level.dimension());
+        if (dimensional != null && dimensional.rotationAnchors != null) {
+            Vec3 first = dimensional.rotationAnchors.getFirst();
+            Vec3 second = dimensional.rotationAnchors.getSecond();
+            if (first != null && second != null && first.distanceToSqr(second) > 1.0E-8) {
+                forward = first.subtract(second).normalize();
+            }
+        }
+        for (int i = 0; i < snapshots.size(); i++) {
+            CarriageBogey bogey = i == 0 ? carriage.bogeys.getFirst() : carriage.bogeys.getSecond();
+            if (bogey == null || bogey.getStyle() == null || bogey.getSize() == null) {
+                continue;
+            }
+            Vec3 center = bogeyCenter(bogey);
+            if (center == null) {
+                continue;
+            }
+            WheelKey key = new WheelKey(level.dimension().location(), train.id, carriageIndex, i);
+            WheelState state = WHEEL_STATES.computeIfAbsent(key, id -> new WheelState());
+            if (state.lastCenter != null) {
+                Vec3 delta = center.subtract(state.lastCenter);
+                double moved = forward == null ? delta.length() : delta.dot(forward);
+                var block = bogey.getStyle().getBlockForSize(bogey.getSize());
+                if (block != null && Math.abs(moved) > 1.0E-9) {
+                    double radius = block.getWheelRadius();
+                    if (radius > 1.0E-4) {
+                        state.angle = (float) Mth.wrapDegrees(state.angle + Math.toDegrees(moved / radius));
+                    }
+                }
+            }
+            state.lastCenter = center;
+            FarTrainSync.BogeySnapshot old = snapshots.get(i);
+            snapshots.set(i, new FarTrainSync.BogeySnapshot(old.style(), old.size(), old.upsideDown(),
+                    old.data(), old.yaw(), old.pitch(), state.angle));
         }
     }
 
@@ -282,6 +335,7 @@ public final class FarTrainServerSync {
     public static void onServerStopped(ServerStoppedEvent event) {
         STRUCTURES.clear();
         SENT_STRUCTURES.clear();
+        WHEEL_STATES.clear();
         serverTicks = 0L;
     }
 
