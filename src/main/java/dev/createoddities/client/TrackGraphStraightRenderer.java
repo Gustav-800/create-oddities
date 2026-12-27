@@ -49,6 +49,7 @@ import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -75,6 +76,7 @@ public final class TrackGraphStraightRenderer {
     private static Map<ChunkPos, List<ChainSource>> createoddities$chainSourcesByChunk = Map.of();
     private static List<Mesh> createoddities$cachedMeshes = List.of();
     private static final List<Mesh> createoddities$visibleScratch = new ArrayList<>();
+    private static final Set<ChunkPos> createoddities$readyChunks = new HashSet<>();
     private static final List<FarBatch> createoddities$farVisibleScratch = new ArrayList<>();
     private static final Map<ChunkPos, FarBatch> createoddities$farBatches = new LinkedHashMap<>();
     private static final Matrix4f createoddities$modelViewScratch = new Matrix4f();
@@ -103,6 +105,7 @@ public final class TrackGraphStraightRenderer {
         }
         if (createoddities$geometryDirty) {
             createoddities$closeCachedMeshes();
+            createoddities$readyChunks.clear();
             createoddities$cachedVersion = Integer.MIN_VALUE;
             createoddities$geometryDirty = false;
         }
@@ -120,7 +123,11 @@ public final class TrackGraphStraightRenderer {
         visible.clear();
         for (Mesh mesh : createoddities$cachedMeshes) {
             if (!createoddities$renderReady(level, mesh.chunk, mesh.bounds)) {
+                createoddities$readyChunks.remove(mesh.chunk);
                 continue;
+            }
+            if (createoddities$readyChunks.add(mesh.chunk)) {
+                TrackLightingEvents.markStraightDirty(mesh.chunk);
             }
             if (frustum != null && !frustum.isVisible(mesh.bounds)) {
                 continue;
@@ -379,6 +386,9 @@ public final class TrackGraphStraightRenderer {
             return;
         }
         boolean settleAfterBuild = createoddities$cachedVersion == Integer.MIN_VALUE || dimensionChanged;
+        if (settleAfterBuild) {
+            createoddities$readyChunks.clear();
+        }
         createoddities$closeCachedMeshes();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();

@@ -37,6 +37,7 @@ import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +65,7 @@ public final class TrackGraphCurveRenderer {
     private static ResourceKey<Level> createoddities$cachedDimension;
     private static List<CurveMesh> createoddities$cachedCurves = List.of();
     private static final List<CurveMesh> createoddities$visibleScratch = new ArrayList<>();
+    private static final Set<ChunkPos> createoddities$readyChunks = new HashSet<>();
     private static final List<FarBatch> createoddities$farVisibleScratch = new ArrayList<>();
     private static final Map<ChunkPos, FarBatch> createoddities$farBatches = new LinkedHashMap<>();
     private static final Matrix4f createoddities$modelViewScratch = new Matrix4f();
@@ -114,6 +116,7 @@ public final class TrackGraphCurveRenderer {
 
         if (createoddities$geometryDirty) {
             createoddities$closeCachedCurves();
+            createoddities$readyChunks.clear();
             createoddities$cachedVersion = Integer.MIN_VALUE;
             createoddities$geometryDirty = false;
         }
@@ -131,7 +134,11 @@ public final class TrackGraphCurveRenderer {
         visible.clear();
         for (CurveMesh mesh : createoddities$cachedCurves) {
             if (!createoddities$renderReady(level, mesh.chunk, mesh.bounds)) {
+                createoddities$readyChunks.remove(mesh.chunk);
                 continue;
+            }
+            if (createoddities$readyChunks.add(mesh.chunk)) {
+                TrackLightingEvents.markCurveDirty(mesh.chunk);
             }
             if (frustum != null && !frustum.isVisible(mesh.bounds)) {
                 continue;
@@ -379,6 +386,9 @@ public final class TrackGraphCurveRenderer {
             return;
         }
         boolean settleAfterBuild = createoddities$cachedVersion == Integer.MIN_VALUE || dimensionChanged;
+        if (settleAfterBuild) {
+            createoddities$readyChunks.clear();
+        }
         createoddities$closeCachedCurves();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();

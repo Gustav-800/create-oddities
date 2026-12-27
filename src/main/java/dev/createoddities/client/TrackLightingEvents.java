@@ -30,6 +30,14 @@ public final class TrackLightingEvents {
     private TrackLightingEvents() {
     }
 
+    public static void markStraightDirty(ChunkPos chunk) {
+        STRAIGHT_DIRTY.add(chunk);
+    }
+
+    public static void markCurveDirty(ChunkPos chunk) {
+        CURVE_DIRTY.add(chunk);
+    }
+
     public static void onBlockChanged(BlockPos pos) {
         int centerX = pos.getX() >> 4;
         int centerZ = pos.getZ() >> 4;
