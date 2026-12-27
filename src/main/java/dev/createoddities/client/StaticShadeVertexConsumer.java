@@ -14,6 +14,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
  */
 public final class StaticShadeVertexConsumer implements VertexConsumer {
     private final VertexConsumer delegate;
+    private final boolean forceWhite;
     private int red;
     private int green;
     private int blue;
@@ -26,7 +27,17 @@ public final class StaticShadeVertexConsumer implements VertexConsumer {
     private float normalZ;
 
     public StaticShadeVertexConsumer(VertexConsumer delegate) {
+        this(delegate, false);
+    }
+
+    /**
+     * When the source buffer has already multiplied in Catnip's camera-dependent
+     * fake diffuse, its RGB values are no longer the texture color. For those
+     * buffers force the base color to white and apply our own fixed world shade.
+     */
+    public StaticShadeVertexConsumer(VertexConsumer delegate, boolean forceWhite) {
         this.delegate = delegate;
+        this.forceWhite = forceWhite;
     }
 
     @Override
@@ -92,9 +103,12 @@ public final class StaticShadeVertexConsumer implements VertexConsumer {
             return;
         }
         float shade = shadeForNormal(normalX, normalY, normalZ);
-        int outRed = scale(red, shade);
-        int outGreen = scale(green, shade);
-        int outBlue = scale(blue, shade);
+        int baseRed = forceWhite ? 255 : red;
+        int baseGreen = forceWhite ? 255 : green;
+        int baseBlue = forceWhite ? 255 : blue;
+        int outRed = scale(baseRed, shade);
+        int outGreen = scale(baseGreen, shade);
+        int outBlue = scale(baseBlue, shade);
         // Catnip's buffer stores colors as signed bytes. White (255) arrives
         // as -1, so always interpret the channel as unsigned before scaling.
         delegate.setColor(outRed, outGreen, outBlue, alpha & 0xFF);

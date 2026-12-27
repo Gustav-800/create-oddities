@@ -26,6 +26,7 @@ import dev.createoddities.network.FarTrainState;
 import dev.createoddities.network.FarTrainSync;
 import dev.engine_room.flywheel.api.visualization.VisualizationManager;
 import net.createmod.catnip.render.SuperByteBuffer;
+import net.createmod.catnip.animation.AnimationTickHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -145,7 +146,7 @@ public final class FarTrainRenderer {
             float progress = durationNanos <= 0L ? 1.0F
                     : Math.max(0.0F, Math.min(1.0F, (float) (now - startNanos) / durationNanos));
             Vec3 position = fromPosition.lerp(toPosition, progress);
-            float yaw = fromYaw + (float) Mth.wrapDegrees(toYaw - fromYaw) * progress;
+            float yaw = Mth.wrapDegrees(fromYaw + (float) Mth.wrapDegrees(toYaw - fromYaw) * progress);
             float pitch = fromPitch + (toPitch - fromPitch) * progress;
             return new PoseSample(position, yaw, pitch);
         }
@@ -427,9 +428,17 @@ public final class FarTrainRenderer {
                 continue;
             }
             PoseSample sampled = cached.pose.sample(now);
+            CarriageContraptionEntity live = liveEntity(view);
+            if (live != null) {
+                // The real carriage is synced/interpolated by Create's normal
+                // entity pipeline. Use that exact rendered pose while it exists
+                // so our model does not lead the native entity on screen.
+                float partialTicks = AnimationTickHolder.getPartialTicks();
+                sampled = new PoseSample(live.getPosition(partialTicks),
+                        -live.getViewYRot(partialTicks), live.getViewXRot(partialTicks));
+            }
             if (diag) {
-                CarriageContraptionEntity live = liveEntity(view);
-                Vec3 livePos = live == null ? null : live.position();
+                Vec3 livePos = live == null ? null : live.getPosition(AnimationTickHolder.getPartialTicks());
                 Vec3 delta = livePos == null ? null : sampled.position.subtract(livePos);
                 Vec3 targetDelta = livePos == null ? null : view.position().subtract(livePos);
                 LOGGER.info("[FarTrainDiag][client] pass={} train={} idx={} view.pos={} sample.pos={} live.pos={} sampleMinusLive={} targetMinusLive={} viewYaw={} sampleYaw={} liveYaw={} viewPitch={} samplePitch={} livePitch={} dist={} nearReady={} live={} camera={}",
@@ -613,11 +622,11 @@ public final class FarTrainRenderer {
                 }
             }
         }
-        buildBogeys(model, view);
+        buildBogeys(level, model, view);
         return model.layers.isEmpty() && model.bogeys.isEmpty() ? null : model;
     }
 
-    private static void buildBogeys(CarriageModel model, FarTrainSync.CarriageSnapshot view) {
+    private static void buildBogeys(ClientLevel level, CarriageModel model, FarTrainSync.CarriageSnapshot view) {
         if (view.bogeys().isEmpty()) {
             return;
         }
@@ -662,7 +671,7 @@ public final class FarTrainRenderer {
                 // position/rotation is applied at draw time, exactly like the
                 // real CarriageContraptionEntityRenderer does.
                 bogey.getStyle().render(bogey.getSize(), 0.0F, poseStack, capture,
-                        LightTexture.FULL_SKY, OverlayTexture.NO_OVERLAY, 1.0F,
+                        farLight(level, view.position()), OverlayTexture.NO_OVERLAY, 1.0F,
                         bogey.bogeyData, bogey.isUpsideDown());
                 List<Layer> layers = capture.finish();
                 if (!layers.isEmpty()) {
@@ -679,10 +688,15 @@ public final class FarTrainRenderer {
 
     private static final class CaptureSource implements MultiBufferSource {
         private final Map<RenderType, BufferBuilder> builders = new LinkedHashMap<>();
+        private final Map<RenderType, VertexConsumer> wrappers = new LinkedHashMap<>();
 
         @Override
         public VertexConsumer getBuffer(RenderType type) {
-            return builders.computeIfAbsent(type, key -> Tesselator.getInstance().begin(key.mode, key.format));
+            BufferBuilder builder = builders.computeIfAbsent(type,
+                    key -> Tesselator.getInstance().begin(key.mode, key.format));
+            // BogeyRenderer bakes Catnip SuperByteBuffers with fake diffuse.
+            // Discard that already-darkened RGB and apply fixed world shade.
+            return wrappers.computeIfAbsent(type, key -> new StaticShadeVertexConsumer(builder, true));
         }
 
         private List<Layer> finish() {
