@@ -1138,7 +1138,7 @@ public final class FarTrainRenderer {
 
     private static ResourceLocation railwaysDyedTexture(DyeColor dye, boolean small, boolean push) {
         String color = dye.name().toLowerCase(java.util.Locale.ROOT);
-        String file = push ? "chimneypush_medium_dyeable.png"
+        String file = push ? (small ? "chimneypush_small_dyeable.png" : "chimneypush_medium_dyeable.png")
                 : small ? "smallpuff_dyeable.png" : "mediumpuff_dyeable.png";
         return ResourceLocation.fromNamespaceAndPath("railways",
                 "textures/particle/dyed_smoke/" + color + "/" + file);
@@ -1177,17 +1177,18 @@ public final class FarTrainRenderer {
         if (push) {
             if (pushSmall) {
                 // Railways ChimneyPushParticle.small: chimneypush_small.png
-                // with frameHeightFactor() == 2 -> 9 frames (16x32 each) and
-                // the billboard is scaled (1, 2, 1).
-                texture = (dye != null && dye != DyeColor.WHITE)
-                        ? FAR_SMOKE_TEXTURE_PUSH_SMALL_DYEABLE : FAR_SMOKE_TEXTURE_PUSH_SMALL;
+                // (dyed_smoke/<color>/chimneypush_small_dyeable.png when
+                // dyed, including WHITE/BLACK) with frameHeightFactor() == 2
+                // -> 9 frames (16x32 each) and billboard scale (1, 2, 1).
+                texture = dye != null
+                        ? railwaysDyedTexture(dye, true, true) : FAR_SMOKE_TEXTURE_PUSH_SMALL;
                 frameCount = 9;
                 startSize = 0.50F;
                 endSize = 1.75F;
                 aspect = 2.0F;
             } else {
-                texture = (dye != null && dye != DyeColor.WHITE)
-                        ? FAR_SMOKE_TEXTURE_PUSH_DYEABLE : FAR_SMOKE_TEXTURE_PUSH;
+                texture = dye != null
+                        ? railwaysDyedTexture(dye, false, true) : FAR_SMOKE_TEXTURE_PUSH;
                 frameCount = 13;
                 startSize = 0.80F;
                 endSize = 3.05F;
@@ -1206,8 +1207,8 @@ public final class FarTrainRenderer {
             alpha = 0.96F * (0.93F + random.nextFloat() * 0.07F);
             upward = (fast ? 0.95F : 0.72F) + random.nextFloat() * 0.20F;
         } else if (fast) {
-            texture = (dye != null && dye != DyeColor.WHITE)
-                    ? FAR_SMOKE_TEXTURE_SMALL_DYEABLE : FAR_SMOKE_TEXTURE_SMALL;
+            texture = dye != null
+                    ? railwaysDyedTexture(dye, true, false) : FAR_SMOKE_TEXTURE_SMALL;
             frameCount = 7;
             startSize = 0.50F + random.nextFloat() * 0.22F;
             endSize = 1.50F + random.nextFloat() * 0.60F;
@@ -1215,8 +1216,8 @@ public final class FarTrainRenderer {
             alpha = 0.96F * (0.93F + random.nextFloat() * 0.07F);
             upward = 0.95F + random.nextFloat() * 0.22F;
         } else {
-            texture = (dye != null && dye != DyeColor.WHITE)
-                    ? FAR_SMOKE_TEXTURE_DYEABLE : FAR_SMOKE_TEXTURE;
+            texture = dye != null
+                    ? railwaysDyedTexture(dye, false, false) : FAR_SMOKE_TEXTURE;
             frameCount = 6;
             startSize = 1.05F + random.nextFloat() * 0.45F;
             endSize = 3.35F + random.nextFloat() * 1.20F;
@@ -1224,24 +1225,17 @@ public final class FarTrainRenderer {
             alpha = 0.96F * (0.93F + random.nextFloat() * 0.07F);
             upward = 0.72F + random.nextFloat() * 0.20F;
         }
-        // Dyed smoke: Railways legacy path multiplies the neutral dyeable
-        // texture by DyeColor.getTextColor()'s RGB. Applying the same tint to
-        // the dyeable atlas keeps the hue readable at distance instead of the
-        // very dark pre-coloured dyed_smoke textures. Soul fire keeps the
-        // coloured mediumpuff_soul texture untouched (white vertex colour).
+        // Railways CARTOON puffs select their colours by palette sprite:
+        //   dyed (color != null, WHITE included) -> dyed_smoke/<color>/*_dyeable.png
+        //   soul                                 -> mediumpuff_soul.png
+        //   undyed (color == null)               -> mediumpuff/smallpuff.png
+        // The dyed atlases already carry the final palette, so the vertex
+        // colour must stay pure white. Do NOT multiply by getTextColor() or
+        // apply a global gamma lift: that turned BLACK pure black and pushed
+        // blues/reds far past Railways' palette.
         float red = 1.0F;
         float green = 1.0F;
         float blue = 1.0F;
-        boolean dyedColour = !soul && dye != null && dye != DyeColor.WHITE;
-        if (dyedColour) {
-            int textColor = dye.getTextColor();
-            // DyeColor text colours are dark (BLACK is 0x1D1D21). Gamma-lift
-            // the RGB before tinting the dyeable atlas so dyed smoke keeps a
-            // readable hue at distance instead of turning solid black.
-            red = (float) Math.sqrt(((textColor >> 16) & 255) / 255.0F);
-            green = (float) Math.sqrt(((textColor >> 8) & 255) / 255.0F);
-            blue = (float) Math.sqrt((textColor & 255) / 255.0F);
-        }
         double lateral = 0.12 + (push ? 0.04 : 0.16);
         Vec3 velocity = new Vec3(
                 motion.x * (push ? 1.5 : 2.4) + (random.nextDouble() - 0.5) * lateral,
