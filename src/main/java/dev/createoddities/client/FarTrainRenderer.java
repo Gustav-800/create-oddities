@@ -86,6 +86,7 @@ public final class FarTrainRenderer {
     private static final Map<UUID, Long> REAL_SMOKE_CANCEL_DIAG_LAST = new HashMap<>();
     private static long lastSmokeRenderDiagMs;
     private static volatile PendingFarSmoke pendingFarSmokeAfterDh;
+    private static volatile PendingFarSmoke pendingNearSmokeAfterLevel;
 
     private static final class PendingFarSmoke {
         final List<VisibleCarriage> visible;
@@ -552,21 +553,47 @@ public final class FarTrainRenderer {
     }
 
     public static void renderNear(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
+            Minecraft mc = Minecraft.getInstance();
+            ClientLevel level = mc.level;
+            if (level == null || mc.player == null) {
+                return;
+            }
+            renderCommon(mc, level, new Matrix4f(event.getModelViewMatrix()), event.getProjectionMatrix(),
+                    event.getCamera().getPosition(), null, false);
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        ClientLevel level = mc.level;
-        if (level == null || mc.player == null) {
-            return;
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            PendingFarSmoke pending = pendingNearSmokeAfterLevel;
+            pendingNearSmokeAfterLevel = null;
+            if (pending == null) {
+                return;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            ClientLevel level = mc.level;
+            if (level == null || mc.player == null) {
+                return;
+            }
+            try {
+                // AFTER_LEVEL is the final world stage: every DH composite,
+                // translucent layer, particle and weather pass is complete.
+                // Drawing near-ready smoke here prevents later DH/main passes
+                // from overwriting it, while still using the main framebuffer.
+                renderFarSmoke(mc, level, pending.visible, new Matrix4f(event.getModelViewMatrix()),
+                        event.getProjectionMatrix(), event.getCamera().getPosition(), System.nanoTime(), false);
+            } catch (Throwable throwable) {
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("Could not render near-pass far Railways smoke at AFTER_LEVEL: {}", throwable.toString());
+                }
+            }
         }
-        renderCommon(mc, level, new Matrix4f(event.getModelViewMatrix()), event.getProjectionMatrix(),
-                event.getCamera().getPosition(), null, false);
     }
 
     private static void renderCommon(Minecraft mc, ClientLevel level, Matrix4f baseModelView,
                                      Matrix4f projection, Vec3 cameraPos, Matrix4f clipFromWorld,
                                      boolean farPass) {
+        pendingNearSmokeAfterLevel = null;
         if (!net.neoforged.fml.ModList.get().isLoaded("distanthorizons")
                 || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             releaseSuppressedVisuals();
@@ -764,15 +791,9 @@ public final class FarTrainRenderer {
         }
         pendingFarSmokeAfterDh = dhSmokeCarriages.isEmpty() ? null : new PendingFarSmoke(dhSmokeCarriages,
                 new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
-        if (!farPass) {
-            try {
-                renderFarSmoke(mc, level, visible, baseModelView, projection, cameraPos, now, false);
-            } catch (Throwable throwable) {
-                if (!loggedFailure) {
-                    loggedFailure = true;
-                    LOGGER.warn("Could not render near-pass far Railways smoke: {}", throwable.toString());
-                }
-            }
+        if (!farPass && !visible.isEmpty()) {
+            pendingNearSmokeAfterLevel = new PendingFarSmoke(new ArrayList<>(visible),
+                    new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
         }
     }
 
