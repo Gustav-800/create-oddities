@@ -48,10 +48,13 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -723,6 +726,14 @@ public final class FarTrainRenderer {
         }
         renderFarActors(mc, level, snapshot, baseModelView, projection, cameraPos, now,
                 maxDistanceSqr, takeoverDistanceSqr, farPass);
+        if (diag) {
+            int[] vp = new int[4];
+            GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
+            LOGGER.info("[FarTrainDiag][smoke] stage pass={} fbo={} viewport=[{}]{}",
+                    farPass ? "far-setup" : "near", GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING),
+                    vp[0] + "," + vp[1] + "," + vp[2] + "," + vp[3],
+                    farPass ? "" : " (near smoke rendered later)");
+        }
         if (farPass) {
             // DH is currently between its generic setup and native LOD render;
             // drawing translucent smoke here would be overwritten by DH's own
@@ -1136,6 +1147,9 @@ public final class FarTrainRenderer {
             return;
         }
         int glBefore = GL11.glGetError();
+        int[] vpBefore = new int[4];
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, vpBefore);
+        int fboBefore = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -1198,13 +1212,36 @@ public final class FarTrainRenderer {
                 float alpha = first.alpha * (1.0F - age * age);
                 double time = (now - first.birthNanos) * 1.0E-9;
                 Vec3 firstCenter = first.origin.add(first.velocity.scale(time));
-                LOGGER.info("[FarTrainDiag][smoke] render pass={} visible={} puffs={} vertices={} drawn={} shader={} shaderNull={} texture={} textureOk={} glBefore={} glAfter={} ageRange=[{},{}] alphaRange=[{},{}] carriagePuffs={} clearestPuff[origin={},center={},dist={},age={},size={},alpha={},velocity={},frame={}]",
-                        farPass ? "far" : "near", visible.size(), puffs.size(),
+                float rcx = (float) (firstCenter.x - cameraPos.x);
+                float rcy = (float) (firstCenter.y - cameraPos.y);
+                float rcz = (float) (firstCenter.z - cameraPos.z);
+                Vector4f clip = new Vector4f(rcx, rcy, rcz, 1.0F);
+                clip.mul(baseModelView);
+                clip.mul(projection);
+                float ndcX = clip.w != 0.0F ? clip.x / clip.w : Float.NaN;
+                float ndcY = clip.w != 0.0F ? clip.y / clip.w : Float.NaN;
+                float ndcZ = clip.w != 0.0F ? clip.z / clip.w : Float.NaN;
+                int fbW = mc.getWindow().getWidth();
+                int fbH = mc.getWindow().getHeight();
+                float screenX = (ndcX * 0.5F + 0.5F) * fbW;
+                float screenY = (ndcY * 0.5F + 0.5F) * fbH;
+                int[] vpAfter = new int[4];
+                GL11.glGetIntegerv(GL11.GL_VIEWPORT, vpAfter);
+                LOGGER.info("[FarTrainDiag][smoke] render pass={} visible={} puffs={} vertices={} drawn={} shader={} shaderNull={} texture={} textureOk={} glBefore={} glAfter={} fboBefore={} fboAfter={} viewportBefore=[{}] viewportAfter=[{}] depthFunc={} depthMask={} blend={} program={} window=[{},{}] ageRange=[{},{}] alphaRange=[{},{}] carriagePuffs={} clearestPuff[origin={},center={},dist={},age={},size={},alpha={},velocity={},frame={},rel=({},{},{}),clip=({},{},{},{}),ndc=({},{},{}),screen=({},{})]",
+                        farPass ? "far-after-dh" : "near", visible.size(), puffs.size(),
                         mesh.drawState().vertexCount(), drawn,
                         shader == null ? "null" : shader.getName(), shader == null,
                         FAR_SMOKE_TEXTURE, mc.getTextureManager().getTexture(FAR_SMOKE_TEXTURE) != null,
-                        glBefore, glAfter, minAge, maxAge, minAlpha, maxAlpha, carriagePuffs, first.origin, firstCenter,
-                        firstCenter.distanceTo(cameraPos), age, size, alpha, first.velocity, (int) (Math.min(1.0F, Math.max(0.0F, age)) * 6.0F));
+                        glBefore, glAfter, fboBefore, GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING),
+                        vpBefore[0] + "," + vpBefore[1] + "," + vpBefore[2] + "," + vpBefore[3],
+                        vpAfter[0] + "," + vpAfter[1] + "," + vpAfter[2] + "," + vpAfter[3],
+                        GL11.glGetInteger(GL11.GL_DEPTH_FUNC), GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK),
+                        GL11.glIsEnabled(GL11.GL_BLEND), GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), fbW, fbH,
+                        minAge, maxAge, minAlpha, maxAlpha, carriagePuffs, first.origin, firstCenter,
+                        firstCenter.distanceTo(cameraPos), age, size, alpha, first.velocity,
+                        (int) (Math.min(1.0F, Math.max(0.0F, age)) * 6.0F),
+                        rcx, rcy, rcz, clip.x, clip.y, clip.z, clip.w,
+                        ndcX, ndcY, ndcZ, screenX, screenY);
             }
         } finally {
             lightTexture.turnOffLightLayer();
