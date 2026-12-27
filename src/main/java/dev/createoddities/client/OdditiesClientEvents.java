@@ -132,6 +132,7 @@ public final class OdditiesClientEvents {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         TrackLightingEvents.tickDelayed();
+        FarTrainRenderer.tickVisualRestore();
         boolean trackSuppressionActive = ModList.get().isLoaded("distanthorizons")
                 && DistantHorizonsTrackLod.isFarRenderingEnabled();
         TrackRenderSuppression.setFarActive(trackSuppressionActive);

@@ -65,6 +65,10 @@ public final class FarTrainRenderer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final Map<CarriageKey, CachedCarriage> CACHE = new HashMap<>();
     private static final Map<UUID, CarriageContraptionEntity> SUPPRESSED_VISUALS = new HashMap<>();
+    private static final Map<UUID, RestorePending> RESTORE_PENDING = new HashMap<>();
+
+    private record RestorePending(CarriageContraptionEntity entity, int remaining) {
+    }
     private static boolean loggedFailure;
     private static long lastDiagMs;
     private static net.minecraft.resources.ResourceLocation activeDimension;
@@ -283,9 +287,34 @@ public final class FarTrainRenderer {
             if (mc.level != null) {
                 for (CarriageContraptionEntity entity : SUPPRESSED_VISUALS.values()) {
                     addFlywheelVisual(mc.level, entity);
+                    RESTORE_PENDING.put(entity.getUUID(), new RestorePending(entity, 80));
                 }
             }
             SUPPRESSED_VISUALS.clear();
+        }
+    }
+
+    /** Retry Flywheel re-adds after queued removals have drained. Called every client tick. */
+    public static void tickVisualRestore() {
+        if (RESTORE_PENDING.isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            RESTORE_PENDING.clear();
+            return;
+        }
+        Iterator<Map.Entry<UUID, RestorePending>> iterator = RESTORE_PENDING.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<UUID, RestorePending> entry = iterator.next();
+            RestorePending pending = entry.getValue();
+            CarriageContraptionEntity entity = pending.entity();
+            if (entity.isRemoved() || pending.remaining() <= 0) {
+                iterator.remove();
+                continue;
+            }
+            addFlywheelVisual(mc.level, entity);
+            entry.setValue(new RestorePending(entity, pending.remaining() - 1));
         }
     }
 
@@ -319,9 +348,8 @@ public final class FarTrainRenderer {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
             CachedCarriage cached = CACHE.get(key);
             double distanceSqr = view.position().distanceToSqr(cameraPos);
-            // Only suppress the native visual when the far VBO will actually
-            // own this carriage. In the mixed-chunk case we deliberately fall
-            // back to the native renderer, so it must stay visible.
+            // Only suppress the native visual when the far VBO owns this
+            // carriage and is inside the takeover distance.
             if (cached != null && distanceSqr >= takeoverDistanceSqr && distanceSqr <= maxDistanceSqr) {
                 wanted.add(entity.getUUID());
             }
@@ -332,6 +360,7 @@ public final class FarTrainRenderer {
                 Map.Entry<UUID, CarriageContraptionEntity> entry = iterator.next();
                 if (!wanted.contains(entry.getKey())) {
                     addFlywheelVisual(level, entry.getValue());
+                    RESTORE_PENDING.put(entry.getKey(), new RestorePending(entry.getValue(), 80));
                     iterator.remove();
                 }
             }
@@ -340,6 +369,7 @@ public final class FarTrainRenderer {
             for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
                 CarriageContraptionEntity entity = liveEntity(view);
                 if (entity != null && wanted.contains(entity.getUUID())) {
+                    RESTORE_PENDING.remove(entity.getUUID());
                     // Re-issue the removal every frame. Flywheel processes the
                     // transaction asynchronously, and it may create/recreate a
                     // CarriageContraptionVisual after our first removal (for
