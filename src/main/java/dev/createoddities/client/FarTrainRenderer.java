@@ -288,6 +288,7 @@ public final class FarTrainRenderer {
                 for (CarriageContraptionEntity entity : SUPPRESSED_VISUALS.values()) {
                     addFlywheelVisual(mc.level, entity);
                     RESTORE_PENDING.put(entity.getUUID(), new RestorePending(entity, 80));
+                    LOGGER.info("[FarTrainDiag][visual] release-restore uuid={} {}", entity.getUUID(), flywheelState(mc.level, entity));
                 }
             }
             SUPPRESSED_VISUALS.clear();
@@ -313,9 +314,35 @@ public final class FarTrainRenderer {
                 iterator.remove();
                 continue;
             }
+            if (pending.remaining() == 80 || pending.remaining() % 10 == 0) {
+                LOGGER.info("[FarTrainDiag][visual] retry-before uuid={} remaining={} {}", entry.getKey(),
+                        pending.remaining(), flywheelState(mc.level, entity));
+            }
             addFlywheelVisual(mc.level, entity);
             entry.setValue(new RestorePending(entity, pending.remaining() - 1));
+            if (pending.remaining() == 80 || pending.remaining() % 10 == 0) {
+                LOGGER.info("[FarTrainDiag][visual] retry-after uuid={} remaining={} {}", entry.getKey(),
+                        pending.remaining(), flywheelState(mc.level, entity));
+            }
         }
+    }
+
+    private static String flywheelState(ClientLevel level, CarriageContraptionEntity entity) {
+        try {
+            Object manager = VisualizationManager.get(level).entities();
+            Object storage = manager.getClass().getMethod("getStorage").invoke(manager);
+            java.lang.reflect.Field visualsField = storage.getClass().getSuperclass().getDeclaredField("visuals");
+            visualsField.setAccessible(true);
+            Object visuals = visualsField.get(storage);
+            if (visuals instanceof Map<?, ?> map) {
+                return "stored=" + map.containsKey(entity) + " total=" + map.size()
+                        + " alive=" + entity.isAlive() + " removed=" + entity.isRemoved()
+                        + " level=" + (entity.level() != null);
+            }
+        } catch (Throwable throwable) {
+            return "stateError=" + throwable;
+        }
+        return "stateUnknown";
     }
 
     private static void addFlywheelVisual(ClientLevel level, CarriageContraptionEntity entity) {
@@ -323,7 +350,11 @@ public final class FarTrainRenderer {
             if (VisualizationManager.supportsVisualization(level)) {
                 VisualizationManager.get(level).entities().queueAdd(entity);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable throwable) {
+            if (!loggedFailure) {
+                loggedFailure = true;
+                LOGGER.warn("[FarTrainDiag][visual] queueAdd failed", throwable);
+            }
         }
     }
 
@@ -361,6 +392,7 @@ public final class FarTrainRenderer {
                 if (!wanted.contains(entry.getKey())) {
                     addFlywheelVisual(level, entry.getValue());
                     RESTORE_PENDING.put(entry.getKey(), new RestorePending(entry.getValue(), 80));
+                    LOGGER.info("[FarTrainDiag][visual] schedule-restore uuid={} {}", entry.getKey(), flywheelState(level, entry.getValue()));
                     iterator.remove();
                 }
             }
@@ -369,15 +401,21 @@ public final class FarTrainRenderer {
             for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
                 CarriageContraptionEntity entity = liveEntity(view);
                 if (entity != null && wanted.contains(entity.getUUID())) {
-                    RESTORE_PENDING.remove(entity.getUUID());
+                    if (RESTORE_PENDING.remove(entity.getUUID()) != null) {
+                        LOGGER.info("[FarTrainDiag][visual] re-suppress uuid={} {}", entity.getUUID(), flywheelState(level, entity));
+                    }
                     // Re-issue the removal every frame. Flywheel processes the
                     // transaction asynchronously, and it may create/recreate a
                     // CarriageContraptionVisual after our first removal (for
                     // example while crossing chunk/entity load boundaries).
                     // A one-shot removal can silently miss that visual and let
                     // the native model reappear beside the far model.
+                    boolean firstSuppress = !SUPPRESSED_VISUALS.containsKey(entity.getUUID());
                     removeFlywheelVisual(level, entity);
                     SUPPRESSED_VISUALS.putIfAbsent(entity.getUUID(), entity);
+                    if (firstSuppress) {
+                        LOGGER.info("[FarTrainDiag][visual] suppress uuid={} {}", entity.getUUID(), flywheelState(level, entity));
+                    }
                 }
             }
         }
