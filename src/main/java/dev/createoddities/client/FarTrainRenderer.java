@@ -410,9 +410,9 @@ public final class FarTrainRenderer {
                     // example while crossing chunk/entity load boundaries).
                     // A one-shot removal can silently miss that visual and let
                     // the native model reappear beside the far model.
-                    boolean firstSuppress = !SUPPRESSED_VISUALS.containsKey(entity.getUUID());
+                    CarriageContraptionEntity previous = SUPPRESSED_VISUALS.put(entity.getUUID(), entity);
+                    boolean firstSuppress = previous == null;
                     removeFlywheelVisual(level, entity);
-                    SUPPRESSED_VISUALS.putIfAbsent(entity.getUUID(), entity);
                     if (firstSuppress) {
                         LOGGER.info("[FarTrainDiag][visual] suppress uuid={} {}", entity.getUUID(), flywheelState(level, entity));
                     }
