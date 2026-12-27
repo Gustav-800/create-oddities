@@ -18,5 +18,9 @@ public final class OdditiesNetwork {
                 (payload, context) -> {
                     context.enqueueWork(() -> WrenchSelectionState.accept(payload));
                 });
+        event.registrar("1").playToClient(
+                FarTrainSync.TYPE,
+                FarTrainSync.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> FarTrainState.accept(payload)));
     }
 }

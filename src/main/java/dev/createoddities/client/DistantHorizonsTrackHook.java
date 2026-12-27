@@ -108,6 +108,7 @@ public final class DistantHorizonsTrackHook {
             try {
                 TrackGraphCurveRenderer.renderDeferred(modelView, projection, camera, clipFromWorld);
                 TrackGraphStraightRenderer.renderDeferred(modelView, projection, camera, clipFromWorld);
+                FarTrainRenderer.renderDeferred(modelView, projection, camera, clipFromWorld);
             } finally {
                 // ShaderInstance.clear() also performs raw GL work:
                 // glUseProgram(0) and unbinds every sampler texture. Run it
