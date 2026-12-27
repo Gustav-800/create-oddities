@@ -64,8 +64,6 @@ public final class FarTrainRenderer {
     private static final Map<CarriageKey, CachedCarriage> CACHE = new HashMap<>();
     private static final Map<UUID, CarriageContraptionEntity> SUPPRESSED_VISUALS = new HashMap<>();
     private static boolean loggedFailure;
-    private static long lastDiagMs;
-    private static final Map<String, Long> NO_STRUCTURE_LOGGED = new HashMap<>();
     private static net.minecraft.resources.ResourceLocation activeDimension;
 
     private FarTrainRenderer() {
@@ -343,11 +341,6 @@ public final class FarTrainRenderer {
         }
 
         long now = System.nanoTime();
-        long diagNowAtStart = System.currentTimeMillis();
-        boolean diagPass = diagNowAtStart - lastDiagMs >= 2000L;
-        if (diagPass) {
-            lastDiagMs = diagNowAtStart;
-        }
         Set<CarriageKey> present = new HashSet<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
@@ -366,8 +359,10 @@ public final class FarTrainRenderer {
                     cached = new CachedCarriage(view.structureHash(), model, new PoseState(view, now));
                     CACHE.put(key, cached);
                 } catch (Throwable throwable) {
-                    LOGGER.warn("[FarTrainDiag][client] buildException train={} idx={} hash={}",
-                            view.trainId(), view.carriageIndex(), view.structureHash(), throwable);
+                    if (!loggedFailure) {
+                        loggedFailure = true;
+                        LOGGER.warn("Could not build far carriage prototype model: {}", throwable.toString());
+                    }
                     CACHE.remove(key);
                     continue;
                 }
@@ -387,10 +382,6 @@ public final class FarTrainRenderer {
             clear();
         }
         if (CACHE.isEmpty() || snapshot.carriages().isEmpty()) {
-            if (diagPass) {
-                LOGGER.info("[FarTrainDiag][client] pass={} cacheEmpty snapshotCount={}",
-                        farPass ? "far" : "near", snapshot.carriages().size());
-            }
             return;
         }
 
@@ -409,13 +400,7 @@ public final class FarTrainRenderer {
                 continue;
             }
             boolean nearReady = isNearReady(mc, level, view);
-            boolean diag = diagPass;
             if (farPass == nearReady) {
-                if (diag) {
-                    LOGGER.info("[FarTrainDiag][client] pass={} train={} idx={} skip=phase nearReady={} dist={}",
-                            farPass ? "far" : "near", view.trainId(), view.carriageIndex(),
-                            nearReady, Math.sqrt(view.position().distanceToSqr(cameraPos)));
-                }
                 continue;
             }
             double distanceSqr = view.position().distanceToSqr(cameraPos);
@@ -423,10 +408,6 @@ public final class FarTrainRenderer {
                 continue;
             }
             if (liveCarriageExists(view) && distanceSqr < takeoverDistanceSqr) {
-                if (diag) {
-                    LOGGER.info("[FarTrainDiag][client] pass={} train={} idx={} skip=live-near dist={}",
-                            farPass ? "far" : "near", view.trainId(), view.carriageIndex(), Math.sqrt(distanceSqr));
-                }
                 continue;
             }
             AABB bounds = new AABB(view.position().x - cached.model.radiusXZ,
@@ -436,16 +417,7 @@ public final class FarTrainRenderer {
                     view.position().y + cached.model.maxYOffset,
                     view.position().z + cached.model.radiusXZ);
             if (farPass && clipFromWorld != null && !FarTrackCuller.isVisible(clipFromWorld, bounds)) {
-                if (diag) {
-                    LOGGER.info("[FarTrainDiag][client] pass={} train={} idx={} skip=culled bounds={}",
-                            farPass ? "far" : "near", view.trainId(), view.carriageIndex(), bounds);
-                }
                 continue;
-            }
-            if (diag) {
-                LOGGER.info("[FarTrainDiag][client] VISIBLE pass={} train={} idx={} dist={} nearReady={} live={} pose={} yaw={} pitch={}",
-                        farPass ? "far" : "near", view.trainId(), view.carriageIndex(), Math.sqrt(distanceSqr),
-                        nearReady, liveCarriageExists(view), view.position(), view.yaw(), view.pitch());
             }
             visible.add(new VisibleCarriage(view, cached, cached.pose.sample(now)));
         }
@@ -549,26 +521,19 @@ public final class FarTrainRenderer {
     private static CarriageModel buildModel(ClientLevel level, FarTrainSync.CarriageSnapshot view) {
         CompoundTag structure = view.structure();
         if (structure == null) {
-            String diagKey = view.trainId() + ":" + view.carriageIndex() + ":" + view.structureHash();
-            long now = System.currentTimeMillis();
-            if (NO_STRUCTURE_LOGGED.getOrDefault(diagKey, 0L) + 2000L <= now) {
-                NO_STRUCTURE_LOGGED.put(diagKey, now);
-                LOGGER.info("[FarTrainDiag][client] buildNull reason=no-structure train={} idx={} hash={}",
-                        view.trainId(), view.carriageIndex(), view.structureHash());
-            }
             return null;
         }
         Contraption contraption;
         try {
             contraption = Contraption.fromNBT(level, structure, false);
         } catch (Throwable throwable) {
-            LOGGER.warn("[FarTrainDiag][client] buildException train={} idx={} hash={} tagBytes={}",
-                    view.trainId(), view.carriageIndex(), view.structureHash(), structure.size(), throwable);
+            if (!loggedFailure) {
+                loggedFailure = true;
+                LOGGER.warn("Could not build far carriage prototype model: {}", throwable.toString());
+            }
             return null;
         }
         if (!(contraption instanceof CarriageContraption carriageContraption)) {
-            LOGGER.info("[FarTrainDiag][client] buildNull reason=not-carriage train={} idx={} type={}",
-                    view.trainId(), view.carriageIndex(), contraption == null ? "null" : contraption.getClass().getName());
             return null;
         }
         Contraption generic = contraption;
@@ -614,15 +579,7 @@ public final class FarTrainRenderer {
             }
         }
         buildBogeys(model, view);
-        if (model.layers.isEmpty() && model.bogeys.isEmpty()) {
-            LOGGER.info("[FarTrainDiag][client] buildNull reason=no-layers train={} idx={} hash={} tagBytes={}",
-                    view.trainId(), view.carriageIndex(), view.structureHash(), structure.size());
-            return null;
-        }
-        LOGGER.info("[FarTrainDiag][client] built train={} idx={} hash={} tagBytes={} layers={} bogeys={}",
-                view.trainId(), view.carriageIndex(), view.structureHash(), structure.size(),
-                model.layers.size(), model.bogeys.size());
-        return model;
+        return model.layers.isEmpty() && model.bogeys.isEmpty() ? null : model;
     }
 
     private static void buildBogeys(CarriageModel model, FarTrainSync.CarriageSnapshot view) {

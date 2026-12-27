@@ -18,8 +18,6 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.lang.reflect.Method;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -35,7 +33,6 @@ import java.util.UUID;
 public final class FarTrainServerSync {
     private static final double RANGE = 4096.0;
     private static final long STRUCTURE_REFRESH_TICKS = 20L;
-    private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final Method CARRIAGE_SERIALIZE = findCarriageSerialize();
 
     private static final Map<StructureKey, CachedStructure> STRUCTURES = new HashMap<>();
@@ -70,13 +67,7 @@ public final class FarTrainServerSync {
                 }
                 for (int index = 0; index < train.carriages.size(); index++) {
                     Carriage carriage = train.carriages.get(index);
-                    boolean diag = serverTicks % 40L == 0L;
-                    CarriageContraptionEntity diagLive = diag ? liveEntity(level, carriage) : null;
                     var dimensional = carriage.getDimensionalIfPresent(level.dimension());
-                    if (diag && dimensional == null) {
-                        LOGGER.info("[FarTrainDiag][server] player={} dim={} train={} idx={} live={} pose=no-dimensional-anchor",
-                                player.getUUID(), level.dimension().location(), train.id, index, diagLive != null);
-                    }
                     if (dimensional == null) {
                         continue;
                     }
@@ -121,22 +112,10 @@ public final class FarTrainServerSync {
                     }
                     if (!havePose || posePosition == null
                             || posePosition.distanceToSqr(player.position()) > RANGE * RANGE) {
-                        if (diag) {
-                            LOGGER.info("[FarTrainDiag][server] player={} dim={} train={} idx={} live={} poseAnchor={} rotAnchors={} havePose={} pos={} skip={}",
-                                    player.getUUID(), level.dimension().location(), train.id, index,
-                                    diagLive != null, dimensional.positionAnchor != null,
-                                    dimensional.rotationAnchors != null, havePose, posePosition,
-                                    posePosition != null && distanceSquared(posePosition, player.position()) > RANGE * RANGE
-                                            ? "range" : "pose-null");
-                        }
                         continue;
                     }
                     CachedStructure structure = structureFor(level, train, carriage, index);
                     if (structure == null) {
-                        if (diag) {
-                            LOGGER.info("[FarTrainDiag][server] player={} dim={} train={} idx={} live={} structure=null",
-                                    player.getUUID(), level.dimension().location(), train.id, index, diagLive != null);
-                        }
                         continue;
                     }
                     List<FarTrainSync.BogeySnapshot> bogeys = new ArrayList<>(2);
@@ -153,23 +132,7 @@ public final class FarTrainServerSync {
                     snapshots.add(new FarTrainSync.CarriageSnapshot(train.id, index,
                             posePosition, yaw, pitch, structure.hash(), structureTag,
                             carriage.bogeySpacing, List.copyOf(bogeys)));
-                    if (diag) {
-                        LOGGER.info("[FarTrainDiag][server] player={} dim={} train={} idx={} live={} pos={} yaw={} pitch={} hash={} structureSent={} structureBytes={} fromLive={} bogies={}",
-                                player.getUUID(), level.dimension().location(), train.id, index,
-                                diagLive != null, posePosition, yaw, pitch, structure.hash(),
-                                structureTag != null, structureTag == null ? 0 : structureTag.size(),
-                                structure.fromLiveEntity(), bogeys.size());
-                    }
                 }
-            }
-            if (serverTicks % 40L == 0L) {
-                int withStructure = 0;
-                for (FarTrainSync.CarriageSnapshot snapshot : snapshots) {
-                    if (snapshot.structure() != null) withStructure++;
-                }
-                LOGGER.info("[FarTrainDiag][server] SEND player={} dim={} trains={} snapshots={} withStructure={}",
-                        player.getUUID(), level.dimension().location(), Create.RAILWAYS.trains.size(),
-                        snapshots.size(), withStructure);
             }
             PacketDistributor.sendToPlayer(player,
                     new FarTrainSync(level.dimension().location(), List.copyOf(snapshots)));
@@ -260,13 +223,6 @@ public final class FarTrainServerSync {
         CachedStructure created = new CachedStructure(hash, contraption.copy(), serverTicks, false);
         STRUCTURES.put(key, created);
         return created;
-    }
-
-    private static double distanceSquared(Vec3 a, Vec3 b) {
-        double dx = a.x - b.x;
-        double dy = a.y - b.y;
-        double dz = a.z - b.z;
-        return dx * dx + dy * dy + dz * dz;
     }
 
     private static CarriageContraptionEntity liveEntity(ServerLevel level, Carriage carriage) {
