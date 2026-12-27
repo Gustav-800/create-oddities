@@ -71,6 +71,7 @@ public final class FarTrainRenderer {
     }
     private static boolean loggedFailure;
     private static long lastDiagMs;
+    private static long lastActorsDiagMs;
     private static net.minecraft.resources.ResourceLocation activeDimension;
 
     private FarTrainRenderer() {
@@ -730,7 +731,34 @@ public final class FarTrainRenderer {
                 carrier.setXRot(pose.pitch);
                 carrier.setOldPosAndRot();
                 var renderer = mc.getEntityRenderDispatcher().getRenderer(carrier);
+                boolean diagActors = System.currentTimeMillis() - lastActorsDiagMs >= 1000L;
+                if (diagActors) {
+                    lastActorsDiagMs = System.currentTimeMillis();
+                    int actorCount = 0;
+                    int worldCount = 0;
+                    int nonNullContext = 0;
+                    if (carrier.getContraption() != null) {
+                        for (var entry : carrier.getContraption().getActors()) {
+                            actorCount++;
+                            if (entry.getRight() != null) {
+                                nonNullContext++;
+                                if (entry.getRight().world != null) {
+                                    worldCount++;
+                                }
+                            }
+                        }
+                    }
+                    LOGGER.info("[FarTrainDiag][actors] BEFORE train={} idx={} contraption={} actors={} contexts={} withWorld={} valid={} first={} removed={} renderer={} farPass=false dist={}",
+                            view.trainId(), view.carriageIndex(), carrier.getContraption() != null,
+                            actorCount, nonNullContext, worldCount, carrier.validForRender,
+                            carrier.firstPositionUpdate, carrier.isRemoved(),
+                            renderer == null ? "null" : renderer.getClass().getName(), Math.sqrt(distanceSqr));
+                }
                 if (!(renderer instanceof CarriageContraptionEntityRenderer carriageRenderer)) {
+                    if (diagActors) {
+                        LOGGER.info("[FarTrainDiag][actors] SKIP train={} idx={} reason=renderer-type",
+                                view.trainId(), view.carriageIndex());
+                    }
                     continue;
                 }
                 PoseStack actorPose = new PoseStack();
@@ -741,11 +769,16 @@ public final class FarTrainRenderer {
                 actorPose.mulPose(viewMatrix);
                 carriageRenderer.render(carrier, 0.0F, 1.0F, actorPose, source,
                         farLight(level, pose.position));
+                if (diagActors) {
+                    LOGGER.info("[FarTrainDiag][actors] AFTER train={} idx={} called=true",
+                            view.trainId(), view.carriageIndex());
+                }
                 renderedAny = true;
             } catch (Throwable throwable) {
+                LOGGER.warn("[FarTrainDiag][actors] EXCEPTION train={} idx={}", view.trainId(),
+                        view.carriageIndex(), throwable);
                 if (!loggedFailure) {
                     loggedFailure = true;
-                    LOGGER.warn("Could not render far carriage actors: {}", throwable.toString());
                 }
             }
         }
