@@ -465,9 +465,6 @@ public final class FarTrainRenderer {
 
     private static PoseStack localTransform(CarriageContraptionEntity carrier, PoseSample view) {
         carrier.setPos(view.position);
-        // OrientedContraptionEntity.applyLocalTransforms reads Create's own
-        // public yaw/pitch fields (not Entity.yRot/xRot). Keep both in sync
-        // so the carriage body follows the same orientation as the bogeys.
         carrier.yaw = view.yaw;
         carrier.pitch = view.pitch;
         carrier.prevYaw = view.yaw;
@@ -552,8 +549,9 @@ public final class FarTrainRenderer {
                 if (buffer.isEmpty()) {
                     continue;
                 }
+                buffer.reset().light(LightTexture.FULL_SKY);
                 BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-                buffer.reset().light(LightTexture.FULL_BRIGHT).renderInto(poseStack, builder);
+                buffer.renderInto(poseStack, builder);
                 MeshData mesh = builder.build();
                 if (mesh == null) {
                     continue;
