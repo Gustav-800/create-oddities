@@ -86,7 +86,6 @@ public final class FarTrainRenderer {
     private static final Map<UUID, Long> REAL_SMOKE_CANCEL_DIAG_LAST = new HashMap<>();
     private static long lastSmokeRenderDiagMs;
     private static volatile PendingFarSmoke pendingFarSmokeAfterDh;
-    private static long lastAfterDhSmokeDrawNanos;
 
     private static final class PendingFarSmoke {
         final List<VisibleCarriage> visible;
@@ -760,11 +759,6 @@ public final class FarTrainRenderer {
         if (pending == null) {
             return;
         }
-        long now = System.nanoTime();
-        if (now - lastAfterDhSmokeDrawNanos < 8_000_000L) {
-            return;
-        }
-        lastAfterDhSmokeDrawNanos = now;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) {
