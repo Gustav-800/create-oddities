@@ -1149,15 +1149,25 @@ public final class FarTrainRenderer {
             RenderSystem.defaultBlendFunc();
         }
         RenderSystem.depthMask(false);
-        RenderSystem.setShader(GameRenderer::getParticleShader);
-        RenderSystem.setShaderTexture(0, FAR_SMOKE_TEXTURE);
-        ShaderInstance shader = RenderSystem.getShader();
+        // BufferUploader.drawWithShader() re-reads RenderSystem's cached
+        // model-view/projection matrices and VertexBuffer.drawWithShader()
+        // re-applies them, overwriting any uniforms set directly on the
+        // ShaderInstance. Temporarily install the matrices of THIS pass (DH
+        // reverse-Z matrices in the Far pass, main matrices in the Near pass).
+        Matrix4f savedModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
+        Matrix4f savedProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        RenderSystem.getModelViewMatrix().set(baseModelView);
+        RenderSystem.getProjectionMatrix().set(projection);
+        LightTexture lightTexture = mc.gameRenderer.lightTexture();
+        ShaderInstance shader = null;
         boolean drawn = false;
         int glAfter = -1;
         try {
+            lightTexture.turnOnLightLayer();
+            RenderSystem.setShader(GameRenderer::getParticleShader);
+            RenderSystem.setShaderTexture(0, FAR_SMOKE_TEXTURE);
+            shader = RenderSystem.getShader();
             if (shader != null) {
-                shader.setDefaultUniforms(VertexFormat.Mode.QUADS, baseModelView, projection, mc.getWindow());
-                shader.apply();
                 BufferUploader.drawWithShader(mesh);
                 drawn = true;
             }
@@ -1197,6 +1207,9 @@ public final class FarTrainRenderer {
                         firstCenter.distanceTo(cameraPos), age, size, alpha, first.velocity, (int) (Math.min(1.0F, Math.max(0.0F, age)) * 6.0F));
             }
         } finally {
+            lightTexture.turnOffLightLayer();
+            RenderSystem.getModelViewMatrix().set(savedModelView);
+            RenderSystem.getProjectionMatrix().set(savedProjection);
             if (shader != null) {
                 shader.clear();
             }
