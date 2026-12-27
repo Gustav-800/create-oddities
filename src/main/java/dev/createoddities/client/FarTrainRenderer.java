@@ -733,24 +733,31 @@ public final class FarTrainRenderer {
                     vp[0] + "," + vp[1] + "," + vp[2] + "," + vp[3],
                     farPass ? "" : " (near smoke rendered later)");
         }
-        if (farPass) {
-            // DH is currently between its generic setup and native LOD render;
-            // drawing translucent smoke here would be overwritten by DH's own
-            // LOD pass that follows. Defer it to DhApiAfterRenderEvent, where
-            // DH has finished its native LOD draw but its framebuffer/depth are
-            // still active.
-            pendingFarSmokeAfterDh = new PendingFarSmoke(new ArrayList<>(visible),
-                    new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
-        } else {
-            try {
-                renderFarSmoke(mc, level, visible, baseModelView, projection, cameraPos, now, false);
-            } catch (Throwable throwable) {
-                if (!loggedFailure) {
-                    loggedFailure = true;
-                    LOGGER.warn("Could not render far Railways smoke: {}", throwable.toString());
-                }
+        // Smoke takeover must match the custom carriage takeover, not chunk
+        // readiness or the Near/Far pass selection. Collect smoke from every
+        // carriage owned by the custom renderer (same distance/live threshold
+        // as updateLiveSuppression) and always submit it through the proven DH
+        // cleanup path. This keeps medium-distance custom carriages and their
+        // smoke on one rendering/compositing chain; native Railways smoke stays
+        // active only before custom takeover.
+        List<VisibleCarriage> smokeCarriages = new ArrayList<>();
+        for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
+            CarriageKey smokeKey = new CarriageKey(view.trainId(), view.carriageIndex());
+            CachedCarriage smokeCached = CACHE.get(smokeKey);
+            if (smokeCached == null) {
+                continue;
             }
+            double smokeDistanceSqr = view.position().distanceToSqr(cameraPos);
+            if (smokeDistanceSqr > maxDistanceSqr) {
+                continue;
+            }
+            if (liveCarriageExists(view) && smokeDistanceSqr < takeoverDistanceSqr) {
+                continue;
+            }
+            smokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now)));
         }
+        pendingFarSmokeAfterDh = smokeCarriages.isEmpty() ? null : new PendingFarSmoke(smokeCarriages,
+                new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
     }
 
     public static void renderPendingFarSmokeAfterDh() {
