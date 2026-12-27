@@ -441,7 +441,7 @@ public final class FarTrainRenderer {
                 }
                 continue;
             }
-            if (diag || visible.isEmpty()) {
+            if (diag) {
                 LOGGER.info("[FarTrainDiag][client] VISIBLE pass={} train={} idx={} dist={} nearReady={} live={} pose={} yaw={} pitch={}",
                         farPass ? "far" : "near", view.trainId(), view.carriageIndex(), Math.sqrt(distanceSqr),
                         nearReady, liveCarriageExists(view), view.position(), view.yaw(), view.pitch());
