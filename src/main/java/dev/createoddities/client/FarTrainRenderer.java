@@ -56,6 +56,9 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
+import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -740,11 +743,17 @@ public final class FarTrainRenderer {
         // cleanup path. This keeps medium-distance custom carriages and their
         // smoke on one rendering/compositing chain; native Railways smoke stays
         // active only before custom takeover.
-        List<VisibleCarriage> smokeCarriages = new ArrayList<>();
+        List<VisibleCarriage> dhSmokeCarriages = new ArrayList<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey smokeKey = new CarriageKey(view.trainId(), view.carriageIndex());
             CachedCarriage smokeCached = CACHE.get(smokeKey);
             if (smokeCached == null) {
+                continue;
+            }
+            // Near-owned carriages draw their smoke in the near main pass after
+            // their own body/bogeys/actors and tracks; only Far-owned smoke is
+            // submitted to the earlier DH cleanup FBO pass.
+            if (smokeCached.readiness == READINESS_NEAR) {
                 continue;
             }
             double smokeDistanceSqr = view.position().distanceToSqr(cameraPos);
@@ -754,10 +763,20 @@ public final class FarTrainRenderer {
             if (liveCarriageExists(view) && smokeDistanceSqr < takeoverDistanceSqr) {
                 continue;
             }
-            smokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now)));
+            dhSmokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now)));
         }
-        pendingFarSmokeAfterDh = smokeCarriages.isEmpty() ? null : new PendingFarSmoke(smokeCarriages,
+        pendingFarSmokeAfterDh = dhSmokeCarriages.isEmpty() ? null : new PendingFarSmoke(dhSmokeCarriages,
                 new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
+        if (!farPass && !visible.isEmpty()) {
+            try {
+                renderNearSmokeExplicit(mc, level, visible, baseModelView, projection, cameraPos, now);
+            } catch (Throwable throwable) {
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("Could not render near main-pass Railways smoke: {}", throwable.toString());
+                }
+            }
+        }
     }
 
     public static void renderPendingFarSmokeAfterDh() {
@@ -1082,6 +1101,184 @@ public final class FarTrainRenderer {
         }
     }
 
+    private static String readPixelState(int x, int y) {
+        int drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        int oldReadFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        ByteBuffer rgba = ByteBuffer.allocateDirect(4);
+        FloatBuffer depth = FloatBuffer.allocate(1);
+        try {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, drawFbo);
+            rgba.clear();
+            GL11.glReadPixels(x, y, 1, 1, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, rgba);
+            int colorErr = GL11.glGetError();
+            depth.clear();
+            GL11.glReadPixels(x, y, 1, 1, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, depth);
+            int depthErr = GL11.glGetError();
+            return "rgba=" + (rgba.get(0) & 255) + "," + (rgba.get(1) & 255) + "," + (rgba.get(2) & 255) + "," + (rgba.get(3) & 255)
+                    + ",depth=" + depth.get(0) + ",err=" + colorErr + "/" + depthErr;
+        } catch (Throwable throwable) {
+            return "readError=" + throwable;
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFbo);
+        }
+    }
+
+    /**
+     * Near-ready custom carriages keep their body/track rendering in the main
+     * framebuffer at AFTER_TRIPWIRE_BLOCKS. Their smoke must use the same
+     * framebuffer and be submitted after those opaque layers (and after DH
+     * fade), otherwise it is faded by DH's LOD fade or overwritten by the
+     * near body/tracks. Use an explicit VertexBuffer with the same shader /
+     * uniform / VertexBuffer.draw pattern as drawLayer (proven visible in the
+     * near main pass); BufferUploader particle draws proved invisible here.
+     */
+    private static void renderNearSmokeExplicit(Minecraft mc, ClientLevel level, List<VisibleCarriage> visible,
+                                                 Matrix4f baseModelView, Matrix4f projection,
+                                                 Vec3 cameraPos, long now) {
+        List<FarSmokePuff> puffs = new ArrayList<>();
+        for (VisibleCarriage render : visible) {
+            for (FarSmokePuff puff : render.cached().farSmokePuffs) {
+                if (now - puff.birthNanos < puff.lifetimeNanos) {
+                    puffs.add(puff);
+                }
+            }
+        }
+        if (puffs.isEmpty()) {
+            long diagMs = System.currentTimeMillis();
+            if (diagMs - lastSmokeRenderDiagMs >= 1000L) {
+                lastSmokeRenderDiagMs = diagMs;
+                LOGGER.info("[FarTrainDiag][smoke] render pass=near-main-vertexbuffer visible={} puffs=0",
+                        visible.size());
+            }
+            return;
+        }
+        puffs.sort((a, b) -> Double.compare(
+                b.origin.distanceToSqr(cameraPos), a.origin.distanceToSqr(cameraPos)));
+        Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
+        Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        FarSmokePuff diagPuff = puffs.get(0);
+        float diagAlpha = -1.0F;
+        for (FarSmokePuff puff : puffs) {
+            float age = (float) (now - puff.birthNanos) / (float) puff.lifetimeNanos;
+            age = Mth.clamp(age, 0.0F, 1.0F);
+            float size = Mth.lerp((float) Math.sqrt(age), puff.startSize, puff.endSize) * 0.5F;
+            float alpha = puff.alpha * (1.0F - age * age);
+            float frame = Mth.clamp((int) (age * 6.0F), 0, 5);
+            float v0 = frame / 6.0F;
+            float v1 = (frame + 1.0F) / 6.0F;
+            double time = (now - puff.birthNanos) * 1.0E-9;
+            Vec3 center = puff.origin.add(puff.velocity.scale(time));
+            Vec3 bob = new Vec3(left.x, left.y, left.z).scale(Math.sin(puff.seed + time * 0.7) * 0.08);
+            center = center.add(bob);
+            if (alpha > diagAlpha) {
+                diagAlpha = alpha;
+                diagPuff = puff;
+            }
+            float cx = (float) (center.x - cameraPos.x);
+            float cy = (float) (center.y - cameraPos.y);
+            float cz = (float) (center.z - cameraPos.z);
+            addNearSmokeVertex(builder, cx - left.x * size - up.x * size, cy - left.y * size - up.y * size,
+                    cz - left.z * size - up.z * size, 0.0F, v1, alpha);
+            addNearSmokeVertex(builder, cx + left.x * size - up.x * size, cy + left.y * size - up.y * size,
+                    cz + left.z * size - up.z * size, 1.0F, v1, alpha);
+            addNearSmokeVertex(builder, cx + left.x * size + up.x * size, cy + left.y * size + up.y * size,
+                    cz + left.z * size + up.z * size, 1.0F, v0, alpha);
+            addNearSmokeVertex(builder, cx - left.x * size + up.x * size, cy - left.y * size + up.y * size,
+                    cz - left.z * size + up.z * size, 0.0F, v0, alpha);
+        }
+        MeshData mesh = builder.build();
+        if (mesh == null) {
+            return;
+        }
+        int diagPixelX = -1;
+        int diagPixelY = -1;
+        String beforePixel = "-";
+        {
+            double t = (now - diagPuff.birthNanos) * 1.0E-9;
+            Vec3 c = diagPuff.origin.add(diagPuff.velocity.scale(t));
+            Vector4f clip = new Vector4f((float) (c.x - cameraPos.x), (float) (c.y - cameraPos.y),
+                    (float) (c.z - cameraPos.z), 1.0F).mul(baseModelView).mul(projection);
+            if (clip.w != 0.0F) {
+                int w = mc.getWindow().getWidth();
+                int h = mc.getWindow().getHeight();
+                diagPixelX = Math.min(w - 1, Math.max(0, Math.round((clip.x / clip.w * 0.5F + 0.5F) * w)));
+                diagPixelY = Math.min(h - 1, Math.max(0, Math.round((clip.y / clip.w * 0.5F + 0.5F) * h)));
+                beforePixel = readPixelState(diagPixelX, diagPixelY);
+            }
+        }
+        int glBefore = GL11.glGetError();
+        float savedFogStart = RenderSystem.getShaderFogStart();
+        float savedFogEnd = RenderSystem.getShaderFogEnd();
+        Matrix4f savedModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
+        Matrix4f savedProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem.setShaderFogStart(100000000.0F);
+        RenderSystem.setShaderFogEnd(200000000.0F);
+        RenderSystem.getModelViewMatrix().set(baseModelView);
+        RenderSystem.getProjectionMatrix().set(projection);
+        GL11.glColorMask(true, true, true, true);
+        GL11.glDisable(GL11.GL_CULL_FACE);
+        GL11.glEnable(GL11.GL_BLEND);
+        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthFunc(GL11.GL_LEQUAL);
+        GL11.glDepthMask(false);
+        ShaderInstance shader = null;
+        VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+        boolean drawn = false;
+        int glAfter = -1;
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            RenderSystem.setShaderTexture(0, FAR_SMOKE_TEXTURE);
+            shader = RenderSystem.getShader();
+            if (shader != null) {
+                shader.clear();
+                shader.setDefaultUniforms(VertexFormat.Mode.QUADS, baseModelView, projection, mc.getWindow());
+                shader.apply();
+                vertexBuffer.bind();
+                vertexBuffer.upload(mesh);
+                vertexBuffer.draw();
+                drawn = true;
+            }
+            glAfter = GL11.glGetError();
+        } finally {
+            VertexBuffer.unbind();
+            vertexBuffer.close();
+            if (shader != null) {
+                shader.clear();
+            }
+            RenderSystem.getModelViewMatrix().set(savedModelView);
+            RenderSystem.getProjectionMatrix().set(savedProjection);
+            RenderSystem.setShaderFogStart(savedFogStart);
+            RenderSystem.setShaderFogEnd(savedFogEnd);
+            GL11.glDepthMask(true);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_CULL_FACE);
+            RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
+            RenderSystem.disableBlend();
+            RenderSystem.enableCull();
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+        long diagMs = System.currentTimeMillis();
+        boolean diag = diagMs - lastSmokeRenderDiagMs >= 1000L;
+        if (diag) {
+            lastSmokeRenderDiagMs = diagMs;
+            String afterPixel = diagPixelX >= 0 ? readPixelState(diagPixelX, diagPixelY) : "-";
+            int[] vp = new int[4];
+            GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
+            int fbo = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+            LOGGER.info("[FarTrainDiag][smoke] render pass=near-main-vertexbuffer visible={} puffs={} vertices={} drawn={} shader={} glBefore={} glAfter={} fbo={} viewport=[{}] depthFunc={} depthMask={} blend={} pixelXY=({},{}) pixelBefore=[{}] pixelAfter=[{}]",
+                    visible.size(), puffs.size(), mesh.drawState().vertexCount(), drawn,
+                    shader == null ? "null" : shader.getName(), glBefore, glAfter, fbo,
+                    vp[0] + "," + vp[1] + "," + vp[2] + "," + vp[3],
+                    GL11.glGetInteger(GL11.GL_DEPTH_FUNC), GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK),
+                    GL11.glIsEnabled(GL11.GL_BLEND), diagPixelX, diagPixelY, beforePixel, afterPixel);
+        }
+    }
+
     private static void renderFarSmoke(Minecraft mc, ClientLevel level, List<VisibleCarriage> visible,
                                        Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos,
                                        long now, boolean farPass) {
@@ -1256,6 +1453,11 @@ public final class FarTrainRenderer {
             RenderSystem.enableCull();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
+    }
+
+    private static void addNearSmokeVertex(BufferBuilder builder, float x, float y, float z,
+                                           float u, float v, float alpha) {
+        builder.addVertex(x, y, z).setUv(u, v).setColor(1.0F, 1.0F, 1.0F, alpha);
     }
 
     private static void addSmokeVertex(BufferBuilder builder, float x, float y, float z,
