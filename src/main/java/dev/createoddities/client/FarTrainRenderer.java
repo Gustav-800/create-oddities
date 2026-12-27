@@ -465,6 +465,13 @@ public final class FarTrainRenderer {
 
     private static PoseStack localTransform(CarriageContraptionEntity carrier, PoseSample view) {
         carrier.setPos(view.position);
+        // OrientedContraptionEntity.applyLocalTransforms reads Create's own
+        // public yaw/pitch fields (not Entity.yRot/xRot). Keep both in sync
+        // so the carriage body follows the same orientation as the bogeys.
+        carrier.yaw = view.yaw;
+        carrier.pitch = view.pitch;
+        carrier.prevYaw = view.yaw;
+        carrier.prevPitch = view.pitch;
         carrier.setYRot(view.yaw);
         carrier.setXRot(view.pitch);
         carrier.setOldPosAndRot();
