@@ -746,6 +746,13 @@ public final class FarTrainRenderer {
                                         double maxDistanceSqr, double takeoverDistanceSqr) {
         boolean renderedAny = false;
         MultiBufferSource.BufferSource source = mc.renderBuffers().bufferSource();
+        // Actors bake their vertices with ContraptionMatrices.getViewProjection(),
+        // which already contains the camera-relative pose. BufferSource.endBatch
+        // would otherwise apply RenderSystem's world model-view a second time and
+        // move the actors off-screen. Flush with identity model-view, then restore.
+        Matrix4f savedModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
+        RenderSystem.getModelViewMatrix().identity();
+        try {
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
             CachedCarriage cached = CACHE.get(key);
@@ -845,6 +852,9 @@ public final class FarTrainRenderer {
         }
         if (renderedAny) {
             source.endBatch();
+        }
+        } finally {
+            RenderSystem.getModelViewMatrix().set(savedModelView);
         }
     }
 
