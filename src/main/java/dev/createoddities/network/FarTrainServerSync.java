@@ -101,8 +101,23 @@ public final class FarTrainServerSync {
             return;
         }
         CompoundTag data = bogey.bogeyData == null ? new CompoundTag() : bogey.bogeyData.copy();
+        float yaw = 0.0F;
+        float pitch = 0.0F;
+        try {
+            if (bogey.carriage != null && bogey.carriage.train != null && bogey.carriage.train.graph != null) {
+                Vec3 leading = bogey.leading().getPosition(bogey.carriage.train.graph);
+                Vec3 trailing = bogey.trailing().getPosition(bogey.carriage.train.graph);
+                double dx = leading.x - trailing.x;
+                double dy = leading.y - trailing.y;
+                double dz = leading.z - trailing.z;
+                float angle = (float) Math.toDegrees(Math.atan2(dz, dx)) + 90.0F;
+                yaw = -angle;
+                pitch = (float) Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+            }
+        } catch (Throwable ignored) {
+        }
         bogeys.add(new FarTrainSync.BogeySnapshot(bogey.getStyle().id,
-                bogey.getSize().id(), bogey.isUpsideDown(), data));
+                bogey.getSize().id(), bogey.isUpsideDown(), data, yaw, pitch, 0.0F));
     }
 
     private static CachedStructure structureFor(ServerLevel level, Train train, Carriage carriage, int index) {

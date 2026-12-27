@@ -17,7 +17,9 @@
     "TrackRendererCurveMixin",
     "TrackRenderShapeMixin",
     "TrackVisualCurveMixin",
-    "TrainMapLongTrackMixin"
+    "TrainMapLongTrackMixin",
+    "CarriageBogeyAnglesMixin",
+    "CarriageRenderSuppressionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

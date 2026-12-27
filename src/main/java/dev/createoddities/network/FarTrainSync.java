@@ -26,7 +26,8 @@ public record FarTrainSync(ResourceLocation dimension, List<CarriageSnapshot> ca
     }
 
     public record BogeySnapshot(ResourceLocation style, ResourceLocation size,
-                                boolean upsideDown, CompoundTag data) {
+                                boolean upsideDown, CompoundTag data,
+                                float yaw, float pitch, float wheelAngle) {
     }
 
     private static void encode(RegistryFriendlyByteBuf buf, FarTrainSync payload) {
@@ -52,6 +53,9 @@ public record FarTrainSync(ResourceLocation dimension, List<CarriageSnapshot> ca
                 buf.writeResourceLocation(bogey.size());
                 buf.writeBoolean(bogey.upsideDown());
                 buf.writeNbt(bogey.data());
+                buf.writeFloat(bogey.yaw());
+                buf.writeFloat(bogey.pitch());
+                buf.writeFloat(bogey.wheelAngle());
             }
         }
     }
@@ -82,7 +86,11 @@ public record FarTrainSync(ResourceLocation dimension, List<CarriageSnapshot> ca
                 ResourceLocation size = buf.readResourceLocation();
                 boolean upsideDown = buf.readBoolean();
                 CompoundTag data = buf.readNbt();
-                bogeys.add(new BogeySnapshot(style, size, upsideDown, data));
+                float bogeyYaw = buf.readFloat();
+                float bogeyPitch = buf.readFloat();
+                float wheelAngle = buf.readFloat();
+                bogeys.add(new BogeySnapshot(style, size, upsideDown, data,
+                        bogeyYaw, bogeyPitch, wheelAngle));
             }
             carriages.add(new CarriageSnapshot(trainId, index, position, yaw, pitch, hash, structure,
                     bogeySpacing, List.copyOf(bogeys)));
