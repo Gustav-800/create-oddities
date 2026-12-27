@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -32,6 +33,7 @@ public final class FarTrainServerSync {
     private static final double RANGE = 4096.0;
     private static final long STRUCTURE_REFRESH_TICKS = 20L;
     private static final Map<StructureKey, CachedStructure> STRUCTURES = new HashMap<>();
+    private static final Map<UUID, Map<String, Integer>> SENT_STRUCTURES = new HashMap<>();
     private static long serverTicks;
 
     private record StructureKey(ResourceLocation dimension, UUID trainId, int carriageIndex) {
@@ -54,6 +56,7 @@ public final class FarTrainServerSync {
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ServerLevel level = player.serverLevel();
+            Map<String, Integer> sent = SENT_STRUCTURES.computeIfAbsent(player.getUUID(), id -> new HashMap<>());
             List<FarTrainSync.CarriageSnapshot> snapshots = new ArrayList<>();
             for (Train train : Create.RAILWAYS.trains.values()) {
                 if (train.invalid || train.carriages == null) {
@@ -78,7 +81,9 @@ public final class FarTrainServerSync {
                             Vec3 lead = bogeyCenter(carriage.bogeys.getFirst());
                             Vec3 trail = bogeyCenter(carriage.bogeys.getSecond());
                             if (lead != null && trail != null && lead.distanceToSqr(trail) > 1.0E-8) {
-                                posePosition = lead.add(trail).scale(0.5);
+                                if (posePosition == null) {
+                                    posePosition = lead.add(trail).scale(0.5);
+                                }
                                 double dx = lead.x - trail.x;
                                 double dy = lead.y - trail.y;
                                 double dz = lead.z - trail.z;
@@ -116,8 +121,14 @@ public final class FarTrainServerSync {
                     if (carriage.bogeys.getSecond() != null) {
                         addBogey(bogeys, carriage.bogeys.getSecond());
                     }
+                    String structureKey = level.dimension().location() + "|" + train.id + "|" + index;
+                    CompoundTag structureTag = null;
+                    if (!Objects.equals(sent.get(structureKey), structure.hash())) {
+                        structureTag = structure.tag();
+                        sent.put(structureKey, structure.hash());
+                    }
                     snapshots.add(new FarTrainSync.CarriageSnapshot(train.id, index,
-                            posePosition, yaw, pitch, structure.hash(), structure.tag(),
+                            posePosition, yaw, pitch, structure.hash(), structureTag,
                             carriage.bogeySpacing, List.copyOf(bogeys)));
                 }
             }
@@ -199,6 +210,11 @@ public final class FarTrainServerSync {
 
     public static void onServerStopped(ServerStoppedEvent event) {
         STRUCTURES.clear();
+        SENT_STRUCTURES.clear();
         serverTicks = 0L;
+    }
+
+    public static void onPlayerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        SENT_STRUCTURES.remove(event.getEntity().getUUID());
     }
 }

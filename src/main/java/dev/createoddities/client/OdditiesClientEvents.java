@@ -10,7 +10,6 @@ import dev.createoddities.CreateOddities;
 import dev.createoddities.content.fence.FenceEncasedShaftRenderer;
 import dev.createoddities.content.fence.OdditiesBlocks;
 import dev.createoddities.content.track.LongTrainTrackBlock;
-import dev.createoddities.network.FarTrainState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
@@ -138,8 +137,7 @@ public final class OdditiesClientEvents {
         TrackRenderSuppression.setFarActive(trackSuppressionActive);
         if (trackSuppressionActive != createoddities$lastTrackSuppressionActive) {
             createoddities$lastTrackSuppressionActive = trackSuppressionActive;
-            FarTrainRenderer.clear();
-            FarTrainState.clear();
+            FarTrainRenderer.releaseSuppressedVisuals();
             Minecraft mc = Minecraft.getInstance();
             if (trackSuppressionActive) {
                 // Tracks may have been laid while this feature was disabled;

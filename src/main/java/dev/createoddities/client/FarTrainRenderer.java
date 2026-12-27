@@ -217,7 +217,7 @@ public final class FarTrainRenderer {
         return SUPPRESSED_VISUALS.containsKey(entity.getUUID());
     }
 
-    private static void releaseSuppressedVisuals() {
+    public static void releaseSuppressedVisuals() {
         if (!SUPPRESSED_VISUALS.isEmpty()) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null) {
@@ -325,9 +325,7 @@ public final class FarTrainRenderer {
                                      boolean farPass) {
         if (!net.neoforged.fml.ModList.get().isLoaded("distanthorizons")
                 || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
-            if (!CACHE.isEmpty()) {
-                clear();
-            }
+            releaseSuppressedVisuals();
             return;
         }
         FarTrainSync snapshot = FarTrainState.current();

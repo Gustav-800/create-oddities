@@ -41,6 +41,7 @@ public final class CreateOddities {
         NeoForge.EVENT_BUS.addListener(TrackPlacementChunkLoader::onServerStopped);
         NeoForge.EVENT_BUS.addListener(FarTrainServerSync::onServerTick);
         NeoForge.EVENT_BUS.addListener(FarTrainServerSync::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(FarTrainServerSync::onPlayerLoggedOut);
         modEventBus.addListener(CreateOddities::onBuildCreativeTabs);
         modContainer.registerConfig(ModConfig.Type.COMMON, OdditiesCommonConfig.SPEC);
         modContainer.registerConfig(ModConfig.Type.SERVER, OdditiesServerConfig.SPEC);
