@@ -65,6 +65,7 @@ public final class FarTrainRenderer {
     private static final Map<UUID, CarriageContraptionEntity> SUPPRESSED_VISUALS = new HashMap<>();
     private static boolean loggedFailure;
     private static long lastDiagMs;
+    private static final Map<String, Long> NO_STRUCTURE_LOGGED = new HashMap<>();
     private static net.minecraft.resources.ResourceLocation activeDimension;
 
     private FarTrainRenderer() {
@@ -544,8 +545,13 @@ public final class FarTrainRenderer {
     private static CarriageModel buildModel(ClientLevel level, FarTrainSync.CarriageSnapshot view) {
         CompoundTag structure = view.structure();
         if (structure == null) {
-            LOGGER.info("[FarTrainDiag][client] buildNull reason=no-structure train={} idx={} hash={}",
-                    view.trainId(), view.carriageIndex(), view.structureHash());
+            String diagKey = view.trainId() + ":" + view.carriageIndex() + ":" + view.structureHash();
+            long now = System.currentTimeMillis();
+            if (NO_STRUCTURE_LOGGED.getOrDefault(diagKey, 0L) + 2000L <= now) {
+                NO_STRUCTURE_LOGGED.put(diagKey, now);
+                LOGGER.info("[FarTrainDiag][client] buildNull reason=no-structure train={} idx={} hash={}",
+                        view.trainId(), view.carriageIndex(), view.structureHash());
+            }
             return null;
         }
         Contraption contraption;
