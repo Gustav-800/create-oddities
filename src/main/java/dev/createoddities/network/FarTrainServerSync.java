@@ -214,7 +214,9 @@ public final class FarTrainServerSync {
                 if (block != null && Math.abs(moved) > 1.0E-9) {
                     double radius = block.getWheelRadius();
                     if (radius > 1.0E-4) {
-                        state.angle = (float) Mth.wrapDegrees(state.angle + Math.toDegrees(moved / radius));
+                        // In-game test shows the visual wheel axis requires the
+                        // opposite sign to the forward displacement projection.
+                        state.angle = (float) Mth.wrapDegrees(state.angle - Math.toDegrees(moved / radius));
                     }
                 }
             }

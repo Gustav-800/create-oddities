@@ -861,6 +861,15 @@ public final class FarTrainRenderer {
         Contraption generic = contraption;
         CarriageContraptionEntity carrier = CarriageContraptionEntity.create(level, carriageContraption);
         carriageContraption.entity = carrier;
+        // The dummy carrier never goes through world entity initialization, so
+        // Create's MovementContext.world is null. ContraptionEntityRenderer
+        // skips every actor whose context has no world; provide the client
+        // level so levers/blaze burners and other actors render on the far pose.
+        for (var actorEntry : carriageContraption.getActors()) {
+            if (actorEntry.getRight() != null) {
+                actorEntry.getRight().world = level;
+            }
+        }
         double radiusXZ = 12.0;
         double minYOffset = -6.0;
         double maxYOffset = 8.0;
