@@ -82,6 +82,25 @@ public final class FarTrainRenderer {
     private static final Map<CarriageKey, Long> SMOKE_DIAG_LAST = new HashMap<>();
     private static final Map<UUID, Long> REAL_SMOKE_CANCEL_DIAG_LAST = new HashMap<>();
     private static long lastSmokeRenderDiagMs;
+    private static volatile PendingFarSmoke pendingFarSmokeAfterDh;
+    private static long lastAfterDhSmokeDrawNanos;
+
+    private static final class PendingFarSmoke {
+        final List<VisibleCarriage> visible;
+        final Matrix4f modelView;
+        final Matrix4f projection;
+        final Vec3 camera;
+        final long now;
+
+        PendingFarSmoke(List<VisibleCarriage> visible, Matrix4f modelView, Matrix4f projection,
+                        Vec3 camera, long now) {
+            this.visible = visible;
+            this.modelView = modelView;
+            this.projection = projection;
+            this.camera = camera;
+            this.now = now;
+        }
+    }
     private static final ThreadLocal<Boolean> FORCING_DUMMY_ACTORS = ThreadLocal.withInitial(() -> false);
     private static final ThreadLocal<Boolean> IN_ACTOR_RENDERING = ThreadLocal.withInitial(() -> false);
     private static net.minecraft.resources.ResourceLocation activeDimension;
@@ -704,12 +723,49 @@ public final class FarTrainRenderer {
         }
         renderFarActors(mc, level, snapshot, baseModelView, projection, cameraPos, now,
                 maxDistanceSqr, takeoverDistanceSqr, farPass);
+        if (farPass) {
+            // DH is currently between its generic setup and native LOD render;
+            // drawing translucent smoke here would be overwritten by DH's own
+            // LOD pass that follows. Defer it to DhApiAfterRenderEvent, where
+            // DH has finished its native LOD draw but its framebuffer/depth are
+            // still active.
+            pendingFarSmokeAfterDh = new PendingFarSmoke(new ArrayList<>(visible),
+                    new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
+        } else {
+            try {
+                renderFarSmoke(mc, level, visible, baseModelView, projection, cameraPos, now, false);
+            } catch (Throwable throwable) {
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("Could not render far Railways smoke: {}", throwable.toString());
+                }
+            }
+        }
+    }
+
+    public static void renderPendingFarSmokeAfterDh() {
+        PendingFarSmoke pending = pendingFarSmokeAfterDh;
+        pendingFarSmokeAfterDh = null;
+        if (pending == null) {
+            return;
+        }
+        long now = System.nanoTime();
+        if (now - lastAfterDhSmokeDrawNanos < 8_000_000L) {
+            return;
+        }
+        lastAfterDhSmokeDrawNanos = now;
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null || mc.player == null) {
+            return;
+        }
         try {
-            renderFarSmoke(mc, level, visible, baseModelView, projection, cameraPos, now, farPass);
+            renderFarSmoke(mc, level, pending.visible, pending.modelView, pending.projection,
+                    pending.camera, pending.now, true);
         } catch (Throwable throwable) {
             if (!loggedFailure) {
                 loggedFailure = true;
-                LOGGER.warn("Could not render far Railways smoke: {}", throwable.toString());
+                LOGGER.warn("Could not render deferred far Railways smoke after DH: {}", throwable.toString());
             }
         }
     }

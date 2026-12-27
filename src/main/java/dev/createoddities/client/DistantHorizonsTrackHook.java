@@ -3,6 +3,7 @@ package dev.createoddities.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.seibel.distanthorizons.api.DhApi;
+import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiAfterRenderEvent;
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeGenericRenderSetupEvent;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiEventParam;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam;
@@ -51,6 +52,13 @@ public final class DistantHorizonsTrackHook {
                             renderTracks(event.value);
                         }
                     });
+            DhApi.events.bind(DhApiAfterRenderEvent.class,
+                    new DhApiAfterRenderEvent() {
+                        @Override
+                        public void afterRender(DhApiEventParam<Void> event) {
+                            renderDeferredSmokeAfterDh();
+                        }
+                    });
             registered = true;
         } catch (Throwable throwable) {
             if (!loggedFailure) {
@@ -86,6 +94,33 @@ public final class DistantHorizonsTrackHook {
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(true);
         GL11.glDepthFunc(GL11.GL_GEQUAL);
+    }
+
+    private static void renderDeferredSmokeAfterDh() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            return;
+        }
+        GlStateSnapshot snapshot = GlStateSnapshot.capture();
+        try {
+            FarTrainRenderer.renderPendingFarSmokeAfterDh();
+        } catch (Throwable throwable) {
+            if (!loggedFailure) {
+                loggedFailure = true;
+                LOGGER.warn("Could not draw deferred far smoke after DH: {}", throwable.toString());
+            }
+        } finally {
+            ShaderInstance current = RenderSystem.getShader();
+            if (current != null) {
+                current.clear();
+            }
+            RenderSystem.setShader(() -> null);
+            for (int i = 0; i < 3; i++) {
+                RenderSystem.setShaderTexture(i, 0);
+            }
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            snapshot.restore();
+        }
     }
 
     private static void renderTracks(DhApiRenderParam parameter) {
