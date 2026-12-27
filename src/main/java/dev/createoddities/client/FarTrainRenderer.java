@@ -98,6 +98,7 @@ public final class FarTrainRenderer {
         PoseState pose;
         int readiness;
         long readinessCheckedNanos;
+        final Map<BlockPos, Long> farSmokeTickNanos = new HashMap<>();
 
         CachedCarriage(int structureHash, CarriageModel model, PoseState pose) {
             this.structureHash = structureHash;
@@ -793,7 +794,8 @@ public final class FarTrainRenderer {
                 if (context.contraption == null) {
                     context.contraption = contraption;
                 }
-                if (tickOnce && !(behaviour instanceof com.simibubi.create.content.contraptions.behaviour.CampfireMovementBehaviour)) {
+                if (tickOnce && !(behaviour instanceof com.simibubi.create.content.contraptions.behaviour.CampfireMovementBehaviour)
+                        && !isRailwaysSmokeBehaviour(behaviour)) {
                     // CampfireMovementBehaviour.tick emits always-visible smoke
                     // particles; the dummy is only a render holder and must not
                     // emit particles at the far pose.
@@ -803,6 +805,56 @@ public final class FarTrainRenderer {
                 if (!loggedFailure) {
                     loggedFailure = true;
                     LOGGER.warn("Could not initialize far carriage actor {}: {}", state, throwable.toString());
+                }
+            }
+        }
+    }
+
+    private static final String RAILWAYS_SMOKE_BEHAVIOUR =
+            "com.railwayteam.railways.content.smokestack.SmokeStackMovementBehaviour";
+    private static final long FAR_SMOKE_TICK_NANOS = 50_000_000L;
+
+    private static boolean isRailwaysSmokeBehaviour(com.simibubi.create.api.behaviour.movement.MovementBehaviour behaviour) {
+        return behaviour != null && RAILWAYS_SMOKE_BEHAVIOUR.equals(behaviour.getClass().getName());
+    }
+
+    /**
+     * Railways' smoke stack emits smoke from MovementBehaviour.tick(). A real
+     * carriage is only ticked by the world while its entity is loaded; the far
+     * dummy is not, so tick the far-owned smoke stacks ourselves at game-tick
+     * rate. The context position/rotation/motion were refreshed from the
+     * delayed far pose just before this call, so particles appear at the far
+     * carriage chimney and TemporaryData.moveParticles() keeps push particles
+     * attached to the moving chimney.
+     */
+    private static void tickFarRailwaysSmoke(CachedCarriage cached, ClientLevel level) {
+        var contraption = cached.model.carrier.getContraption();
+        if (contraption == null) {
+            return;
+        }
+        long now = System.nanoTime();
+        for (var actorEntry : contraption.getActors()) {
+            var state = actorEntry.getLeft().state();
+            var behaviour = com.simibubi.create.api.behaviour.movement.MovementBehaviour.REGISTRY.get(state);
+            if (!isRailwaysSmokeBehaviour(behaviour)) {
+                continue;
+            }
+            var context = actorEntry.getRight();
+            if (context == null) {
+                continue;
+            }
+            BlockPos localPos = actorEntry.getLeft().pos();
+            Long last = cached.farSmokeTickNanos.get(localPos);
+            if (last != null && now - last < FAR_SMOKE_TICK_NANOS) {
+                continue;
+            }
+            cached.farSmokeTickNanos.put(localPos, now);
+            try {
+                behaviour.tick(context);
+            } catch (Throwable throwable) {
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("Could not tick far Railways smoke stack {}: {}", state, throwable.toString());
                 }
             }
         }
@@ -864,6 +916,7 @@ public final class FarTrainRenderer {
                 Vec3 previousPosition = cached.pose.sample(now - 50_000_000L).position;
                 Vec3 motion = pose.position.subtract(previousPosition);
                 refreshActorContexts(carrier, level, motion, false);
+                tickFarRailwaysSmoke(cached, level);
                 var renderer = mc.getEntityRenderDispatcher().getRenderer(carrier);
                 CarriageKey actorDiagKey = new CarriageKey(view.trainId(), view.carriageIndex());
                 long actorNow = System.currentTimeMillis();

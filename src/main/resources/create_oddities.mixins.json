@@ -21,7 +21,8 @@
     "CarriageBogeyAnglesMixin",
     "CarriageRenderSuppressionMixin",
     "ContraptionActorStaticOverrideMixin",
-    "FlywheelVisualizationOverrideMixin"
+    "FlywheelVisualizationOverrideMixin",
+    "RailwaysFarSmokeMixin"
   ],
   "injectors": {
     "defaultRequire": 1
