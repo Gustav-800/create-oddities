@@ -46,6 +46,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.item.DyeColor;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -129,7 +130,7 @@ public final class FarTrainRenderer {
         PoseState pose;
         int readiness;
         long readinessCheckedNanos;
-        final Map<BlockPos, Long> farSmokeTickNanos = new HashMap<>();
+        final Map<BlockPos, FarSmokeEmitter> farSmokeEmitters = new HashMap<>();
         final List<FarSmokePuff> farSmokePuffs = new ArrayList<>();
 
         CachedCarriage(int structureHash, CarriageModel model, PoseState pose) {
@@ -921,18 +922,9 @@ public final class FarTrainRenderer {
         return behaviour != null && RAILWAYS_SMOKE_BEHAVIOUR.equals(behaviour.getClass().getName());
     }
 
-    /**
-     * Railways' smoke stack emits smoke from MovementBehaviour.tick(). A real
-     * carriage is only ticked by the world while its entity is loaded; the far
-     * dummy is not, so tick the far-owned smoke stacks ourselves at game-tick
-     * rate. The context position/rotation/motion were refreshed from the
-     * delayed far pose just before this call, so particles appear at the far
-     * carriage chimney and TemporaryData.moveParticles() keeps push particles
-     * attached to the moving chimney.
-     */
-    private static final long FAR_SMOKE_EMIT_INTERVAL_NANOS = 130_000_000L;
     private static final long FAR_SMOKE_LIFETIME_NANOS = 6_500_000_000L;
-    private static final int FAR_SMOKE_MAX_PUFFS = 56;
+    private static final int FAR_SMOKE_MAX_PUFFS = 128;
+    private static final int FAR_SMOKE_MAX_NEW_PER_TICK = 4;
     private static final ResourceLocation FAR_SMOKE_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/mediumpuff.png");
 
@@ -945,9 +937,13 @@ public final class FarTrainRenderer {
         final float endSize;
         final float seed;
         final float alpha;
+        final float red;
+        final float green;
+        final float blue;
 
         FarSmokePuff(Vec3 origin, Vec3 velocity, long birthNanos, long lifetimeNanos,
-                     float startSize, float endSize, float seed, float alpha) {
+                     float startSize, float endSize, float seed, float alpha,
+                     float red, float green, float blue) {
             this.origin = origin;
             this.velocity = velocity;
             this.birthNanos = birthNanos;
@@ -956,21 +952,274 @@ public final class FarTrainRenderer {
             this.endSize = endSize;
             this.seed = seed;
             this.alpha = alpha;
+            this.red = red;
+            this.green = green;
+            this.blue = blue;
+        }
+    }
+
+    private record RailwaysSmokeParams(Vec3 offset, Vec3 delta, double spawnChance,
+                                       int minParticles, int maxParticles) {
+    }
+
+    private static final class FarSmokeEmitter {
+        long lastTickNanos;
+        float chanceTarget;
+        float chanceChaser;
+        float speedMultiplier = 5.0F;
+        int movementTicks;
+        boolean wasMoving;
+        float lastAnimationSpeed;
+        float lastChanceValue;
+        float lastSpeedMultiplier;
+        int lastExtra;
+        int lastExtra2;
+        int lastCount;
+        boolean lastFast;
+        boolean lastSoul;
+        DyeColor lastDye;
+        String lastSmokeType = "?";
+        double lastSpawnChance;
+        boolean lastSpawnExtraSmoke;
+
+        FarSmokeEmitter(long initialTickNanos) {
+            this.lastTickNanos = initialTickNanos;
+        }
+    }
+
+    private static Object railwaysField(Object target, Class<?> type, String name) {
+        try {
+            var field = type.getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(target);
+        } catch (Throwable ignored) {
+            try {
+                var field = type.getField(name);
+                field.setAccessible(true);
+                return field.get(target);
+            } catch (Throwable ignored2) {
+                return null;
+            }
         }
     }
 
     private static Vec3 railwaysSmokeSpawnOffset(BlockState state) {
+        return railwaysSmokeParams(state).offset();
+    }
+
+    private static RailwaysSmokeParams railwaysSmokeParams(BlockState state) {
         try {
-            var field = state.getBlock().getClass().getField("emissionParams");
-            Object params = field.get(state.getBlock());
-            var method = params.getClass().getMethod("particleSpawnOffset");
-            Object offset = method.invoke(params);
-            if (offset instanceof Vec3 vec) {
-                return vec;
+            Object params = railwaysField(state.getBlock(), state.getBlock().getClass(), "emissionParams");
+            if (params == null) {
+                throw new NoSuchFieldException("emissionParams");
+            }
+            Class<?> type = params.getClass();
+            Vec3 offset = (Vec3) type.getMethod("particleSpawnOffset").invoke(params);
+            Vec3 delta = (Vec3) type.getMethod("particleSpawnDelta").invoke(params);
+            double chance = ((Number) type.getMethod("particleSpawnChance").invoke(params)).doubleValue();
+            int min = ((Number) type.getMethod("minParticles").invoke(params)).intValue();
+            int max = ((Number) type.getMethod("maxParticles").invoke(params)).intValue();
+            return new RailwaysSmokeParams(offset, delta, chance, min, max);
+        } catch (Throwable ignored) {
+            return new RailwaysSmokeParams(new Vec3(0.5, 0.45, 0.5), new Vec3(0.05, 0.05, 0.05), 1.0, 1, 2);
+        }
+    }
+
+    private static String railwaysSmokeType() {
+        try {
+            Class<?> configs = Class.forName("com.railwayteam.railways.config.CRConfigs");
+            var clientMethod = configs.getMethod("client");
+            Object client = clientMethod.invoke(null);
+            Object configEnum = railwaysField(client, client.getClass(), "smokeType");
+            if (configEnum != null) {
+                Object value = configEnum.getClass().getMethod("get").invoke(configEnum);
+                if (value != null) {
+                    return String.valueOf(value);
+                }
             }
         } catch (Throwable ignored) {
         }
-        return new Vec3(0.0, 1.0, 0.0);
+        return "CARTOON";
+    }
+
+    private static double railwaysSmokePercentage() {
+        try {
+            Class<?> configs = Class.forName("com.railwayteam.railways.config.CRConfigs");
+            Object client = configs.getMethod("client").invoke(null);
+            Object configFloat = railwaysField(client, client.getClass(), "smokePercentage");
+            if (configFloat != null) {
+                Object value = configFloat.getClass().getMethod("get").invoke(configFloat);
+                if (value instanceof Number number) {
+                    return number.doubleValue();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return 1.0;
+    }
+
+    private static boolean railwaysBehaviourFlag(Object behaviour, String name, boolean fallback) {
+        if (behaviour == null) {
+            return fallback;
+        }
+        Object value = railwaysField(behaviour, behaviour.getClass(), name);
+        return value instanceof Boolean bool ? bool : fallback;
+    }
+
+    private static float approachLinear(float current, float target, float step) {
+        if (current < target) {
+            return Math.min(target, current + step);
+        }
+        if (current > target) {
+            return Math.max(target, current - step);
+        }
+        return current;
+    }
+
+    private static int tickFarRailwaysSmokeEmitter(CachedCarriage cached, ClientLevel level,
+                                                    com.simibubi.create.content.contraptions.behaviour.MovementContext context,
+                                                    BlockState state, Object behaviour, FarSmokeEmitter emitter,
+                                                    Vec3 motion, long now) {
+        var random = level.getRandom();
+        float animationSpeed = context.getAnimationSpeed();
+        float f = (Math.abs(animationSpeed) + 100.0F) / 800.0F;
+        float chanceTarget = f * f;
+        float chaseDelta = chanceTarget > emitter.chanceTarget ? 0.1F : 0.01F;
+        emitter.chanceTarget = chanceTarget;
+        emitter.chanceChaser = approachLinear(emitter.chanceChaser, chanceTarget, chaseDelta);
+
+        boolean createsSmoke = railwaysBehaviourFlag(behaviour, "createsSmoke", true);
+        boolean spawnExtraSmoke = railwaysBehaviourFlag(behaviour, "spawnExtraSmoke", false);
+        emitter.lastSpawnExtraSmoke = spawnExtraSmoke;
+        if (!createsSmoke) {
+            emitter.lastAnimationSpeed = animationSpeed;
+            emitter.lastChanceValue = emitter.chanceChaser;
+            emitter.lastCount = 0;
+            return 0;
+        }
+        float chanceValue = emitter.chanceChaser * (spawnExtraSmoke ? 1.0F : 0.5F);
+        int extra = 0;
+        int extra2 = 0;
+        if (chanceValue > 2.0F) {
+            extra += (int) (chanceValue + 0.5F) - 1;
+            if (chanceValue > 3.0F) {
+                extra2 = (int) (chanceValue + 0.5F) - 2;
+            } else {
+                extra2 = 1;
+            }
+        } else if (chanceValue > 1.0F) {
+            extra += 1;
+        }
+        String smokeType = railwaysSmokeType();
+        boolean cartoon = "CARTOON".equalsIgnoreCase(smokeType);
+        if (cartoon) {
+            extra += 2;
+        } else {
+            extra2 += 5;
+            extra += 15;
+        }
+        float speedTarget = 5.0F * (0.5F + (float) extra);
+        emitter.speedMultiplier = approachLinear(emitter.speedMultiplier, speedTarget, 0.4F);
+
+        boolean moving = Math.abs(animationSpeed) > 0.001F;
+        if (moving) {
+            if (!emitter.wasMoving) {
+                emitter.wasMoving = true;
+                emitter.movementTicks = 0;
+            }
+            emitter.movementTicks++;
+        } else {
+            emitter.wasMoving = false;
+            emitter.movementTicks = 0;
+        }
+
+        boolean fast = emitter.movementTicks < 50;
+        if (!fast) {
+            double threshold = 0.33;
+            if (emitter.movementTicks < 100) {
+                threshold = Mth.lerp((emitter.movementTicks - 50) / 50.0, 1.0, 0.33);
+            }
+            double speedFactor = 0.3 + 0.7 * Mth.clamp(chanceValue / 2.0F, 0.0F, 1.0F);
+            fast = random.nextDouble() * speedFactor < threshold;
+        }
+
+        DyeColor dye = null;
+        boolean soul = false;
+        if (context.blockEntityData != null) {
+            if (context.blockEntityData.contains("color", 3)) {
+                int colorId = context.blockEntityData.getInt("color");
+                if (colorId >= 0 && colorId < DyeColor.values().length) {
+                    dye = DyeColor.byId(colorId);
+                }
+            }
+            soul = context.blockEntityData.getBoolean("isSoul");
+        }
+        RailwaysSmokeParams params = railwaysSmokeParams(state);
+        double smokePercentage = railwaysSmokePercentage();
+        emitter.lastAnimationSpeed = animationSpeed;
+        emitter.lastChanceValue = chanceValue;
+        emitter.lastExtra = extra;
+        emitter.lastExtra2 = extra2;
+        emitter.lastSpeedMultiplier = emitter.speedMultiplier;
+        emitter.lastFast = fast;
+        emitter.lastDye = dye;
+        emitter.lastSoul = soul;
+        emitter.lastSmokeType = smokeType;
+        emitter.lastSpawnChance = params.spawnChance();
+
+        int emitted = 0;
+        if (random.nextFloat() < params.spawnChance() * chanceValue * smokePercentage) {
+            int lo = params.minParticles() + extra2;
+            int hi = params.maxParticles() + extra;
+            int count = lo + random.nextInt(Math.max(1, hi - lo));
+            count = Math.min(count, FAR_SMOKE_MAX_NEW_PER_TICK);
+            count = Math.max(0, count);
+            emitter.lastCount = count;
+            float velocityScale = Mth.clamp(emitter.speedMultiplier / 35.0F, 0.45F, 2.2F);
+            float styleScale = cartoon ? 1.0F : 0.82F;
+            float fastScale = fast ? 0.90F : 1.0F;
+            float red = 1.0F;
+            float green = 1.0F;
+            float blue = 1.0F;
+            if (soul) {
+                red = 0.52F;
+                green = 0.72F;
+                blue = 1.0F;
+            } else if (dye != null) {
+                int color = dye.getTextColor();
+                red = 0.45F + 0.55F * ((color >> 16 & 255) / 255.0F);
+                green = 0.45F + 0.55F * ((color >> 8 & 255) / 255.0F);
+                blue = 0.45F + 0.55F * ((color & 255) / 255.0F);
+            }
+            for (int i = 0; i < count; i++) {
+                Vec3 delta = params.delta();
+                double jx = (random.nextBoolean() ? 1.0 : -1.0) * random.nextDouble() * delta.x;
+                double jy = random.nextDouble() * delta.y;
+                double jz = (random.nextBoolean() ? 1.0 : -1.0) * random.nextDouble() * delta.z;
+                Vec3 spawn = context.position.subtract(0.5, 0.0, 0.5)
+                        .add(params.offset())
+                        .add(jx, jy, jz)
+                        .add(0.0, 0.60, 0.0);
+                double lateral = 0.12 + chanceValue * 0.16;
+                Vec3 velocity = new Vec3(
+                        motion.x * 2.4 + (random.nextDouble() - 0.5) * lateral,
+                        (0.55 + velocityScale * 0.55) * (fast ? 1.18 : 0.92) + random.nextDouble() * 0.25,
+                        motion.z * 2.4 + (random.nextDouble() - 0.5) * lateral);
+                float startSize = (1.00F + random.nextFloat() * 0.45F) * styleScale * fastScale;
+                float endSize = (3.20F + random.nextFloat() * 1.20F) * styleScale;
+                long lifetime = (long) ((4.8F + random.nextFloat() * 1.8F) * (cartoon ? 1.0F : 0.85F) * 1.0E9F);
+                float alpha = (cartoon ? 0.80F : 0.70F) * (0.85F + random.nextFloat() * 0.10F);
+                if (cached.farSmokePuffs.size() >= FAR_SMOKE_MAX_PUFFS) {
+                    cached.farSmokePuffs.remove(0);
+                }
+                cached.farSmokePuffs.add(new FarSmokePuff(spawn, velocity, now, lifetime,
+                        startSize, endSize, random.nextFloat() * 6.2831855F, alpha, red, green, blue));
+                emitted++;
+            }
+        } else {
+            emitter.lastCount = 0;
+        }
+        return emitted;
     }
 
     /**
@@ -978,8 +1227,9 @@ public final class FarTrainRenderer {
      * not driven by the world particle engine. Keep an independent list of
      * camera-facing puffs using Railways' mediumpuff texture, so distance
      * particle culling (vanilla/Sodium/other mods) cannot remove the far
-     * chimney smoke. Emission follows the delayed far pose and inherits a
-     * small part of the train's per-tick motion.
+     * chimney smoke. Emission follows the delayed far pose and reimplements
+     * the Railways speed/state driven chaser + emission probability/count
+     * state machine (20 ticks/s) instead of emitting at a fixed interval.
      */
     private static void updateFarRailwaysSmoke(CachedCarriage cached, ClientLevel level,
                                                 PoseSample pose, Vec3 motion, long now, CarriageKey key) {
@@ -1009,7 +1259,7 @@ public final class FarTrainRenderer {
         int railwaysCount = 0;
         int nullContexts = 0;
         int emittedThisFrame = 0;
-        int intervalSkipped = 0;
+        int ticksRun = 0;
         StringBuilder smokeDetail = new StringBuilder();
         for (var actorEntry : contraption.getActors()) {
             actorCount++;
@@ -1020,70 +1270,63 @@ public final class FarTrainRenderer {
             }
             railwaysCount++;
             var context = actorEntry.getRight();
-            if (context == null) {
-                nullContexts++;
-                continue;
-            }
-            if (context.position == null) {
+            if (context == null || context.position == null) {
                 nullContexts++;
                 continue;
             }
             BlockPos localPos = actorEntry.getLeft().pos();
-            Long last = cached.farSmokeTickNanos.get(localPos);
-            boolean emit = last == null || now - last >= FAR_SMOKE_EMIT_INTERVAL_NANOS;
-            Vec3 spawn = null;
-            Vec3 offset = null;
+            FarSmokeEmitter emitter = cached.farSmokeEmitters.get(localPos);
+            if (emitter == null) {
+                emitter = new FarSmokeEmitter(now - FAR_SMOKE_TICK_NANOS);
+                cached.farSmokeEmitters.put(localPos, emitter);
+            }
+            int steps = 0;
             String error = null;
-            if (emit) {
-                cached.farSmokeTickNanos.put(localPos, now);
-                try {
-                    offset = railwaysSmokeSpawnOffset(state);
-                    // Match the native SmokeStackBlockEntity.animateTick spawn:
-                    // its height offset puts the smoke at the chimney top, not at
-                    // the block's supporting face. The long stack needs about
-                    // half a block more clearance than the push-particle origin.
-                    spawn = context.position.subtract(0.5, 0.0, 0.5).add(offset)
-                            .add(0.0, 0.60, 0.0);
-                    var random = level.getRandom();
-                    Vec3 velocity = new Vec3(
-                            motion.x * 2.4 + (random.nextDouble() - 0.5) * 0.22,
-                            1.00 + random.nextDouble() * 0.45,
-                            motion.z * 2.4 + (random.nextDouble() - 0.5) * 0.22);
-                    if (cached.farSmokePuffs.size() >= FAR_SMOKE_MAX_PUFFS) {
-                        cached.farSmokePuffs.remove(0);
-                    }
-                    cached.farSmokePuffs.add(new FarSmokePuff(spawn, velocity, now, FAR_SMOKE_LIFETIME_NANOS,
-                            1.30F, 4.40F, random.nextFloat() * 6.2831855F, 0.90F));
-                    emittedThisFrame++;
-                } catch (Throwable throwable) {
-                    error = throwable.toString();
-                    if (!loggedFailure) {
-                        loggedFailure = true;
-                        LOGGER.warn("Could not emit far Railways smoke for {}: {}", state, throwable.toString());
-                    }
+            try {
+                while (now - emitter.lastTickNanos >= FAR_SMOKE_TICK_NANOS && steps < 4) {
+                    emitter.lastTickNanos += FAR_SMOKE_TICK_NANOS;
+                    steps++;
+                    ticksRun++;
+                    emittedThisFrame += tickFarRailwaysSmokeEmitter(cached, level, context, state,
+                            behaviour, emitter, motion, now);
                 }
-            } else {
-                intervalSkipped++;
+                if (steps == 4) {
+                    emitter.lastTickNanos = now;
+                }
+            } catch (Throwable throwable) {
+                error = throwable.toString();
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("Could not tick far Railways smoke for {}: {}", state, throwable.toString());
+                }
             }
             if (smokeDiag) {
                 smokeDetail.append("[state=").append(state)
-                        .append(",behaviour=").append(behaviour.getClass().getName())
                         .append(",ctxPos=").append(context.position)
                         .append(",localPos=").append(localPos)
-                        .append(",emit=").append(emit)
-                        .append(",offset=").append(offset)
-                        .append(",spawn=").append(spawn)
+                        .append(",steps=").append(steps)
+                        .append(",animSpeed=").append(emitter.lastAnimationSpeed)
+                        .append(",chanceTarget=").append(emitter.chanceTarget)
+                        .append(",chanceChaser=").append(emitter.chanceChaser)
+                        .append(",smokeChance=").append(emitter.lastChanceValue)
+                        .append(",extra=").append(emitter.lastExtra)
+                        .append(",extra2=").append(emitter.lastExtra2)
+                        .append(",speedMult=").append(emitter.lastSpeedMultiplier)
+                        .append(",moveTicks=").append(emitter.movementTicks)
+                        .append(",fast=").append(emitter.lastFast)
+                        .append(",smokeType=").append(emitter.lastSmokeType)
+                        .append(",spawnChance=").append(emitter.lastSpawnChance)
+                        .append(",lastCount=").append(emitter.lastCount)
+                        .append(",dye=").append(emitter.lastDye)
+                        .append(",soul=").append(emitter.lastSoul)
                         .append(",error=").append(error)
                         .append("]");
-                if (!emit) {
-                    smokeDetail.append("[intervalSkipped]");
-                }
             }
         }
         if (smokeDiag) {
-            LOGGER.info("[FarTrainDiag][smoke] emit train={} idx={} actorCount={} railwaysCount={} emitted={} intervalSkipped={} nullContexts={} puffs={} motion={} detail={}",
+            LOGGER.info("[FarTrainDiag][smoke] emit train={} idx={} actorCount={} railwaysCount={} emitted={} ticksRun={} nullContexts={} puffs={} motion={} detail={}",
                     key.trainId(), key.carriageIndex(), actorCount, railwaysCount, emittedThisFrame,
-                    intervalSkipped, nullContexts, cached.farSmokePuffs.size(), motion, smokeDetail);
+                    ticksRun, nullContexts, cached.farSmokePuffs.size(), motion, smokeDetail);
         }
     }
 
@@ -1148,13 +1391,13 @@ public final class FarTrainRenderer {
             float cy = (float) (center.y - cameraPos.y);
             float cz = (float) (center.z - cameraPos.z);
             addNearSmokeVertex(builder, cx - left.x * size - up.x * size, cy - left.y * size - up.y * size,
-                    cz - left.z * size - up.z * size, 0.0F, v1, alpha);
+                    cz - left.z * size - up.z * size, 0.0F, v1, alpha, puff.red, puff.green, puff.blue);
             addNearSmokeVertex(builder, cx + left.x * size - up.x * size, cy + left.y * size - up.y * size,
-                    cz + left.z * size - up.z * size, 1.0F, v1, alpha);
+                    cz + left.z * size - up.z * size, 1.0F, v1, alpha, puff.red, puff.green, puff.blue);
             addNearSmokeVertex(builder, cx + left.x * size + up.x * size, cy + left.y * size + up.y * size,
-                    cz + left.z * size + up.z * size, 1.0F, v0, alpha);
+                    cz + left.z * size + up.z * size, 1.0F, v0, alpha, puff.red, puff.green, puff.blue);
             addNearSmokeVertex(builder, cx - left.x * size + up.x * size, cy - left.y * size + up.y * size,
-                    cz - left.z * size + up.z * size, 0.0F, v0, alpha);
+                    cz - left.z * size + up.z * size, 0.0F, v0, alpha, puff.red, puff.green, puff.blue);
         }
         MeshData mesh = builder.build();
         if (mesh == null) {
@@ -1280,13 +1523,13 @@ public final class FarTrainRenderer {
             float cy = (float) (center.y - cameraPos.y);
             float cz = (float) (center.z - cameraPos.z);
             addSmokeVertex(builder, cx - left.x * size - up.x * size, cy - left.y * size - up.y * size,
-                    cz - left.z * size - up.z * size, 0.0F, v1, alpha, light);
+                    cz - left.z * size - up.z * size, 0.0F, v1, alpha, puff.red, puff.green, puff.blue, light);
             addSmokeVertex(builder, cx + left.x * size - up.x * size, cy + left.y * size - up.y * size,
-                    cz + left.z * size - up.z * size, 1.0F, v1, alpha, light);
+                    cz + left.z * size - up.z * size, 1.0F, v1, alpha, puff.red, puff.green, puff.blue, light);
             addSmokeVertex(builder, cx + left.x * size + up.x * size, cy + left.y * size + up.y * size,
-                    cz + left.z * size + up.z * size, 1.0F, v0, alpha, light);
+                    cz + left.z * size + up.z * size, 1.0F, v0, alpha, puff.red, puff.green, puff.blue, light);
             addSmokeVertex(builder, cx - left.x * size + up.x * size, cy - left.y * size + up.y * size,
-                    cz - left.z * size + up.z * size, 0.0F, v0, alpha, light);
+                    cz - left.z * size + up.z * size, 0.0F, v0, alpha, puff.red, puff.green, puff.blue, light);
         }
         MeshData mesh = builder.build();
         if (mesh == null) {
@@ -1408,13 +1651,13 @@ public final class FarTrainRenderer {
     }
 
     private static void addNearSmokeVertex(BufferBuilder builder, float x, float y, float z,
-                                           float u, float v, float alpha) {
-        builder.addVertex(x, y, z).setUv(u, v).setColor(1.0F, 1.0F, 1.0F, alpha);
+                                           float u, float v, float alpha, float red, float green, float blue) {
+        builder.addVertex(x, y, z).setUv(u, v).setColor(red, green, blue, alpha);
     }
 
     private static void addSmokeVertex(BufferBuilder builder, float x, float y, float z,
-                                       float u, float v, float alpha, int light) {
-        builder.addVertex(x, y, z).setUv(u, v).setColor(1.0F, 1.0F, 1.0F, alpha).setLight(light);
+                                       float u, float v, float alpha, float red, float green, float blue, int light) {
+        builder.addVertex(x, y, z).setUv(u, v).setColor(red, green, blue, alpha).setLight(light);
     }
 
     private static void renderFarActors(Minecraft mc, ClientLevel level, FarTrainSync snapshot,
