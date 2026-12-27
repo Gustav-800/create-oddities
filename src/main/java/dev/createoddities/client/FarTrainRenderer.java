@@ -390,7 +390,7 @@ public final class FarTrainRenderer {
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
         double renderDistance = mc.options.getEffectiveRenderDistance() * 16.0;
-        double takeoverDistanceSqr = Math.pow(renderDistance * 0.90, 2);
+        double takeoverDistanceSqr = Math.pow(renderDistance * 0.85, 2);
         if (!farPass) {
             updateLiveSuppression(level, snapshot, cameraPos, maxDistanceSqr, takeoverDistanceSqr, false);
         }

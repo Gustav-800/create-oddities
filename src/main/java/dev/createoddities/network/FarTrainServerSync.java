@@ -62,38 +62,78 @@ public final class FarTrainServerSync {
                 for (int index = 0; index < train.carriages.size(); index++) {
                     Carriage carriage = train.carriages.get(index);
                     var dimensional = carriage.getDimensionalIfPresent(level.dimension());
-                    if (dimensional == null || dimensional.positionAnchor == null
-                            || dimensional.rotationAnchors == null) {
+                    if (dimensional == null) {
                         continue;
                     }
-                    Vec3 first = dimensional.rotationAnchors.getFirst();
-                    Vec3 second = dimensional.rotationAnchors.getSecond();
-                    if (first == null || second == null
-                            || dimensional.positionAnchor.distanceToSqr(player.position()) > RANGE * RANGE) {
+                    Vec3 posePosition = dimensional.positionAnchor;
+                    float yaw = 0.0F;
+                    float pitch = 0.0F;
+                    boolean havePose = false;
+                    // Unloaded bogeys do not receive CarriageBogey.updateAngles()
+                    // because no CarriageContraptionEntity exists to tick them.
+                    // Derive the carriage pose from the live TravellingPoint data
+                    // instead of trusting stale rotationAnchors.
+                    try {
+                        if (carriage.bogeys.getSecond() != null) {
+                            Vec3 lead = bogeyCenter(carriage.bogeys.getFirst());
+                            Vec3 trail = bogeyCenter(carriage.bogeys.getSecond());
+                            if (lead != null && trail != null && lead.distanceToSqr(trail) > 1.0E-8) {
+                                posePosition = lead.add(trail).scale(0.5);
+                                double dx = lead.x - trail.x;
+                                double dy = lead.y - trail.y;
+                                double dz = lead.z - trail.z;
+                                yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) + 180.0F;
+                                pitch = (float) -(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))
+                                        * 180.0 / Math.PI);
+                                havePose = true;
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    if (!havePose && dimensional.positionAnchor != null && dimensional.rotationAnchors != null) {
+                        Vec3 first = dimensional.rotationAnchors.getFirst();
+                        Vec3 second = dimensional.rotationAnchors.getSecond();
+                        if (first != null && second != null) {
+                            double dx = first.x - second.x;
+                            double dy = first.y - second.y;
+                            double dz = first.z - second.z;
+                            yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) + 180.0F;
+                            pitch = (float) -(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))
+                                    * 180.0 / Math.PI);
+                            havePose = true;
+                        }
+                    }
+                    if (!havePose || posePosition == null
+                            || posePosition.distanceToSqr(player.position()) > RANGE * RANGE) {
                         continue;
                     }
                     CachedStructure structure = structureFor(level, train, carriage, index);
                     if (structure == null) {
                         continue;
                     }
-                    double dx = first.x - second.x;
-                    double dy = first.y - second.y;
-                    double dz = first.z - second.z;
-                    float yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) + 180.0F;
-                    float pitch = (float) -(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * 180.0 / Math.PI);
                     List<FarTrainSync.BogeySnapshot> bogeys = new ArrayList<>(2);
                     addBogey(bogeys, carriage.bogeys.getFirst());
                     if (carriage.bogeys.getSecond() != null) {
                         addBogey(bogeys, carriage.bogeys.getSecond());
                     }
                     snapshots.add(new FarTrainSync.CarriageSnapshot(train.id, index,
-                            dimensional.positionAnchor, yaw, pitch, structure.hash(), structure.tag(),
+                            posePosition, yaw, pitch, structure.hash(), structure.tag(),
                             carriage.bogeySpacing, List.copyOf(bogeys)));
                 }
             }
             PacketDistributor.sendToPlayer(player,
                     new FarTrainSync(level.dimension().location(), List.copyOf(snapshots)));
         }
+    }
+
+    private static Vec3 bogeyCenter(CarriageBogey bogey) {
+        if (bogey == null || bogey.carriage == null || bogey.carriage.train == null
+                || bogey.carriage.train.graph == null) {
+            return null;
+        }
+        Vec3 a = bogey.leading().getPosition(bogey.carriage.train.graph);
+        Vec3 b = bogey.trailing().getPosition(bogey.carriage.train.graph);
+        return a.add(b).scale(0.5);
     }
 
     private static void addBogey(List<FarTrainSync.BogeySnapshot> bogeys, CarriageBogey bogey) {
@@ -123,7 +163,7 @@ public final class FarTrainServerSync {
     private static CachedStructure structureFor(ServerLevel level, Train train, Carriage carriage, int index) {
         StructureKey key = new StructureKey(level.dimension().location(), train.id, index);
         CachedStructure cached = STRUCTURES.get(key);
-        if (cached != null && serverTicks - cached.sampledTick() < STRUCTURE_REFRESH_TICKS) {
+        if (cached != null) {
             return cached;
         }
         CompoundTag contraption = readContraption(level, carriage);
@@ -131,11 +171,6 @@ public final class FarTrainServerSync {
             return cached;
         }
         int hash = contraption.toString().hashCode();
-        if (cached != null && cached.hash() == hash) {
-            CachedStructure refreshed = new CachedStructure(hash, cached.tag(), serverTicks);
-            STRUCTURES.put(key, refreshed);
-            return refreshed;
-        }
         CachedStructure created = new CachedStructure(hash, contraption.copy(), serverTicks);
         STRUCTURES.put(key, created);
         return created;
