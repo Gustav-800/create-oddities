@@ -20,7 +20,8 @@
     "TrainMapLongTrackMixin",
     "CarriageBogeyAnglesMixin",
     "CarriageRenderSuppressionMixin",
-    "CampfireFarSuppressionMixin"
+    "ContraptionActorStaticOverrideMixin",
+    "FlywheelVisualizationOverrideMixin"
   ],
   "injectors": {
     "defaultRequire": 1

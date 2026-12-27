@@ -72,6 +72,8 @@ public final class FarTrainRenderer {
     private static boolean loggedFailure;
     private static long lastDiagMs;
     private static final Map<CarriageKey, Long> ACTOR_DIAG_LAST = new HashMap<>();
+    private static final ThreadLocal<Boolean> FORCING_DUMMY_ACTORS = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> IN_ACTOR_RENDERING = ThreadLocal.withInitial(() -> false);
     private static net.minecraft.resources.ResourceLocation activeDimension;
 
     private FarTrainRenderer() {
@@ -692,6 +694,24 @@ public final class FarTrainRenderer {
                 maxDistanceSqr, takeoverDistanceSqr, farPass);
     }
 
+    public static boolean isForcingDummyActors() {
+        return FORCING_DUMMY_ACTORS.get();
+    }
+
+    public static void enterActorRendering() {
+        if (FORCING_DUMMY_ACTORS.get()) {
+            IN_ACTOR_RENDERING.set(true);
+        }
+    }
+
+    public static void exitActorRendering() {
+        IN_ACTOR_RENDERING.set(false);
+    }
+
+    public static boolean shouldForceStaticActors() {
+        return FORCING_DUMMY_ACTORS.get() && IN_ACTOR_RENDERING.get();
+    }
+
     private static final class CountingBufferSource implements MultiBufferSource {
         final MultiBufferSource delegate;
         int requests;
@@ -894,8 +914,14 @@ public final class FarTrainRenderer {
                         (float) (pose.position.z - cameraPos.z));
                 actorPose.mulPose(viewMatrix);
                 CountingBufferSource counting = new CountingBufferSource(source);
-                carriageRenderer.render(carrier, 0.0F, 1.0F, actorPose, counting,
-                        farLight(level, pose.position));
+                FORCING_DUMMY_ACTORS.set(true);
+                try {
+                    carriageRenderer.render(carrier, 0.0F, 1.0F, actorPose, counting,
+                            farLight(level, pose.position));
+                } finally {
+                    FORCING_DUMMY_ACTORS.set(false);
+                    IN_ACTOR_RENDERING.set(false);
+                }
                 if (diagActors) {
                     LOGGER.info("[FarTrainDiag][actors] AFTER train={} idx={} called=true bufferRequests={} vertices={}",
                             view.trainId(), view.carriageIndex(), counting.requests, counting.vertices);
