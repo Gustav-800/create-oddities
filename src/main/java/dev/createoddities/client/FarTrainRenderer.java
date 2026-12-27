@@ -51,6 +51,7 @@ import org.joml.Vector3f;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.lwjgl.opengl.GL11;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -78,6 +79,9 @@ public final class FarTrainRenderer {
     private static boolean loggedFailure;
     private static long lastDiagMs;
     private static final Map<CarriageKey, Long> ACTOR_DIAG_LAST = new HashMap<>();
+    private static final Map<CarriageKey, Long> SMOKE_DIAG_LAST = new HashMap<>();
+    private static final Map<UUID, Long> REAL_SMOKE_CANCEL_DIAG_LAST = new HashMap<>();
+    private static long lastSmokeRenderDiagMs;
     private static final ThreadLocal<Boolean> FORCING_DUMMY_ACTORS = ThreadLocal.withInitial(() -> false);
     private static final ThreadLocal<Boolean> IN_ACTOR_RENDERING = ThreadLocal.withInitial(() -> false);
     private static net.minecraft.resources.ResourceLocation activeDimension;
@@ -894,9 +898,15 @@ public final class FarTrainRenderer {
      * small part of the train's per-tick motion.
      */
     private static void updateFarRailwaysSmoke(CachedCarriage cached, ClientLevel level,
-                                                PoseSample pose, Vec3 motion, long now) {
+                                                PoseSample pose, Vec3 motion, long now, CarriageKey key) {
         var contraption = cached.model.carrier.getContraption();
         if (contraption == null) {
+            long diagMs = System.currentTimeMillis();
+            if (diagMs - SMOKE_DIAG_LAST.getOrDefault(key, 0L) >= 1000L) {
+                SMOKE_DIAG_LAST.put(key, diagMs);
+                LOGGER.info("[FarTrainDiag][smoke] emit train={} idx={} contraption=null puffs={}",
+                        key.trainId(), key.carriageIndex(), cached.farSmokePuffs.size());
+            }
             return;
         }
         Iterator<FarSmokePuff> iterator = cached.farSmokePuffs.iterator();
@@ -906,41 +916,96 @@ public final class FarTrainRenderer {
                 iterator.remove();
             }
         }
+        long diagMs = System.currentTimeMillis();
+        boolean smokeDiag = diagMs - SMOKE_DIAG_LAST.getOrDefault(key, 0L) >= 1000L;
+        if (smokeDiag) {
+            SMOKE_DIAG_LAST.put(key, diagMs);
+        }
+        int actorCount = 0;
+        int railwaysCount = 0;
+        int nullContexts = 0;
+        int emittedThisFrame = 0;
+        int intervalSkipped = 0;
+        StringBuilder smokeDetail = new StringBuilder();
         for (var actorEntry : contraption.getActors()) {
+            actorCount++;
             var state = actorEntry.getLeft().state();
             var behaviour = com.simibubi.create.api.behaviour.movement.MovementBehaviour.REGISTRY.get(state);
             if (!isRailwaysSmokeBehaviour(behaviour)) {
                 continue;
             }
+            railwaysCount++;
             var context = actorEntry.getRight();
-            if (context == null || context.position == null) {
+            if (context == null) {
+                nullContexts++;
+                continue;
+            }
+            if (context.position == null) {
+                nullContexts++;
                 continue;
             }
             BlockPos localPos = actorEntry.getLeft().pos();
             Long last = cached.farSmokeTickNanos.get(localPos);
-            if (last != null && now - last < FAR_SMOKE_EMIT_INTERVAL_NANOS) {
-                continue;
-            }
-            cached.farSmokeTickNanos.put(localPos, now);
-            try {
-                Vec3 spawn = context.position.subtract(0.5, 0.0, 0.5)
-                        .add(railwaysSmokeSpawnOffset(state));
-                var random = level.getRandom();
-                Vec3 velocity = new Vec3(
-                        motion.x * 2.4 + (random.nextDouble() - 0.5) * 0.10,
-                        0.62 + random.nextDouble() * 0.30,
-                        motion.z * 2.4 + (random.nextDouble() - 0.5) * 0.10);
-                if (cached.farSmokePuffs.size() >= FAR_SMOKE_MAX_PUFFS) {
-                    cached.farSmokePuffs.remove(0);
+            boolean emit = last == null || now - last >= FAR_SMOKE_EMIT_INTERVAL_NANOS;
+            Vec3 spawn = null;
+            Vec3 offset = null;
+            String error = null;
+            if (emit) {
+                cached.farSmokeTickNanos.put(localPos, now);
+                try {
+                    offset = railwaysSmokeSpawnOffset(state);
+                    spawn = context.position.subtract(0.5, 0.0, 0.5).add(offset);
+                    var random = level.getRandom();
+                    Vec3 velocity = new Vec3(
+                            motion.x * 2.4 + (random.nextDouble() - 0.5) * 0.10,
+                            0.62 + random.nextDouble() * 0.30,
+                            motion.z * 2.4 + (random.nextDouble() - 0.5) * 0.10);
+                    if (cached.farSmokePuffs.size() >= FAR_SMOKE_MAX_PUFFS) {
+                        cached.farSmokePuffs.remove(0);
+                    }
+                    cached.farSmokePuffs.add(new FarSmokePuff(spawn, velocity, now, FAR_SMOKE_LIFETIME_NANOS,
+                            0.50F, 2.30F, random.nextFloat() * 6.2831855F, 0.78F));
+                    emittedThisFrame++;
+                } catch (Throwable throwable) {
+                    error = throwable.toString();
+                    if (!loggedFailure) {
+                        loggedFailure = true;
+                        LOGGER.warn("Could not emit far Railways smoke for {}: {}", state, throwable.toString());
+                    }
                 }
-                cached.farSmokePuffs.add(new FarSmokePuff(spawn, velocity, now, FAR_SMOKE_LIFETIME_NANOS,
-                        0.50F, 2.30F, random.nextFloat() * 6.2831855F, 0.78F));
-            } catch (Throwable throwable) {
-                if (!loggedFailure) {
-                    loggedFailure = true;
-                    LOGGER.warn("Could not emit far Railways smoke for {}: {}", state, throwable.toString());
+            } else {
+                intervalSkipped++;
+            }
+            if (smokeDiag) {
+                smokeDetail.append("[state=").append(state)
+                        .append(",behaviour=").append(behaviour.getClass().getName())
+                        .append(",ctxPos=").append(context.position)
+                        .append(",localPos=").append(localPos)
+                        .append(",emit=").append(emit)
+                        .append(",offset=").append(offset)
+                        .append(",spawn=").append(spawn)
+                        .append(",error=").append(error)
+                        .append("]");
+                if (!emit) {
+                    smokeDetail.append("[intervalSkipped]");
                 }
             }
+        }
+        if (smokeDiag) {
+            LOGGER.info("[FarTrainDiag][smoke] emit train={} idx={} actorCount={} railwaysCount={} emitted={} intervalSkipped={} nullContexts={} puffs={} motion={} detail={}",
+                    key.trainId(), key.carriageIndex(), actorCount, railwaysCount, emittedThisFrame,
+                    intervalSkipped, nullContexts, cached.farSmokePuffs.size(), motion, smokeDetail);
+        }
+    }
+
+    public static void onRealRailwaysSmokeCancelled(CarriageContraptionEntity entity) {
+        long now = System.currentTimeMillis();
+        UUID uuid = entity.getUUID();
+        Long last = REAL_SMOKE_CANCEL_DIAG_LAST.get(uuid);
+        if (last == null || now - last >= 1000L) {
+            REAL_SMOKE_CANCEL_DIAG_LAST.put(uuid, now);
+            LOGGER.info("[FarTrainDiag][smoke] real-cancel uuid={} pos={} suppressed={}",
+                    uuid, entity.position(), isLiveEntitySuppressed(entity));
         }
     }
 
@@ -948,14 +1013,27 @@ public final class FarTrainRenderer {
                                        Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos,
                                        long now, boolean farPass) {
         List<FarSmokePuff> puffs = new ArrayList<>();
+        StringBuilder carriagePuffs = new StringBuilder();
         for (VisibleCarriage render : visible) {
+            carriagePuffs.append("[train=").append(render.view().trainId())
+                    .append(",idx=").append(render.view().carriageIndex())
+                    .append(",puffs=").append(render.cached().farSmokePuffs.size()).append("]");
             for (FarSmokePuff puff : render.cached().farSmokePuffs) {
                 if (now - puff.birthNanos < puff.lifetimeNanos) {
                     puffs.add(puff);
                 }
             }
         }
+        long diagMs = System.currentTimeMillis();
+        boolean smokeDiag = diagMs - lastSmokeRenderDiagMs >= 1000L;
+        if (smokeDiag) {
+            lastSmokeRenderDiagMs = diagMs;
+        }
         if (puffs.isEmpty()) {
+            if (smokeDiag) {
+                LOGGER.info("[FarTrainDiag][smoke] render pass={} visible={} puffs=0 carriagePuffs={} camera={}",
+                        farPass ? "far" : "near", visible.size(), carriagePuffs, cameraPos);
+            }
             return;
         }
         puffs.sort((a, b) -> Double.compare(
@@ -990,8 +1068,13 @@ public final class FarTrainRenderer {
         }
         MeshData mesh = builder.build();
         if (mesh == null) {
+            if (smokeDiag) {
+                LOGGER.info("[FarTrainDiag][smoke] render pass={} puffs={} mesh=null carriagePuffs={}",
+                        farPass ? "far" : "near", puffs.size(), carriagePuffs);
+            }
             return;
         }
+        int glBefore = GL11.glGetError();
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -1008,11 +1091,31 @@ public final class FarTrainRenderer {
         RenderSystem.setShader(GameRenderer::getParticleShader);
         RenderSystem.setShaderTexture(0, FAR_SMOKE_TEXTURE);
         ShaderInstance shader = RenderSystem.getShader();
+        boolean drawn = false;
+        int glAfter = -1;
         try {
             if (shader != null) {
                 shader.setDefaultUniforms(VertexFormat.Mode.QUADS, baseModelView, projection, mc.getWindow());
                 shader.apply();
                 BufferUploader.drawWithShader(mesh);
+                drawn = true;
+            }
+            glAfter = GL11.glGetError();
+            if (smokeDiag) {
+                FarSmokePuff first = puffs.get(0);
+                float age = (float) (now - first.birthNanos) / (float) first.lifetimeNanos;
+                float size = Mth.lerp(age, first.startSize, first.endSize) * 0.5F;
+                float alpha = first.alpha * (1.0F - Math.min(1.0F, Math.max(0.0F, age)))
+                        * (1.0F - Math.min(1.0F, Math.max(0.0F, age)));
+                double time = (now - first.birthNanos) * 1.0E-9;
+                Vec3 firstCenter = first.origin.add(first.velocity.scale(time));
+                LOGGER.info("[FarTrainDiag][smoke] render pass={} visible={} puffs={} vertices={} drawn={} shader={} shaderNull={} texture={} textureOk={} glBefore={} glAfter={} carriagePuffs={} firstPuff[origin={},center={},dist={},age={},size={},alpha={},velocity={},frame={}]",
+                        farPass ? "far" : "near", visible.size(), puffs.size(),
+                        mesh.drawState().vertexCount(), drawn,
+                        shader == null ? "null" : shader.getName(), shader == null,
+                        FAR_SMOKE_TEXTURE, mc.getTextureManager().getTexture(FAR_SMOKE_TEXTURE) != null,
+                        glBefore, glAfter, carriagePuffs, first.origin, firstCenter,
+                        firstCenter.distanceTo(cameraPos), age, size, alpha, first.velocity, (int) (Math.min(1.0F, Math.max(0.0F, age)) * 6.0F));
             }
         } finally {
             if (shader != null) {
@@ -1086,9 +1189,9 @@ public final class FarTrainRenderer {
                 Vec3 previousPosition = cached.pose.sample(now - 50_000_000L).position;
                 Vec3 motion = pose.position.subtract(previousPosition);
                 refreshActorContexts(carrier, level, motion, false);
-                updateFarRailwaysSmoke(cached, level, pose, motion, now);
-                var renderer = mc.getEntityRenderDispatcher().getRenderer(carrier);
                 CarriageKey actorDiagKey = new CarriageKey(view.trainId(), view.carriageIndex());
+                updateFarRailwaysSmoke(cached, level, pose, motion, now, actorDiagKey);
+                var renderer = mc.getEntityRenderDispatcher().getRenderer(carrier);
                 long actorNow = System.currentTimeMillis();
                 boolean diagActors = actorNow - ACTOR_DIAG_LAST.getOrDefault(actorDiagKey, 0L) >= 1000L;
                 if (diagActors) {
