@@ -927,6 +927,10 @@ public final class FarTrainRenderer {
     private static final int FAR_SMOKE_MAX_NEW_PER_TICK = 4;
     private static final ResourceLocation FAR_SMOKE_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/mediumpuff.png");
+    private static final ResourceLocation FAR_SMOKE_TEXTURE_SMALL =
+            ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/smallpuff.png");
+    private static final ResourceLocation FAR_SMOKE_TEXTURE_SOUL =
+            ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/mediumpuff_soul.png");
 
     private static final class FarSmokePuff {
         final Vec3 origin;
@@ -940,10 +944,12 @@ public final class FarTrainRenderer {
         final float red;
         final float green;
         final float blue;
+        final ResourceLocation texture;
+        final int frameCount;
 
         FarSmokePuff(Vec3 origin, Vec3 velocity, long birthNanos, long lifetimeNanos,
                      float startSize, float endSize, float seed, float alpha,
-                     float red, float green, float blue) {
+                     float red, float green, float blue, ResourceLocation texture, int frameCount) {
             this.origin = origin;
             this.velocity = velocity;
             this.birthNanos = birthNanos;
@@ -955,6 +961,8 @@ public final class FarTrainRenderer {
             this.red = red;
             this.green = green;
             this.blue = blue;
+            this.texture = texture;
+            this.frameCount = frameCount;
         }
     }
 
@@ -1205,15 +1213,32 @@ public final class FarTrainRenderer {
                         motion.x * 2.4 + (random.nextDouble() - 0.5) * lateral,
                         (0.55 + velocityScale * 0.55) * (fast ? 1.18 : 0.92) + random.nextDouble() * 0.25,
                         motion.z * 2.4 + (random.nextDouble() - 0.5) * lateral);
-                float startSize = (1.00F + random.nextFloat() * 0.45F) * styleScale * fastScale;
-                float endSize = (3.20F + random.nextFloat() * 1.20F) * styleScale;
-                long lifetime = (long) ((4.8F + random.nextFloat() * 1.8F) * (cartoon ? 1.0F : 0.85F) * 1.0E9F);
-                float alpha = (cartoon ? 0.80F : 0.70F) * (0.85F + random.nextFloat() * 0.10F);
+                // Railways PuffSmokeParticleData.create(fast, ...) selects:
+                // fast -> Small/Small puff atlas (7 frames), otherwise Medium
+                // (6 frames). Soul uses the separate soul puff atlas.
+                ResourceLocation texture;
+                int frameCount;
+                if (soul) {
+                    texture = FAR_SMOKE_TEXTURE_SOUL;
+                    frameCount = 7;
+                } else if (fast) {
+                    texture = FAR_SMOKE_TEXTURE_SMALL;
+                    frameCount = 7;
+                } else {
+                    texture = FAR_SMOKE_TEXTURE;
+                    frameCount = 6;
+                }
+                float startSize = (fast ? 0.55F : 1.05F) + random.nextFloat() * (fast ? 0.25F : 0.45F);
+                float endSize = (fast ? 1.65F : 3.35F) + random.nextFloat() * (fast ? 0.55F : 1.20F);
+                long lifetime = (long) ((fast ? 2.9F + random.nextFloat() * 1.2F
+                        : 4.9F + random.nextFloat() * 1.7F) * (cartoon ? 1.0F : 0.88F) * 1.0E9F);
+                float alpha = (cartoon ? 0.95F : 0.90F) * (0.92F + random.nextFloat() * 0.08F);
                 if (cached.farSmokePuffs.size() >= FAR_SMOKE_MAX_PUFFS) {
                     cached.farSmokePuffs.remove(0);
                 }
                 cached.farSmokePuffs.add(new FarSmokePuff(spawn, velocity, now, lifetime,
-                        startSize, endSize, random.nextFloat() * 6.2831855F, alpha, red, green, blue));
+                        startSize, endSize, random.nextFloat() * 6.2831855F, alpha, red, green, blue,
+                        texture, frameCount));
                 emitted++;
             }
         } else {
@@ -1350,6 +1375,51 @@ public final class FarTrainRenderer {
      * uniform / VertexBuffer.draw pattern as drawLayer (proven visible in the
      * near main pass); BufferUploader particle draws proved invisible here.
      */
+    private static MeshData buildSmokeMeshForGroup(List<FarSmokePuff> puffs, ClientLevel level,
+                                                    Vector3f left, Vector3f up, Vec3 cameraPos,
+                                                    long now, boolean particleFormat) {
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
+                particleFormat ? DefaultVertexFormat.PARTICLE : DefaultVertexFormat.POSITION_TEX_COLOR);
+        for (FarSmokePuff puff : puffs) {
+            float age = (float) (now - puff.birthNanos) / (float) puff.lifetimeNanos;
+            age = Mth.clamp(age, 0.0F, 1.0F);
+            float size = Mth.lerp((float) Math.sqrt(age), puff.startSize, puff.endSize) * 0.5F;
+            float alpha = puff.alpha * (1.0F - age * age);
+            int frames = Math.max(1, puff.frameCount);
+            int frame = Mth.clamp((int) (age * frames), 0, frames - 1);
+            float v0 = frame / (float) frames;
+            float v1 = (frame + 1.0F) / frames;
+            double time = (now - puff.birthNanos) * 1.0E-9;
+            Vec3 center = puff.origin.add(puff.velocity.scale(time));
+            Vec3 bob = new Vec3(left.x, left.y, left.z).scale(Math.sin(puff.seed + time * 0.7) * 0.08);
+            center = center.add(bob);
+            int light = particleFormat ? farLight(level, center) : 0;
+            float cx = (float) (center.x - cameraPos.x);
+            float cy = (float) (center.y - cameraPos.y);
+            float cz = (float) (center.z - cameraPos.z);
+            if (particleFormat) {
+                addSmokeVertex(builder, cx - left.x * size - up.x * size, cy - left.y * size - up.y * size,
+                        cz - left.z * size - up.z * size, 0.0F, v1, alpha, puff.red, puff.green, puff.blue, light);
+                addSmokeVertex(builder, cx + left.x * size - up.x * size, cy + left.y * size - up.y * size,
+                        cz + left.z * size - up.z * size, 1.0F, v1, alpha, puff.red, puff.green, puff.blue, light);
+                addSmokeVertex(builder, cx + left.x * size + up.x * size, cy + left.y * size + up.y * size,
+                        cz + left.z * size + up.z * size, 1.0F, v0, alpha, puff.red, puff.green, puff.blue, light);
+                addSmokeVertex(builder, cx - left.x * size + up.x * size, cy - left.y * size + up.y * size,
+                        cz - left.z * size + up.z * size, 0.0F, v0, alpha, puff.red, puff.green, puff.blue, light);
+            } else {
+                addNearSmokeVertex(builder, cx - left.x * size - up.x * size, cy - left.y * size - up.y * size,
+                        cz - left.z * size - up.z * size, 0.0F, v1, alpha, puff.red, puff.green, puff.blue);
+                addNearSmokeVertex(builder, cx + left.x * size - up.x * size, cy + left.y * size - up.y * size,
+                        cz + left.z * size - up.z * size, 1.0F, v1, alpha, puff.red, puff.green, puff.blue);
+                addNearSmokeVertex(builder, cx + left.x * size + up.x * size, cy + left.y * size + up.y * size,
+                        cz + left.z * size + up.z * size, 1.0F, v0, alpha, puff.red, puff.green, puff.blue);
+                addNearSmokeVertex(builder, cx - left.x * size + up.x * size, cy - left.y * size + up.y * size,
+                        cz - left.z * size + up.z * size, 0.0F, v0, alpha, puff.red, puff.green, puff.blue);
+            }
+        }
+        return builder.build();
+    }
+
     private static void renderNearSmokeExplicit(Minecraft mc, ClientLevel level, List<VisibleCarriage> visible,
                                                  Matrix4f baseModelView, Matrix4f projection,
                                                  Vec3 cameraPos, long now) {
@@ -1374,34 +1444,9 @@ public final class FarTrainRenderer {
                 b.origin.distanceToSqr(cameraPos), a.origin.distanceToSqr(cameraPos)));
         Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
         Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
-        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups = new LinkedHashMap<>();
         for (FarSmokePuff puff : puffs) {
-            float age = (float) (now - puff.birthNanos) / (float) puff.lifetimeNanos;
-            age = Mth.clamp(age, 0.0F, 1.0F);
-            float size = Mth.lerp((float) Math.sqrt(age), puff.startSize, puff.endSize) * 0.5F;
-            float alpha = puff.alpha * (1.0F - age * age);
-            float frame = Mth.clamp((int) (age * 6.0F), 0, 5);
-            float v0 = frame / 6.0F;
-            float v1 = (frame + 1.0F) / 6.0F;
-            double time = (now - puff.birthNanos) * 1.0E-9;
-            Vec3 center = puff.origin.add(puff.velocity.scale(time));
-            Vec3 bob = new Vec3(left.x, left.y, left.z).scale(Math.sin(puff.seed + time * 0.7) * 0.08);
-            center = center.add(bob);
-            float cx = (float) (center.x - cameraPos.x);
-            float cy = (float) (center.y - cameraPos.y);
-            float cz = (float) (center.z - cameraPos.z);
-            addNearSmokeVertex(builder, cx - left.x * size - up.x * size, cy - left.y * size - up.y * size,
-                    cz - left.z * size - up.z * size, 0.0F, v1, alpha, puff.red, puff.green, puff.blue);
-            addNearSmokeVertex(builder, cx + left.x * size - up.x * size, cy + left.y * size - up.y * size,
-                    cz + left.z * size - up.z * size, 1.0F, v1, alpha, puff.red, puff.green, puff.blue);
-            addNearSmokeVertex(builder, cx + left.x * size + up.x * size, cy + left.y * size + up.y * size,
-                    cz + left.z * size + up.z * size, 1.0F, v0, alpha, puff.red, puff.green, puff.blue);
-            addNearSmokeVertex(builder, cx - left.x * size + up.x * size, cy - left.y * size + up.y * size,
-                    cz - left.z * size + up.z * size, 0.0F, v0, alpha, puff.red, puff.green, puff.blue);
-        }
-        MeshData mesh = builder.build();
-        if (mesh == null) {
-            return;
+            groups.computeIfAbsent(puff.texture, key -> new ArrayList<>()).add(puff);
         }
         int glBefore = GL11.glGetError();
         float savedFogStart = RenderSystem.getShaderFogStart();
@@ -1424,18 +1469,27 @@ public final class FarTrainRenderer {
         VertexBuffer vertexBuffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
         boolean drawn = false;
         int glAfter = -1;
+        int totalVertices = 0;
         try {
             RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            RenderSystem.setShaderTexture(0, FAR_SMOKE_TEXTURE);
             shader = RenderSystem.getShader();
             if (shader != null) {
                 shader.clear();
                 shader.setDefaultUniforms(VertexFormat.Mode.QUADS, baseModelView, projection, mc.getWindow());
                 shader.apply();
                 vertexBuffer.bind();
-                vertexBuffer.upload(mesh);
-                vertexBuffer.draw();
-                drawn = true;
+                for (var groupEntry : groups.entrySet()) {
+                    MeshData groupMesh = buildSmokeMeshForGroup(groupEntry.getValue(), level, left, up, cameraPos, now, false);
+                    if (groupMesh == null) {
+                        continue;
+                    }
+                    RenderSystem.setShaderTexture(0, groupEntry.getKey());
+                    int groupVertices = groupMesh.drawState().vertexCount();
+                    vertexBuffer.upload(groupMesh);
+                    vertexBuffer.draw();
+                    totalVertices += groupVertices;
+                    drawn = true;
+                }
             }
             glAfter = GL11.glGetError();
         } finally {
@@ -1466,7 +1520,7 @@ public final class FarTrainRenderer {
             GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
             int fbo = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
             LOGGER.info("[FarTrainDiag][smoke] render pass=near-main-vertexbuffer visible={} puffs={} vertices={} drawn={} shader={} glBefore={} glAfter={} fbo={} viewport=[{}] depthFunc={} depthMask={} blend={}",
-                    visible.size(), puffs.size(), mesh.drawState().vertexCount(), drawn,
+                    visible.size(), puffs.size(), totalVertices, drawn,
                     shader == null ? "null" : shader.getName(), glBefore, glAfter, fbo,
                     vp[0] + "," + vp[1] + "," + vp[2] + "," + vp[3],
                     GL11.glGetInteger(GL11.GL_DEPTH_FUNC), GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK),
@@ -1505,39 +1559,9 @@ public final class FarTrainRenderer {
                 b.origin.distanceToSqr(cameraPos), a.origin.distanceToSqr(cameraPos)));
         Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
         Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
-        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+        LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups = new LinkedHashMap<>();
         for (FarSmokePuff puff : puffs) {
-            float age = (float) (now - puff.birthNanos) / (float) puff.lifetimeNanos;
-            age = Mth.clamp(age, 0.0F, 1.0F);
-            float size = Mth.lerp((float) Math.sqrt(age), puff.startSize, puff.endSize) * 0.5F;
-            float alpha = puff.alpha * (1.0F - age * age);
-            float frame = Mth.clamp((int) (age * 6.0F), 0, 5);
-            float v0 = frame / 6.0F;
-            float v1 = (frame + 1.0F) / 6.0F;
-            double time = (now - puff.birthNanos) * 1.0E-9;
-            Vec3 center = puff.origin.add(puff.velocity.scale(time));
-            Vec3 bob = new Vec3(left.x, left.y, left.z).scale(Math.sin(puff.seed + time * 0.7) * 0.08);
-            center = center.add(bob);
-            int light = farLight(level, center);
-            float cx = (float) (center.x - cameraPos.x);
-            float cy = (float) (center.y - cameraPos.y);
-            float cz = (float) (center.z - cameraPos.z);
-            addSmokeVertex(builder, cx - left.x * size - up.x * size, cy - left.y * size - up.y * size,
-                    cz - left.z * size - up.z * size, 0.0F, v1, alpha, puff.red, puff.green, puff.blue, light);
-            addSmokeVertex(builder, cx + left.x * size - up.x * size, cy + left.y * size - up.y * size,
-                    cz + left.z * size - up.z * size, 1.0F, v1, alpha, puff.red, puff.green, puff.blue, light);
-            addSmokeVertex(builder, cx + left.x * size + up.x * size, cy + left.y * size + up.y * size,
-                    cz + left.z * size + up.z * size, 1.0F, v0, alpha, puff.red, puff.green, puff.blue, light);
-            addSmokeVertex(builder, cx - left.x * size + up.x * size, cy - left.y * size + up.y * size,
-                    cz - left.z * size + up.z * size, 0.0F, v0, alpha, puff.red, puff.green, puff.blue, light);
-        }
-        MeshData mesh = builder.build();
-        if (mesh == null) {
-            if (smokeDiag) {
-                LOGGER.info("[FarTrainDiag][smoke] render pass={} puffs={} mesh=null carriagePuffs={}",
-                        farPass ? "far" : "near", puffs.size(), carriagePuffs);
-            }
-            return;
+            groups.computeIfAbsent(puff.texture, key -> new ArrayList<>()).add(puff);
         }
         int glBefore = GL11.glGetError();
         int[] vpBefore = new int[4];
@@ -1569,14 +1593,23 @@ public final class FarTrainRenderer {
         ShaderInstance shader = null;
         boolean drawn = false;
         int glAfter = -1;
+        int totalVertices = 0;
         try {
             lightTexture.turnOnLightLayer();
             RenderSystem.setShader(GameRenderer::getParticleShader);
-            RenderSystem.setShaderTexture(0, FAR_SMOKE_TEXTURE);
             shader = RenderSystem.getShader();
             if (shader != null) {
-                BufferUploader.drawWithShader(mesh);
-                drawn = true;
+                for (var groupEntry : groups.entrySet()) {
+                    MeshData groupMesh = buildSmokeMeshForGroup(groupEntry.getValue(), level, left, up, cameraPos, now, true);
+                    if (groupMesh == null) {
+                        continue;
+                    }
+                    RenderSystem.setShaderTexture(0, groupEntry.getKey());
+                    int groupVertices = groupMesh.drawState().vertexCount();
+                    BufferUploader.drawWithShader(groupMesh);
+                    totalVertices += groupVertices;
+                    drawn = true;
+                }
             }
             glAfter = GL11.glGetError();
             if (smokeDiag) {
@@ -1622,7 +1655,7 @@ public final class FarTrainRenderer {
                 GL11.glGetIntegerv(GL11.GL_VIEWPORT, vpAfter);
                 LOGGER.info("[FarTrainDiag][smoke] render pass={} visible={} puffs={} vertices={} drawn={} shader={} shaderNull={} texture={} textureOk={} glBefore={} glAfter={} fboBefore={} fboAfter={} viewportBefore=[{}] viewportAfter=[{}] depthFunc={} depthMask={} blend={} program={} window=[{},{}] ageRange=[{},{}] alphaRange=[{},{}] carriagePuffs={} clearestPuff[origin={},center={},dist={},age={},size={},alpha={},velocity={},frame={},rel=({},{},{}),clip=({},{},{},{}),ndc=({},{},{}),screen=({},{})]",
                         farPass ? "far-after-dh" : "near", visible.size(), puffs.size(),
-                        mesh.drawState().vertexCount(), drawn,
+                        totalVertices, drawn,
                         shader == null ? "null" : shader.getName(), shader == null,
                         FAR_SMOKE_TEXTURE, mc.getTextureManager().getTexture(FAR_SMOKE_TEXTURE) != null,
                         glBefore, glAfter, fboBefore, GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING),
