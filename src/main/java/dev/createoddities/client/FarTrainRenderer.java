@@ -740,6 +740,51 @@ public final class FarTrainRenderer {
         }
     }
 
+    private static void refreshActorContexts(CarriageContraptionEntity carrier, ClientLevel level,
+                                                Vec3 motion, boolean tickOnce) {
+        var contraption = carrier.getContraption();
+        if (contraption == null) {
+            return;
+        }
+        for (var actorEntry : contraption.getActors()) {
+            var context = actorEntry.getRight();
+            if (context == null) {
+                continue;
+            }
+            var state = actorEntry.getLeft().state();
+            var behaviour = com.simibubi.create.api.behaviour.movement.MovementBehaviour.REGISTRY.get(state);
+            if (behaviour == null) {
+                continue;
+            }
+            try {
+                context.world = level;
+                context.motion = motion;
+                context.relativeMotion = carrier.reverseRotation(motion, 1.0F);
+                context.rotation = vector -> carrier.toGlobalVector(vector, 1.0F);
+                Vec3 local = net.createmod.catnip.math.VecHelper.getCenterOf(actorEntry.getLeft().pos())
+                        .add(behaviour.getActiveAreaOffset(context));
+                context.position = carrier.toGlobalVector(local, 1.0F);
+                if (context.localPos == null) {
+                    context.localPos = actorEntry.getLeft().pos();
+                }
+                if (context.state == null) {
+                    context.state = state;
+                }
+                if (context.contraption == null) {
+                    context.contraption = contraption;
+                }
+                if (tickOnce) {
+                    behaviour.tick(context);
+                }
+            } catch (Throwable throwable) {
+                if (!loggedFailure) {
+                    loggedFailure = true;
+                    LOGGER.warn("Could not initialize far carriage actor {}: {}", state, throwable.toString());
+                }
+            }
+        }
+    }
+
     private static void renderFarActors(Minecraft mc, ClientLevel level, FarTrainSync snapshot,
                                         Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos, long now,
                                         double maxDistanceSqr, double takeoverDistanceSqr, boolean farPass) {
@@ -793,6 +838,9 @@ public final class FarTrainRenderer {
                 carrier.setYRot(pose.yaw);
                 carrier.setXRot(pose.pitch);
                 carrier.setOldPosAndRot();
+                Vec3 previousPosition = cached.pose.sample(now - 50_000_000L).position;
+                Vec3 motion = pose.position.subtract(previousPosition);
+                refreshActorContexts(carrier, level, motion, false);
                 var renderer = mc.getEntityRenderDispatcher().getRenderer(carrier);
                 CarriageKey actorDiagKey = new CarriageKey(view.trainId(), view.carriageIndex());
                 long actorNow = System.currentTimeMillis();
@@ -975,29 +1023,24 @@ public final class FarTrainRenderer {
         CarriageContraptionEntity carrier = CarriageContraptionEntity.create(level, carriageContraption);
         carriageContraption.entity = carrier;
         // The dummy carrier never goes through world entity initialization, so
-        // Create's MovementContext.world is null. ContraptionEntityRenderer
-        // skips every actor whose context has no world; provide the client
-        // level so levers/blaze burners and other actors render on the far pose.
-        for (var actorEntry : carriageContraption.getActors()) {
-            if (actorEntry.getRight() != null) {
-                actorEntry.getRight().world = level;
-                var actorBehaviour = com.simibubi.create.api.behaviour.movement.MovementBehaviour.REGISTRY
-                        .get(actorEntry.getLeft().state());
-                if (actorBehaviour != null) {
-                    try {
-                        // ControlsMovementBehaviour creates its LeverAngles in tick();
-                        // the dummy carrier is never ticked by the world, so do the
-                        // one-time initialization here.
-                        actorBehaviour.tick(actorEntry.getRight());
-                    } catch (Throwable throwable) {
-                        if (!loggedFailure) {
-                            loggedFailure = true;
-                            LOGGER.warn("Could not initialize far carriage actor {}: {}", actorEntry.getLeft().state(), throwable.toString());
-                        }
-                    }
-                }
-            }
-        }
+        // Create's MovementContext.world/position/rotation/motion are null. Prepare
+        // the same context fields that AbstractContraptionEntity.tickActors()
+        // provides on a real carriage, then run the one-time actor tick that
+        // creates temporaryData such as LeverAngles.
+        carrier.validForRender = true;
+        carrier.firstPositionUpdate = false;
+        carrier.setPos(view.position());
+        carrier.xo = view.position().x;
+        carrier.yo = view.position().y;
+        carrier.zo = view.position().z;
+        carrier.yaw = view.yaw();
+        carrier.pitch = view.pitch();
+        carrier.prevYaw = view.yaw();
+        carrier.prevPitch = view.pitch();
+        carrier.setYRot(view.yaw());
+        carrier.setXRot(view.pitch());
+        carrier.setOldPosAndRot();
+        refreshActorContexts(carrier, level, Vec3.ZERO, true);
         double radiusXZ = 12.0;
         double minYOffset = -6.0;
         double maxYOffset = 8.0;
