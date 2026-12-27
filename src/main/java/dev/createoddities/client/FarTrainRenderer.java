@@ -44,7 +44,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.util.Mth;
@@ -590,161 +589,6 @@ public final class FarTrainRenderer {
         FarTrainProfiler.record(FarTrainProfiler.NEAR_TOTAL, System.nanoTime() - profStart);
     }
 
-
-    /**
-     * Early coupling renderer for live (not yet custom-rendered) carriage
-     * pairs. Create only draws couplings whose anchor is within 64 blocks of
-     * the camera, while the train body and its Railways smoke remain visible
-     * through the entire native render range. This draws the couplings from
-     * 64 blocks up to the point where FarTrainRenderer suppresses the live
-     * carriage visual (the same takeover used by the body and smoke), and
-     * renderFarCouplings then continues with delayed poses.
-     */
-    public static void renderEarlyCouplings(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        ClientLevel level = mc.level;
-        if (level == null || mc.player == null
-                || !net.neoforged.fml.ModList.get().isLoaded("distanthorizons")
-                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
-            return;
-        }
-        Vec3 cameraPos = mc.gameRenderer.getMainCamera().getPosition();
-        float partialTicks = AnimationTickHolder.getPartialTicks();
-        PoseStack ms = new PoseStack();
-        ms.mulPose(event.getModelViewMatrix());
-        BlockState air = Blocks.AIR.defaultBlockState();
-        MultiBufferSource.BufferSource source = mc.renderBuffers().bufferSource();
-        VertexConsumer vertexConsumer = null;
-        boolean rendered = false;
-        float margin = 3.0F / 16.0F;
-        for (Train train : CreateClient.RAILWAYS.trains.values()) {
-            List<Carriage> carriages = train.carriages;
-            for (int i = 0; i + 1 < carriages.size(); i++) {
-                Carriage c1 = carriages.get(i);
-                Carriage c2 = carriages.get(i + 1);
-                CarriageContraptionEntity e1 = c1.anyAvailableEntity();
-                CarriageContraptionEntity e2 = c2.anyAvailableEntity();
-                if (e1 == null || e2 == null) {
-                    continue;
-                }
-                // From this point the far renderer owns the carriage (same
-                // ownership switch as the body and smoke); its delayed-pose
-                // coupling renderer takes over the pair.
-                if (SUPPRESSED_VISUALS.containsKey(e1.getUUID())
-                        || SUPPRESSED_VISUALS.containsKey(e2.getUUID())) {
-                    continue;
-                }
-                CarriageBogey bogey1 = c1.trailingBogey();
-                CarriageBogey bogey2 = c2.leadingBogey();
-                if (bogey1 == null || bogey2 == null) {
-                    continue;
-                }
-                Vec3 pos1 = e1.getPosition(partialTicks);
-                Vec3 pos2 = e2.getPosition(partialTicks);
-                bogey1.updateCouplingAnchor(pos1, e1.getViewXRot(partialTicks), e1.getViewYRot(partialTicks),
-                        c1.bogeySpacing, partialTicks, c1.leadingBogey() == bogey1);
-                bogey2.updateCouplingAnchor(pos2, e2.getViewXRot(partialTicks), e2.getViewYRot(partialTicks),
-                        c2.bogeySpacing, partialTicks, c2.leadingBogey() == bogey2);
-                Vec3 anchor = bogey1.couplingAnchors.getSecond();
-                Vec3 anchor2 = bogey2.couplingAnchors.getFirst();
-                if (anchor == null || anchor2 == null) {
-                    continue;
-                }
-                // Create's native renderer still draws anchors within 64
-                // blocks; only fill the range beyond it.
-                if (anchor.closerThan(cameraPos, 64.0)) {
-                    continue;
-                }
-                double diffX = anchor2.x - anchor.x;
-                double diffY = anchor2.y - anchor.y;
-                double diffZ = anchor2.z - anchor.z;
-                float yRot = (float) (Math.atan2(diffZ, diffX) * 180.0 / Math.PI) + 90.0F;
-                float xRot = (float) (Math.atan2(diffY, Math.sqrt(diffX * diffX + diffZ * diffZ))
-                        * 180.0 / Math.PI);
-                double offsetZ1 = 0.0;
-                double offsetZ2 = 0.0;
-                Object type1 = railwaysField(bogey1, bogey1.getClass(), "type");
-                if (type1 instanceof AbstractBogeyBlock<?> block1) {
-                    offsetZ1 = block1.getConnectorAnchorOffset(bogey1.isUpsideDown()).z;
-                }
-                Object type2 = railwaysField(bogey2, bogey2.getClass(), "type");
-                if (type2 instanceof AbstractBogeyBlock<?> block2) {
-                    offsetZ2 = block2.getConnectorAnchorOffset(bogey2.isUpsideDown()).z;
-                }
-                double anchorDistance = anchor2.distanceTo(anchor);
-                double couplingDistance;
-                if (i < train.carriageSpacing.size()) {
-                    couplingDistance = train.carriageSpacing.get(i) - 2.0 * margin - offsetZ1 - offsetZ2;
-                } else {
-                    couplingDistance = anchorDistance - 2.0 * margin;
-                }
-                int couplingSegments = (int) Math.round(couplingDistance * 4.0);
-                if (couplingSegments < 1) {
-                    couplingSegments = 1;
-                }
-                double stretch = ((anchorDistance - 2.0 * margin) * 4.0) / couplingSegments;
-                if (!(stretch >= 0.05)) {
-                    stretch = 0.05;
-                }
-                int light = couplingLight(level, e1, partialTicks);
-                int light2 = couplingLight(level, e2, partialTicks);
-                if (vertexConsumer == null) {
-                    vertexConsumer = source.getBuffer(RenderType.solid());
-                }
-                ms.pushPose();
-                ms.pushPose();
-                ms.translate(anchor.x - cameraPos.x, anchor.y - cameraPos.y, anchor.z - cameraPos.z);
-                CachedBuffers.partial(AllPartialModels.TRAIN_COUPLING_HEAD, air)
-                        .rotateYDegrees(-yRot)
-                        .rotateXDegrees(xRot)
-                        .light(light)
-                        .renderInto(ms, vertexConsumer);
-                for (int j = 0; j < couplingSegments; j++) {
-                    CachedBuffers.partial(AllPartialModels.TRAIN_COUPLING_CABLE, air)
-                            .rotateYDegrees(-yRot + 180.0F)
-                            .rotateXDegrees(-xRot)
-                            .translate(0.0F, 0.0F, margin + 2.0F / 16.0F)
-                            .scale(1.0F, 1.0F, (float) stretch)
-                            .translate(0.0F, 0.0F, j / 4.0F)
-                            .light(light)
-                            .renderInto(ms, vertexConsumer);
-                }
-                ms.popPose();
-                ms.pushPose();
-                ms.translate(anchor2.x - cameraPos.x, anchor2.y - cameraPos.y, anchor2.z - cameraPos.z);
-                CachedBuffers.partial(AllPartialModels.TRAIN_COUPLING_HEAD, air)
-                        .rotateYDegrees(-yRot + 180.0F)
-                        .rotateXDegrees(-xRot)
-                        .light(light2)
-                        .renderInto(ms, vertexConsumer);
-                ms.popPose();
-                ms.popPose();
-                rendered = true;
-            }
-        }
-        if (rendered) {
-            Matrix4f savedModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
-            Matrix4f savedProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
-            RenderSystem.getModelViewMatrix().identity();
-            RenderSystem.getProjectionMatrix().set(event.getProjectionMatrix());
-            try {
-                source.endBatch(RenderType.solid());
-            } finally {
-                RenderSystem.getModelViewMatrix().set(savedModelView);
-                RenderSystem.getProjectionMatrix().set(savedProjection);
-            }
-        }
-    }
-
-    private static int couplingLight(ClientLevel level, CarriageContraptionEntity entity, float partialTicks) {
-        BlockPos pos = BlockPos.containing(entity.getLightProbePosition(partialTicks));
-        int block = entity.isOnFire() ? 15 : level.getBrightness(LightLayer.BLOCK, pos);
-        int sky = level.getBrightness(LightLayer.SKY, pos);
-        return LightTexture.pack(block, sky);
-    }
 
     private static void renderCommon(Minecraft mc, ClientLevel level, Matrix4f baseModelView,
                                      Matrix4f projection, Vec3 cameraPos, Matrix4f clipFromWorld,
@@ -2347,9 +2191,11 @@ public final class FarTrainRenderer {
             if (distanceSqr > maxDistanceSqr) {
                 continue;
             }
-            if (liveEntity(view) != null && distanceSqr < takeoverDistanceSqr) {
-                continue;
-            }
+            // Couplings are drawn by this custom renderer for every cached
+            // carriage pair beyond Create's 64-block native radius, including
+            // live carriages whose body is still rendered natively. Both sides
+            // use the same delayed pose as the custom body renderer, which is
+            // already lag-matched to the native carriage interpolation.
             mine.put(key, new VisibleCarriage(view, cached, cached.pose.sample(now)));
         }
         if (mine.size() < 2) {

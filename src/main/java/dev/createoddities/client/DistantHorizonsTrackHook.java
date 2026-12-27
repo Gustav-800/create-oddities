@@ -31,14 +31,6 @@ public final class DistantHorizonsTrackHook {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final long FRAME_WINDOW_NANOS = 100_000_000L;
     private static volatile long lastRenderNanos;
-    // Distant Horizons calls the generic-object renderer twice per frame with
-    // the same RenderParams (once for SSAO-enabled box groups and once for the
-    // rest). Both calls fire the BeforeGenericRenderSetup event, so without
-    // this stamp every far track/train VBO, actor buffer, coupling and smoke
-    // collection was executed twice per frame. A changed partial tick, render
-    // pass, world offset or matrix (camera/window change) starts a new render.
-    private static int lastDhSetupStamp;
-    private static long lastDhSetupNanos;
     private static boolean registered;
     private static boolean loggedFailure;
 
@@ -149,17 +141,6 @@ public final class DistantHorizonsTrackHook {
                 || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             return;
         }
-        long stampNow = System.nanoTime();
-        int stamp = Float.floatToIntBits(parameter.partialTicks);
-        stamp = 31 * stamp + (parameter.renderPass == null ? 0 : parameter.renderPass.ordinal());
-        stamp = 31 * stamp + parameter.worldYOffset;
-        stamp = 31 * stamp + java.util.Arrays.hashCode(parameter.dhModelViewMatrix.getValuesAsArray());
-        stamp = 31 * stamp + java.util.Arrays.hashCode(parameter.dhProjectionMatrix.getValuesAsArray());
-        if (stamp == lastDhSetupStamp && stampNow - lastDhSetupNanos < 100_000_000L) {
-            return;
-        }
-        lastDhSetupStamp = stamp;
-        lastDhSetupNanos = stampNow;
         try {
             Matrix4f modelView = new Matrix4f().set(parameter.dhModelViewMatrix.getValuesAsArray()).transpose();
             Matrix4f projection = new Matrix4f().set(parameter.dhProjectionMatrix.getValuesAsArray()).transpose();
