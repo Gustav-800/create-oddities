@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,19 +32,87 @@ public final class DistantHorizonsTrackHook {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final long FRAME_WINDOW_NANOS = 100_000_000L;
     private static volatile long lastRenderNanos;
-    // DH renders generic objects twice per frame: first the SSAO-enabled group
-    // pass, then (after the SSAO pass) the ordinary group pass. Both fire
-    // BeforeGenericRenderSetup with identical RenderParams. Draw our far
-    // tracks/trains once, on the second call, so the geometry is present in the
-    // final pass and not drawn twice. (Skipping the second call instead made
-    // the far models flicker because the SSAO pass had already touched the
-    // first draw.)
-    private static int lastDhSetupStamp;
-    private static long lastDhSetupNanos;
-    private static int lastDhDrawnStamp;
-    private static long lastDhDrawnNanos;
     private static boolean registered;
     private static boolean loggedFailure;
+
+    // One-per-second diagnostic for the DH generic-object renderer call
+    // sequence. It answers whether the two BeforeGenericRenderSetup calls in
+    // a frame really have identical RenderParams and the same FBO, and how
+    // many frames do not follow that pattern (which made stamp-based dedupe
+    // skip frames and flicker the far models).
+    private static long dhDiagWindowNanos = System.nanoTime();
+    private static long dhDiagWindowCalls;
+    private static long dhSameStampAsPrev;
+    private static long dhDiffStampAsPrev;
+    private static long dhDiffPartialTicks;
+    private static long dhDiffRenderPass;
+    private static long dhDiffMatrix;
+    private static long dhDiffWorldY;
+    private static long dhFboChanges;
+    private static long dhPrevCallNanos;
+    private static int dhPrevFbo = Integer.MIN_VALUE;
+    private static int dhPrevPartialBits = Integer.MIN_VALUE;
+    private static int dhPrevRenderPass = Integer.MIN_VALUE;
+    private static int dhPrevMatrixHash = Integer.MIN_VALUE;
+    private static int dhPrevWorldY = Integer.MIN_VALUE;
+    private static long dhMaxGapNanos;
+
+    private static void diagDhSetup(DhApiRenderParam parameter) {
+        long now = System.nanoTime();
+        dhDiagWindowCalls++;
+        if (dhPrevCallNanos != 0L) {
+            long gap = now - dhPrevCallNanos;
+            if (gap > dhMaxGapNanos) {
+                dhMaxGapNanos = gap;
+            }
+        }
+        int fbo = Integer.MIN_VALUE;
+        try {
+            fbo = GL30.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+        } catch (Throwable ignored) {
+        }
+        int partialBits = Float.floatToIntBits(parameter.partialTicks);
+        int passOrd = parameter.renderPass == null ? -1 : parameter.renderPass.ordinal();
+        int matrixHash = 31 * java.util.Arrays.hashCode(parameter.dhModelViewMatrix.getValuesAsArray())
+                + java.util.Arrays.hashCode(parameter.dhProjectionMatrix.getValuesAsArray());
+        if (dhPrevCallNanos != 0L) {
+            boolean same = partialBits == dhPrevPartialBits && passOrd == dhPrevRenderPass
+                    && matrixHash == dhPrevMatrixHash && parameter.worldYOffset == dhPrevWorldY;
+            if (same) {
+                dhSameStampAsPrev++;
+            } else {
+                dhDiffStampAsPrev++;
+            }
+            if (partialBits != dhPrevPartialBits) dhDiffPartialTicks++;
+            if (passOrd != dhPrevRenderPass) dhDiffRenderPass++;
+            if (matrixHash != dhPrevMatrixHash) dhDiffMatrix++;
+            if (parameter.worldYOffset != dhPrevWorldY) dhDiffWorldY++;
+            if (dhPrevFbo != Integer.MIN_VALUE && fbo != dhPrevFbo) dhFboChanges++;
+        }
+        dhPrevCallNanos = now;
+        dhPrevFbo = fbo;
+        dhPrevPartialBits = partialBits;
+        dhPrevRenderPass = passOrd;
+        dhPrevMatrixHash = matrixHash;
+        dhPrevWorldY = parameter.worldYOffset;
+        if (now - dhDiagWindowNanos >= 1_000_000_000L) {
+            long windowMs = Math.max(1L, (now - dhDiagWindowNanos) / 1_000_000L);
+            LOGGER.info("[FarTrainDiag][dh] windowMs={} setupCalls={} sameStampAsPrev={} diffStampAsPrev={} diff[partialTicks={},renderPass={},matrix={},worldY={}] fboChanges={} maxGapMs={}",
+                    windowMs, dhDiagWindowCalls, dhSameStampAsPrev, dhDiffStampAsPrev,
+                    dhDiffPartialTicks, dhDiffRenderPass, dhDiffMatrix, dhDiffWorldY, dhFboChanges,
+                    dhMaxGapNanos / 1_000_000.0);
+            dhDiagWindowNanos = now;
+            dhDiagWindowCalls = 0L;
+            dhSameStampAsPrev = 0L;
+            dhDiffStampAsPrev = 0L;
+            dhDiffPartialTicks = 0L;
+            dhDiffRenderPass = 0L;
+            dhDiffMatrix = 0L;
+            dhDiffWorldY = 0L;
+            dhFboChanges = 0L;
+            dhMaxGapNanos = 0L;
+        }
+    }
 
     private DistantHorizonsTrackHook() {
     }
@@ -152,22 +221,7 @@ public final class DistantHorizonsTrackHook {
                 || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             return;
         }
-        long stampNow = System.nanoTime();
-        int stamp = Float.floatToIntBits(parameter.partialTicks);
-        stamp = 31 * stamp + (parameter.renderPass == null ? 0 : parameter.renderPass.ordinal());
-        stamp = 31 * stamp + parameter.worldYOffset;
-        stamp = 31 * stamp + java.util.Arrays.hashCode(parameter.dhModelViewMatrix.getValuesAsArray());
-        stamp = 31 * stamp + java.util.Arrays.hashCode(parameter.dhProjectionMatrix.getValuesAsArray());
-        if (stamp != lastDhSetupStamp || stampNow - lastDhSetupNanos > 100_000_000L) {
-            lastDhSetupStamp = stamp;
-            lastDhSetupNanos = stampNow;
-            return;
-        }
-        if (lastDhDrawnStamp == stamp && stampNow - lastDhDrawnNanos < 100_000_000L) {
-            return;
-        }
-        lastDhDrawnStamp = stamp;
-        lastDhDrawnNanos = stampNow;
+        diagDhSetup(parameter);
         try {
             Matrix4f modelView = new Matrix4f().set(parameter.dhModelViewMatrix.getValuesAsArray()).transpose();
             Matrix4f projection = new Matrix4f().set(parameter.dhProjectionMatrix.getValuesAsArray()).transpose();
