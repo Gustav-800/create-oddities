@@ -931,6 +931,8 @@ public final class FarTrainRenderer {
             ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/smallpuff.png");
     private static final ResourceLocation FAR_SMOKE_TEXTURE_SOUL =
             ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/mediumpuff_soul.png");
+    private static final ResourceLocation FAR_SMOKE_TEXTURE_PUSH =
+            ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/chimneypush_medium.png");
 
     private static final class FarSmokePuff {
         final Vec3 origin;
@@ -989,6 +991,9 @@ public final class FarTrainRenderer {
         String lastSmokeType = "?";
         double lastSpawnChance;
         boolean lastSpawnExtraSmoke;
+        int nextSmallPuffOffset;
+        long lastPushGameTime = -1000L;
+        int lastBurstCount;
 
         FarSmokeEmitter(long initialTickNanos) {
             this.lastTickNanos = initialTickNanos;
@@ -1066,6 +1071,22 @@ public final class FarTrainRenderer {
         return 1.0;
     }
 
+    private static boolean railwaysConfigBool(String name, boolean fallback) {
+        try {
+            Class<?> configs = Class.forName("com.railwayteam.railways.config.CRConfigs");
+            Object client = configs.getMethod("client").invoke(null);
+            Object configBool = railwaysField(client, client.getClass(), name);
+            if (configBool != null) {
+                Object value = configBool.getClass().getMethod("get").invoke(configBool);
+                if (value instanceof Boolean bool) {
+                    return bool;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
+    }
+
     private static boolean railwaysBehaviourFlag(Object behaviour, String name, boolean fallback) {
         if (behaviour == null) {
             return fallback;
@@ -1082,6 +1103,86 @@ public final class FarTrainRenderer {
             return Math.max(target, current - step);
         }
         return current;
+    }
+
+    private static void addFarSmokePuff(CachedCarriage cached, ClientLevel level, Vec3 motion,
+                                         Vec3 basePosition, RailwaysSmokeParams params, DyeColor dye,
+                                         boolean soul, boolean fast, boolean push, boolean cartoon,
+                                         float upwardScale, long now) {
+        var random = level.getRandom();
+        Vec3 delta = params.delta();
+        double jx = (random.nextBoolean() ? 1.0 : -1.0) * random.nextDouble() * delta.x;
+        double jy = random.nextDouble() * delta.y;
+        double jz = (random.nextBoolean() ? 1.0 : -1.0) * random.nextDouble() * delta.z;
+        Vec3 spawn = basePosition.add(jx, jy, jz).add(0.0, push ? 0.15 : 0.60, 0.0);
+        ResourceLocation texture;
+        int frameCount;
+        float startSize;
+        float endSize;
+        long lifetime;
+        float alpha;
+        float upward;
+        if (push) {
+            texture = FAR_SMOKE_TEXTURE_PUSH;
+            frameCount = 13;
+            startSize = 0.62F;
+            endSize = 2.65F;
+            lifetime = 1_550_000_000L;
+            alpha = 0.96F;
+            upward = 0.36F + random.nextFloat() * 0.12F;
+        } else if (soul) {
+            texture = FAR_SMOKE_TEXTURE_SOUL;
+            frameCount = 7;
+            startSize = fast ? 0.55F + random.nextFloat() * 0.25F : 1.05F + random.nextFloat() * 0.45F;
+            endSize = fast ? 1.60F + random.nextFloat() * 0.50F : 3.35F + random.nextFloat() * 1.20F;
+            lifetime = (long) ((fast ? 1.45F + random.nextFloat() * 0.75F : 4.9F + random.nextFloat() * 1.7F) * 1.0E9F);
+            alpha = 0.96F * (0.93F + random.nextFloat() * 0.07F);
+            upward = (fast ? 0.95F : 0.72F) + random.nextFloat() * 0.20F;
+        } else if (fast) {
+            texture = FAR_SMOKE_TEXTURE_SMALL;
+            frameCount = 7;
+            startSize = 0.50F + random.nextFloat() * 0.22F;
+            endSize = 1.50F + random.nextFloat() * 0.60F;
+            lifetime = (long) ((1.45F + random.nextFloat() * 0.75F) * (cartoon ? 1.0F : 0.90F) * 1.0E9F);
+            alpha = 0.96F * (0.93F + random.nextFloat() * 0.07F);
+            upward = 0.95F + random.nextFloat() * 0.22F;
+        } else {
+            texture = FAR_SMOKE_TEXTURE;
+            frameCount = 6;
+            startSize = 1.05F + random.nextFloat() * 0.45F;
+            endSize = 3.35F + random.nextFloat() * 1.20F;
+            lifetime = (long) ((4.9F + random.nextFloat() * 1.7F) * (cartoon ? 1.0F : 0.88F) * 1.0E9F);
+            alpha = 0.96F * (0.93F + random.nextFloat() * 0.07F);
+            upward = 0.72F + random.nextFloat() * 0.20F;
+        }
+        float red = 0.78F;
+        float green = 0.78F;
+        float blue = 0.78F;
+        if (soul && !push) {
+            red = 0.50F;
+            green = 0.70F;
+            blue = 1.0F;
+        } else if (push && soul) {
+            red = 0.95F;
+            green = 0.32F;
+            blue = 0.32F;
+        } else if (dye != null && dye != DyeColor.WHITE) {
+            int color = dye.getTextColor();
+            red = 0.38F + 0.62F * ((color >> 16 & 255) / 255.0F);
+            green = 0.38F + 0.62F * ((color >> 8 & 255) / 255.0F);
+            blue = 0.38F + 0.62F * ((color & 255) / 255.0F);
+        }
+        double lateral = 0.12 + (push ? 0.04 : 0.16);
+        Vec3 velocity = new Vec3(
+                motion.x * (push ? 1.5 : 2.4) + (random.nextDouble() - 0.5) * lateral,
+                upwardScale * upward + random.nextDouble() * 0.22,
+                motion.z * (push ? 1.5 : 2.4) + (random.nextDouble() - 0.5) * lateral);
+        if (cached.farSmokePuffs.size() >= FAR_SMOKE_MAX_PUFFS) {
+            cached.farSmokePuffs.remove(0);
+        }
+        cached.farSmokePuffs.add(new FarSmokePuff(spawn, velocity, now, lifetime,
+                startSize, endSize, random.nextFloat() * 6.2831855F, alpha, red, green, blue,
+                texture, frameCount));
     }
 
     private static int tickFarRailwaysSmokeEmitter(CachedCarriage cached, ClientLevel level,
@@ -1176,6 +1277,10 @@ public final class FarTrainRenderer {
         emitter.lastSpawnChance = params.spawnChance();
 
         int emitted = 0;
+        Vec3 basePosition = context.position.subtract(0.5, 0.0, 0.5).add(params.offset());
+        float velocityScale = Mth.clamp(emitter.speedMultiplier / 35.0F, 0.45F, 2.2F);
+
+        // Standard Railways probability/count path.
         if (random.nextFloat() < params.spawnChance() * chanceValue * smokePercentage) {
             int lo = params.minParticles() + extra2;
             int hi = params.maxParticles() + extra;
@@ -1183,66 +1288,76 @@ public final class FarTrainRenderer {
             count = Math.min(count, FAR_SMOKE_MAX_NEW_PER_TICK);
             count = Math.max(0, count);
             emitter.lastCount = count;
-            float velocityScale = Mth.clamp(emitter.speedMultiplier / 35.0F, 0.45F, 2.2F);
-            float styleScale = cartoon ? 1.0F : 0.82F;
-            float fastScale = fast ? 0.90F : 1.0F;
-            float red = 1.0F;
-            float green = 1.0F;
-            float blue = 1.0F;
-            if (soul) {
-                red = 0.52F;
-                green = 0.72F;
-                blue = 1.0F;
-            } else if (dye != null) {
-                int color = dye.getTextColor();
-                red = 0.45F + 0.55F * ((color >> 16 & 255) / 255.0F);
-                green = 0.45F + 0.55F * ((color >> 8 & 255) / 255.0F);
-                blue = 0.45F + 0.55F * ((color & 255) / 255.0F);
-            }
             for (int i = 0; i < count; i++) {
-                Vec3 delta = params.delta();
-                double jx = (random.nextBoolean() ? 1.0 : -1.0) * random.nextDouble() * delta.x;
-                double jy = random.nextDouble() * delta.y;
-                double jz = (random.nextBoolean() ? 1.0 : -1.0) * random.nextDouble() * delta.z;
-                Vec3 spawn = context.position.subtract(0.5, 0.0, 0.5)
-                        .add(params.offset())
-                        .add(jx, jy, jz)
-                        .add(0.0, 0.60, 0.0);
-                double lateral = 0.12 + chanceValue * 0.16;
-                Vec3 velocity = new Vec3(
-                        motion.x * 2.4 + (random.nextDouble() - 0.5) * lateral,
-                        (0.55 + velocityScale * 0.55) * (fast ? 1.18 : 0.92) + random.nextDouble() * 0.25,
-                        motion.z * 2.4 + (random.nextDouble() - 0.5) * lateral);
-                // Railways PuffSmokeParticleData.create(fast, ...) selects:
-                // fast -> Small/Small puff atlas (7 frames), otherwise Medium
-                // (6 frames). Soul uses the separate soul puff atlas.
-                ResourceLocation texture;
-                int frameCount;
-                if (soul) {
-                    texture = FAR_SMOKE_TEXTURE_SOUL;
-                    frameCount = 7;
-                } else if (fast) {
-                    texture = FAR_SMOKE_TEXTURE_SMALL;
-                    frameCount = 7;
-                } else {
-                    texture = FAR_SMOKE_TEXTURE;
-                    frameCount = 6;
-                }
-                float startSize = (fast ? 0.55F : 1.05F) + random.nextFloat() * (fast ? 0.25F : 0.45F);
-                float endSize = (fast ? 1.65F : 3.35F) + random.nextFloat() * (fast ? 0.55F : 1.20F);
-                long lifetime = (long) ((fast ? 2.9F + random.nextFloat() * 1.2F
-                        : 4.9F + random.nextFloat() * 1.7F) * (cartoon ? 1.0F : 0.88F) * 1.0E9F);
-                float alpha = (cartoon ? 0.95F : 0.90F) * (0.92F + random.nextFloat() * 0.08F);
-                if (cached.farSmokePuffs.size() >= FAR_SMOKE_MAX_PUFFS) {
-                    cached.farSmokePuffs.remove(0);
-                }
-                cached.farSmokePuffs.add(new FarSmokePuff(spawn, velocity, now, lifetime,
-                        startSize, endSize, random.nextFloat() * 6.2831855F, alpha, red, green, blue,
-                        texture, frameCount));
+                addFarSmokePuff(cached, level, motion, basePosition, params, dye, soul, fast, false,
+                        cartoon, velocityScale, now);
                 emitted++;
             }
         } else {
             emitter.lastCount = 0;
+        }
+
+        long gameTime = level.getGameTime();
+        if (cartoon) {
+            // Railways spawnFasterPuffs: periodic fast/small puffs while the
+            // carriage is moving fast enough (chanceValue >= 0.25).
+            boolean spawnFasterPuffs = railwaysConfigBool("spawnFasterPuffs", true);
+            if (chanceValue >= 0.25F && spawnFasterPuffs) {
+                int smallInterval = Mth.clamp((int) (21.25 / chanceValue), 15, 85);
+                int phase = (int) Math.floorMod(gameTime - emitter.nextSmallPuffOffset, (long) smallInterval);
+                if (phase >= 0 && phase <= 2) {
+                    int lo = params.minParticles() + extra2;
+                    int hi = params.maxParticles() + extra;
+                    int count = lo + random.nextInt(Math.max(1, hi - lo));
+                    count = Math.min(count, FAR_SMOKE_MAX_NEW_PER_TICK);
+                    for (int i = 0; i < count; i++) {
+                        addFarSmokePuff(cached, level, motion, basePosition, params, dye, soul,
+                                true, false, cartoon, 1.45F, now);
+                        emitted++;
+                    }
+                    emitter.lastBurstCount += count;
+                }
+                if (phase == 3) {
+                    emitter.nextSmallPuffOffset = random.nextInt(smallInterval / 2 + 1);
+                }
+            }
+            // CARTOON with a non-white dye uses tracked ChimneyPushParticle
+            // lead/burst timing at movement ticks 0/8 in Railways. We mirror
+            // the visible timing with push/fast billboards.
+            if (dye != null && dye != DyeColor.WHITE && emitter.movementTicks > 0) {
+                if (emitter.movementTicks == 1) {
+                    addFarSmokePuff(cached, level, motion, basePosition, params, dye, soul,
+                            false, true, cartoon, 1.0F, now);
+                    emitted++;
+                }
+                if (emitter.movementTicks == 8) {
+                    for (int i = 0; i < 3; i++) {
+                        addFarSmokePuff(cached, level, motion, basePosition, params, dye, soul,
+                                true, false, cartoon, 1.45F, now);
+                        emitted++;
+                    }
+                }
+            }
+        }
+
+        // Railways steam/CHIMNEYPUSH timing: every clamp(6.25/chance, 13, 50)
+        // ticks, inside phase 0..3, a tracked ChimneyPushParticle is emitted
+        // (white/soul/steam stacks). Emit one visible mushroom puff per window.
+        boolean spawnSteam = railwaysConfigBool("spawnSteam", true);
+        boolean whiteDye = dye == null || dye == DyeColor.WHITE;
+        if (spawnSteam || whiteDye) {
+            int steamInterval = Mth.clamp((int) (6.25 / Math.max(chanceValue, 0.001F)), 13, 50);
+            int phase = (int) Math.floorMod(gameTime, (long) steamInterval);
+            if (phase >= 0 && phase <= 3) {
+                long windowKey = gameTime - phase;
+                if (emitter.lastPushGameTime != windowKey) {
+                    emitter.lastPushGameTime = windowKey;
+                    DyeColor pushDye = soul ? DyeColor.RED : DyeColor.WHITE;
+                    addFarSmokePuff(cached, level, motion, basePosition, params, pushDye, soul,
+                            false, true, cartoon, 1.0F, now);
+                    emitted++;
+                }
+            }
         }
         return emitted;
     }
