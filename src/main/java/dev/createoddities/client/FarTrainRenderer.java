@@ -236,7 +236,8 @@ public final class FarTrainRenderer {
             for (BogeyModel bogey : cached.model.bogeys) {
                 PoseStack bogeyPose = new PoseStack();
                 CarriageContraptionEntityRenderer.translateBogey(bogeyPose, bogey.bogey,
-                        cached.model.bogeySpacing, view.yaw(), view.pitch(), 1.0F);
+                        cached.model.bogeySpacing, cached.model.carrier.getViewYRot(1.0F),
+                        cached.model.carrier.getViewXRot(1.0F), 1.0F);
                 Matrix4f bogeyView = new Matrix4f(baseModelView);
                 bogeyView.translate((float) (view.position().x - cameraPos.x),
                         (float) (view.position().y - cameraPos.y),
@@ -382,7 +383,8 @@ public final class FarTrainRenderer {
                 CaptureSource capture = new CaptureSource();
                 PoseStack poseStack = new PoseStack();
                 CarriageContraptionEntityRenderer.translateBogey(poseStack, bogey,
-                        view.bogeySpacing(), view.yaw(), view.pitch(), 1.0F);
+                        view.bogeySpacing(), model.carrier.getViewYRot(1.0F),
+                        model.carrier.getViewXRot(1.0F), 1.0F);
                 bogey.getStyle().render(bogey.getSize(), 0.0F, poseStack, capture,
                         LightTexture.FULL_SKY, OverlayTexture.NO_OVERLAY, 1.0F,
                         bogey.bogeyData, bogey.isUpsideDown());

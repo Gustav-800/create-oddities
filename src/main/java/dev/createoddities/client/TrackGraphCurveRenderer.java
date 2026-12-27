@@ -385,33 +385,113 @@ public final class TrackGraphCurveRenderer {
         if (!versionChanged && !dimensionChanged) {
             return;
         }
-        boolean settleAfterBuild = createoddities$cachedVersion == Integer.MIN_VALUE || dimensionChanged;
-        if (settleAfterBuild) {
+        boolean fullRebuild = createoddities$cachedVersion == Integer.MIN_VALUE || dimensionChanged;
+        if (fullRebuild) {
             createoddities$readyChunks.clear();
-        }
-        createoddities$closeCachedCurves();
-        createoddities$cachedVersion = version;
-        createoddities$cachedDimension = level.dimension();
-        List<CurveMesh> curves = new ArrayList<>();
-        Map<ChunkPos, Set<BezierConnection>> curveSourcesByChunk = new LinkedHashMap<>();
-        for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
-            graph.invalidateBounds();
-            for (BezierConnection curve : graph.getBounds(level).beziers) {
-                List<CurveMesh> baked = CurveMesh.bake(curve, level, null);
-                curves.addAll(baked);
-                for (CurveMesh mesh : baked) {
-                    curveSourcesByChunk.computeIfAbsent(mesh.chunk, key -> new LinkedHashSet<>()).add(curve);
+            createoddities$closeCachedCurves();
+            createoddities$cachedVersion = version;
+            createoddities$cachedDimension = level.dimension();
+            List<BezierConnection> curvesList = new ArrayList<>();
+            Map<ChunkPos, Set<BezierConnection>> curveSourcesByChunk = new LinkedHashMap<>();
+            for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
+                graph.invalidateBounds();
+                for (BezierConnection curve : graph.getBounds(level).beziers) {
+                    curvesList.add(curve);
+                    for (ChunkPos chunk : CurveMesh.collectChunks(curve)) {
+                        curveSourcesByChunk.computeIfAbsent(chunk, key -> new LinkedHashSet<>()).add(curve);
+                    }
                 }
             }
-        }
-        createoddities$cachedCurves = curves;
-        createoddities$curveSourcesByChunk = curveSourcesByChunk;
-        TrackLightingEvents.clearCurve();
-        if (settleAfterBuild) {
+            List<CurveMesh> curves = new ArrayList<>();
+            for (BezierConnection curve : curvesList) {
+                curves.addAll(CurveMesh.bake(curve, level, null));
+            }
+            createoddities$cachedCurves = curves;
+            createoddities$curveSourcesByChunk = curveSourcesByChunk;
+            TrackLightingEvents.clearCurve();
             for (ChunkPos chunk : curveSourcesByChunk.keySet()) {
                 TrackLightingEvents.requestChunkLoadRebuild(chunk);
             }
+            return;
         }
+
+        List<BezierConnection> curvesList = new ArrayList<>();
+        Map<ChunkPos, Set<BezierConnection>> newSources = new LinkedHashMap<>();
+        for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
+            graph.invalidateBounds();
+            for (BezierConnection curve : graph.getBounds(level).beziers) {
+                curvesList.add(curve);
+                for (ChunkPos chunk : CurveMesh.collectChunks(curve)) {
+                    newSources.computeIfAbsent(chunk, key -> new LinkedHashSet<>()).add(curve);
+                }
+            }
+        }
+        Set<ChunkPos> changed = new HashSet<>();
+        for (ChunkPos chunk : createoddities$curveSourcesByChunk.keySet()) {
+            if (!createoddities$sameCurveSet(createoddities$curveSourcesByChunk.get(chunk), newSources.get(chunk))) {
+                changed.add(chunk);
+            }
+        }
+        for (ChunkPos chunk : newSources.keySet()) {
+            if (!createoddities$curveSourcesByChunk.containsKey(chunk)) {
+                changed.add(chunk);
+            }
+        }
+        createoddities$cachedVersion = version;
+        createoddities$cachedDimension = level.dimension();
+        createoddities$curveSourcesByChunk = newSources;
+        if (changed.isEmpty()) {
+            return;
+        }
+        List<CurveMesh> updated = new ArrayList<>();
+        for (CurveMesh mesh : createoddities$cachedCurves) {
+            if (changed.contains(mesh.chunk)) {
+                try {
+                    mesh.buffer.close();
+                } catch (Throwable ignored) {
+                }
+            } else {
+                updated.add(mesh);
+            }
+        }
+        Set<BezierConnection> affected = new LinkedHashSet<>();
+        for (ChunkPos chunk : changed) {
+            affected.addAll(newSources.getOrDefault(chunk, Set.of()));
+        }
+        for (BezierConnection curve : affected) {
+            updated.addAll(CurveMesh.bake(curve, level, changed));
+        }
+        createoddities$cachedCurves = updated;
+    }
+
+    private static boolean createoddities$sameCurveSet(Set<BezierConnection> first, Set<BezierConnection> second) {
+        if (first == null || second == null) {
+            return first == second;
+        }
+        if (first.size() != second.size()) {
+            return false;
+        }
+        boolean[] matched = new boolean[second.size()];
+        List<BezierConnection> secondList = new ArrayList<>(second);
+        for (BezierConnection oldCurve : first) {
+            boolean found = false;
+            for (int i = 0; i < secondList.size(); i++) {
+                if (matched[i]) {
+                    continue;
+                }
+                BezierConnection newCurve = secondList.get(i);
+                if (oldCurve.getMaterial() == newCurve.getMaterial()
+                        && oldCurve.equalsSansMaterial(newCurve)) {
+                    matched[i] = true;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -432,6 +512,22 @@ public final class TrackGraphCurveRenderer {
             this.chunk = chunk;
             this.raw = raw;
             this.buffer = buffer;
+        }
+
+        private static Set<ChunkPos> collectChunks(BezierConnection curve) {
+            BlockPos origin = curve.bePositions.getFirst();
+            Set<ChunkPos> chunks = new LinkedHashSet<>();
+            BezierConnection.SegmentAngles segments = curve.getBakedSegments();
+            for (int i = 1; i < segments.length; i++) {
+                chunks.add(new ChunkPos(segments.lightPosition[i].offset(origin)));
+            }
+            if (curve.hasGirder) {
+                BezierConnection.GirderAngles girders = curve.getBakedGirders();
+                for (int i = 1; i < girders.length; i++) {
+                    chunks.add(new ChunkPos(girders.lightPosition[i].offset(origin)));
+                }
+            }
+            return chunks;
         }
 
         private static List<CurveMesh> bake(BezierConnection curve, Level level, Set<ChunkPos> onlyChunks) {

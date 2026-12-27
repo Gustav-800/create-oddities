@@ -53,6 +53,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -385,17 +386,115 @@ public final class TrackGraphStraightRenderer {
         if (!versionChanged && !dimensionChanged) {
             return;
         }
-        boolean settleAfterBuild = createoddities$cachedVersion == Integer.MIN_VALUE || dimensionChanged;
-        if (settleAfterBuild) {
+        boolean fullRebuild = createoddities$cachedVersion == Integer.MIN_VALUE || dimensionChanged;
+        if (fullRebuild) {
             createoddities$readyChunks.clear();
+            createoddities$closeCachedMeshes();
+            createoddities$cachedVersion = version;
+            createoddities$cachedDimension = level.dimension();
+
+            List<ChainSource> sources = new ArrayList<>();
+            Map<ChunkPos, List<StraightBlock>> longBlocksByChunk = new LinkedHashMap<>();
+            Map<ChunkPos, List<ChainSource>> chainSourcesByChunk = new LinkedHashMap<>();
+            createoddities$collectSources(level, sources, chainSourcesByChunk, longBlocksByChunk);
+            List<Mesh> meshes = new ArrayList<>();
+            for (ChainSource source : sources) {
+                meshes.addAll(createoddities$bakeChain(level, source, null, null));
+            }
+            for (Map.Entry<ChunkPos, List<StraightBlock>> entry : longBlocksByChunk.entrySet()) {
+                Mesh mesh = createoddities$bakeBlockstateChunk(level, entry.getKey(), entry.getValue());
+                if (mesh != null) {
+                    meshes.add(mesh);
+                }
+            }
+            createoddities$cachedMeshes = meshes;
+            createoddities$longBlocksByChunk = longBlocksByChunk;
+            createoddities$chainSourcesByChunk = chainSourcesByChunk;
+            TrackLightingEvents.clearStraight();
+            createoddities$requestSettle(chainSourcesByChunk.keySet(), longBlocksByChunk.keySet());
+            return;
         }
-        createoddities$closeCachedMeshes();
+
+        List<ChainSource> sources = new ArrayList<>();
+        Map<ChunkPos, List<StraightBlock>> newLongBlocks = new LinkedHashMap<>();
+        Map<ChunkPos, List<ChainSource>> newChainSources = new LinkedHashMap<>();
+        createoddities$collectSources(level, sources, newChainSources, newLongBlocks);
+
+        Set<ChunkPos> changed = new HashSet<>();
+        for (ChunkPos chunk : createoddities$chainSourcesByChunk.keySet()) {
+            if (!newChainSources.containsKey(chunk)
+                    || !createoddities$sameSourceList(createoddities$chainSourcesByChunk.get(chunk),
+                    newChainSources.get(chunk))) {
+                changed.add(chunk);
+            }
+        }
+        for (ChunkPos chunk : newChainSources.keySet()) {
+            if (!createoddities$chainSourcesByChunk.containsKey(chunk)) {
+                changed.add(chunk);
+            }
+        }
+        for (ChunkPos chunk : createoddities$longBlocksByChunk.keySet()) {
+            if (!newLongBlocks.containsKey(chunk)
+                    || !Objects.equals(createoddities$longBlocksByChunk.get(chunk), newLongBlocks.get(chunk))) {
+                changed.add(chunk);
+            }
+        }
+        for (ChunkPos chunk : newLongBlocks.keySet()) {
+            if (!createoddities$longBlocksByChunk.containsKey(chunk)) {
+                changed.add(chunk);
+            }
+        }
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
-        Map<ChunkPos, List<StraightBlock>> longBlocksByChunk = new LinkedHashMap<>();
-        Map<ChunkPos, List<ChainSource>> chainSourcesByChunk = new LinkedHashMap<>();
-        List<Mesh> meshes = new ArrayList<>();
+        createoddities$longBlocksByChunk = newLongBlocks;
+        createoddities$chainSourcesByChunk = newChainSources;
+        if (changed.isEmpty()) {
+            return;
+        }
 
+        List<Mesh> updated = new ArrayList<>();
+        for (Mesh mesh : createoddities$cachedMeshes) {
+            if (changed.contains(mesh.chunk)) {
+                try {
+                    mesh.buffer.close();
+                } catch (Throwable ignored) {
+                }
+            } else {
+                updated.add(mesh);
+            }
+        }
+        Set<ChainSource> affected = new LinkedHashSet<>();
+        for (ChunkPos chunk : changed) {
+            affected.addAll(newChainSources.getOrDefault(chunk, List.of()));
+        }
+        for (ChainSource source : affected) {
+            updated.addAll(createoddities$bakeChain(level, source, changed, null));
+        }
+        for (ChunkPos chunk : changed) {
+            List<StraightBlock> blocks = newLongBlocks.get(chunk);
+            if (blocks == null || blocks.isEmpty()) {
+                continue;
+            }
+            Mesh mesh = createoddities$bakeBlockstateChunk(level, chunk, blocks);
+            if (mesh != null) {
+                updated.add(mesh);
+            }
+        }
+        createoddities$cachedMeshes = updated;
+    }
+
+    private static void createoddities$requestSettle(Set<ChunkPos> chains, Set<ChunkPos> longBlocks) {
+        for (ChunkPos chunk : chains) {
+            TrackLightingEvents.requestChunkLoadRebuild(chunk);
+        }
+        for (ChunkPos chunk : longBlocks) {
+            TrackLightingEvents.requestChunkLoadRebuild(chunk);
+        }
+    }
+
+    private static void createoddities$collectSources(ClientLevel level, List<ChainSource> sources,
+                                                       Map<ChunkPos, List<ChainSource>> chainSourcesByChunk,
+                                                       Map<ChunkPos, List<StraightBlock>> longBlocksByChunk) {
         for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
             for (TrackNodeLocation location : graph.getNodes()) {
                 if (!level.dimension().equals(location.dimension)) {
@@ -427,10 +526,9 @@ public final class TrackGraphStraightRenderer {
                     if (!longTrack) {
                         ChainSource source = new ChainSource(start, end, edge,
                                 node.getNormal(), other.getNormal());
-                        List<Mesh> chainMeshes = createoddities$bakeChain(level, source, null, chainSourcesByChunk);
-                        meshes.addAll(chainMeshes);
+                        sources.add(source);
+                        createoddities$registerSourceChunks(source, chainSourcesByChunk);
                     }
-
                     Vec3 a = start;
                     Vec3 b = end;
                     if (b.subtract(a).dot(plan.step) < 0) {
@@ -453,26 +551,57 @@ public final class TrackGraphStraightRenderer {
                 }
             }
         }
+    }
 
-        for (Map.Entry<ChunkPos, List<StraightBlock>> entry : longBlocksByChunk.entrySet()) {
-            Mesh mesh = createoddities$bakeBlockstateChunk(level, entry.getKey(), entry.getValue());
-            if (mesh != null) {
-                meshes.add(mesh);
+    private static void createoddities$registerSourceChunks(ChainSource source,
+                                                             Map<ChunkPos, List<ChainSource>> sourceMap) {
+        Vec3 start = source.start;
+        Vec3 end = source.end;
+        Vec3 delta = end.subtract(start);
+        double length = delta.length();
+        if (length < 1.0E-4) {
+            return;
+        }
+        Vec3 direction = delta.scale(1.0 / length);
+        Vec3 normalA = createoddities$edgeNormal(source.startNormal, direction);
+        Vec3 normalB = createoddities$edgeNormal(source.endNormal, direction.scale(-1));
+        BlockPos origin = BlockPos.containing(start);
+        BezierConnection connection = new BezierConnection(
+                Couple.create(origin, BlockPos.containing(end)),
+                Couple.create(start, end),
+                Couple.create(direction, direction.scale(-1)),
+                Couple.create(normalA, normalB),
+                true, false, source.edge.getTrackMaterial());
+        BezierConnection.SegmentAngles segments = connection.getBakedSegments();
+        Set<ChunkPos> chunks = new LinkedHashSet<>();
+        for (int i = 1; i < segments.length; i++) {
+            BlockPos world = segments.lightPosition[i].offset(origin);
+            chunks.add(new ChunkPos(world));
+        }
+        for (ChunkPos chunk : chunks) {
+            sourceMap.computeIfAbsent(chunk, key -> new ArrayList<>()).add(source);
+        }
+    }
+
+    private static boolean createoddities$sameSourceList(List<ChainSource> first, List<ChainSource> second) {
+        if (first == null || second == null) {
+            return first == second;
+        }
+        if (first.size() != second.size()) {
+            return false;
+        }
+        for (int i = 0; i < first.size(); i++) {
+            if (!createoddities$sameChainSource(first.get(i), second.get(i))) {
+                return false;
             }
         }
+        return true;
+    }
 
-        createoddities$cachedMeshes = meshes;
-        createoddities$longBlocksByChunk = longBlocksByChunk;
-        createoddities$chainSourcesByChunk = chainSourcesByChunk;
-        TrackLightingEvents.clearStraight();
-        if (settleAfterBuild) {
-            for (ChunkPos chunk : chainSourcesByChunk.keySet()) {
-                TrackLightingEvents.requestChunkLoadRebuild(chunk);
-            }
-            for (ChunkPos chunk : longBlocksByChunk.keySet()) {
-                TrackLightingEvents.requestChunkLoadRebuild(chunk);
-            }
-        }
+    private static boolean createoddities$sameChainSource(ChainSource first, ChainSource second) {
+        return first.start.equals(second.start) && first.end.equals(second.end)
+                && first.startNormal.equals(second.startNormal) && first.endNormal.equals(second.endNormal)
+                && first.edge.getTrackMaterial() == second.edge.getTrackMaterial();
     }
 
     /**
