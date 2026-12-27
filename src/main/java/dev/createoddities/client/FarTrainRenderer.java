@@ -584,8 +584,12 @@ public final class FarTrainRenderer {
             return;
         }
         long profStart = System.nanoTime();
-        renderCommon(mc, level, new Matrix4f(event.getModelViewMatrix()), event.getProjectionMatrix(),
-                event.getCamera().getPosition(), null, false);
+        Matrix4f baseModelView = new Matrix4f(event.getModelViewMatrix());
+        Matrix4f projection = event.getProjectionMatrix();
+        Vec3 cameraPos = event.getCamera().getPosition();
+        Matrix4f clipFromWorld = FarTrackCuller.clipFromWorld(projection, baseModelView,
+                cameraPos.x, cameraPos.y, cameraPos.z);
+        renderCommon(mc, level, baseModelView, projection, cameraPos, clipFromWorld, false);
         FarTrainProfiler.record(FarTrainProfiler.NEAR_TOTAL, System.nanoTime() - profStart);
     }
 
@@ -705,7 +709,8 @@ public final class FarTrainRenderer {
                     view.position().x + cached.model.radiusXZ,
                     view.position().y + cached.model.maxYOffset,
                     view.position().z + cached.model.radiusXZ);
-            if (farPass && clipFromWorld != null && !FarTrackCuller.isVisible(clipFromWorld, bounds)) {
+            if (clipFromWorld != null
+                    && !FarTrackCuller.isVisible(clipFromWorld, bounds.inflate(1.0, 8.0, 1.0))) {
                 continue;
             }
             PoseSample sampled = cached.pose.sample(now);
@@ -762,8 +767,8 @@ public final class FarTrainRenderer {
         }
         FarTrainProfiler.record(FarTrainProfiler.VISIBLE_LOOP, System.nanoTime() - profVisible);
         long profActors = System.nanoTime();
-        renderFarActors(mc, level, snapshot, baseModelView, projection, cameraPos, now,
-                maxDistanceSqr, takeoverDistanceSqr, farPass);
+        renderFarActors(mc, level, snapshot, visible, baseModelView, projection, cameraPos, now,
+                maxDistanceSqr, clipFromWorld, farPass);
         FarTrainProfiler.record(FarTrainProfiler.ACTORS_TOTAL, System.nanoTime() - profActors);
         if (diag) {
             int[] vp = new int[4];
@@ -799,6 +804,15 @@ public final class FarTrainRenderer {
                 continue;
             }
             if (liveCarriageExists(view) && smokeDistanceSqr < takeoverDistanceSqr) {
+                continue;
+            }
+            AABB smokeBounds = new AABB(view.position().x - smokeCached.model.radiusXZ - 2.0,
+                    view.position().y + smokeCached.model.minYOffset - 2.0,
+                    view.position().z - smokeCached.model.radiusXZ - 2.0,
+                    view.position().x + smokeCached.model.radiusXZ + 2.0,
+                    view.position().y + smokeCached.model.maxYOffset + 12.0,
+                    view.position().z + smokeCached.model.radiusXZ + 2.0);
+            if (clipFromWorld != null && !FarTrackCuller.isVisible(clipFromWorld, smokeBounds)) {
                 continue;
             }
             dhSmokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now)));
@@ -2063,8 +2077,12 @@ public final class FarTrainRenderer {
     }
 
     private static void renderFarActors(Minecraft mc, ClientLevel level, FarTrainSync snapshot,
+                                        List<VisibleCarriage> visible,
                                         Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos, long now,
-                                        double maxDistanceSqr, double takeoverDistanceSqr, boolean farPass) {
+                                        double maxDistanceSqr, Matrix4f clipFromWorld, boolean farPass) {
+        if (!VisualizationManager.supportsVisualization(level)) {
+            return;
+        }
         boolean renderedAny = false;
         MultiBufferSource.BufferSource source = mc.renderBuffers().bufferSource();
         // Actors bake their vertices with ContraptionMatrices.getViewProjection(),
@@ -2077,30 +2095,15 @@ public final class FarTrainRenderer {
         RenderSystem.getModelViewMatrix().identity();
         RenderSystem.getProjectionMatrix().set(projection);
         try {
-        for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
-            CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
-            CachedCarriage cached = CACHE.get(key);
-            if (cached == null) {
-                continue;
-            }
-            // Actors must share the depth buffer of the body VBO: FAR-owned
-            // carriages flush in the DH pass, NEAR-owned ones in the main pass.
-            boolean actorsNear = cached.readiness == READINESS_NEAR;
-            if (actorsNear == farPass) {
-                continue;
-            }
+        // The per-pass visible list has already been filtered by readiness,
+        // distance, live takeover and the view frustum. Using it here avoids
+        // rendering actors for off-screen or out-of-range carriages.
+        for (VisibleCarriage visibleEntry : visible) {
+            FarTrainSync.CarriageSnapshot view = visibleEntry.view();
+            CachedCarriage cached = visibleEntry.cached();
+            PoseSample pose = visibleEntry.pose();
             double distanceSqr = view.position().distanceToSqr(cameraPos);
-            if (distanceSqr > maxDistanceSqr) {
-                continue;
-            }
-            if (liveEntity(view) != null && distanceSqr < takeoverDistanceSqr) {
-                continue;
-            }
-            if (!VisualizationManager.supportsVisualization(level)) {
-                continue;
-            }
             try {
-                PoseSample pose = cached.pose.sample(now);
                 CarriageContraptionEntity carrier = cached.model.carrier;
                 carrier.validForRender = true;
                 carrier.firstPositionUpdate = false;
@@ -2198,7 +2201,7 @@ public final class FarTrainRenderer {
         }
         long profCoupling = System.nanoTime();
         boolean couplingsRendered = renderFarCouplings(level, snapshot, baseModelView, cameraPos,
-                source, now, maxDistanceSqr, takeoverDistanceSqr, farPass);
+                source, now, maxDistanceSqr, clipFromWorld, farPass);
         FarTrainProfiler.record(FarTrainProfiler.COUPLING, System.nanoTime() - profCoupling);
         if (renderedAny || couplingsRendered) {
             if (farPass) {
@@ -2236,7 +2239,7 @@ public final class FarTrainRenderer {
      */
     private static boolean renderFarCouplings(ClientLevel level, FarTrainSync snapshot, Matrix4f baseModelView,
                                               Vec3 cameraPos, MultiBufferSource.BufferSource source, long now,
-                                              double maxDistanceSqr, double takeoverDistanceSqr, boolean farPass) {
+                                              double maxDistanceSqr, Matrix4f clipFromWorld, boolean farPass) {
         Map<CarriageKey, VisibleCarriage> mine = new HashMap<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
@@ -2257,6 +2260,16 @@ public final class FarTrainRenderer {
             // live carriages whose body is still rendered natively. Both sides
             // use the same delayed pose as the custom body renderer, which is
             // already lag-matched to the native carriage interpolation.
+            AABB bounds = new AABB(view.position().x - cached.model.radiusXZ,
+                    view.position().y + cached.model.minYOffset,
+                    view.position().z - cached.model.radiusXZ,
+                    view.position().x + cached.model.radiusXZ,
+                    view.position().y + cached.model.maxYOffset,
+                    view.position().z + cached.model.radiusXZ);
+            if (clipFromWorld != null
+                    && !FarTrackCuller.isVisible(clipFromWorld, bounds.inflate(2.0, 3.0, 2.0))) {
+                continue;
+            }
             mine.put(key, new VisibleCarriage(view, cached, cached.pose.sample(now)));
         }
         if (mine.size() < 2) {
