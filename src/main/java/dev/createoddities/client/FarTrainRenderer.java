@@ -71,7 +71,7 @@ public final class FarTrainRenderer {
     }
     private static boolean loggedFailure;
     private static long lastDiagMs;
-    private static long lastActorsDiagMs;
+    private static final Map<CarriageKey, Long> ACTOR_DIAG_LAST = new HashMap<>();
     private static net.minecraft.resources.ResourceLocation activeDimension;
 
     private FarTrainRenderer() {
@@ -696,6 +696,7 @@ public final class FarTrainRenderer {
     private static final class CountingBufferSource implements MultiBufferSource {
         final MultiBufferSource delegate;
         int requests;
+        int vertices;
 
         CountingBufferSource(MultiBufferSource delegate) {
             this.delegate = delegate;
@@ -704,7 +705,39 @@ public final class FarTrainRenderer {
         @Override
         public VertexConsumer getBuffer(RenderType type) {
             requests++;
-            return delegate.getBuffer(type);
+            VertexConsumer consumer = delegate.getBuffer(type);
+            return new VertexConsumer() {
+                @Override
+                public VertexConsumer addVertex(float x, float y, float z) {
+                    vertices++;
+                    return consumer.addVertex(x, y, z);
+                }
+
+                @Override
+                public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+                    return consumer.setColor(red, green, blue, alpha);
+                }
+
+                @Override
+                public VertexConsumer setUv(float u, float v) {
+                    return consumer.setUv(u, v);
+                }
+
+                @Override
+                public VertexConsumer setUv1(int u, int v) {
+                    return consumer.setUv1(u, v);
+                }
+
+                @Override
+                public VertexConsumer setUv2(int u, int v) {
+                    return consumer.setUv2(u, v);
+                }
+
+                @Override
+                public VertexConsumer setNormal(float x, float y, float z) {
+                    return consumer.setNormal(x, y, z);
+                }
+            };
         }
     }
 
@@ -746,9 +779,11 @@ public final class FarTrainRenderer {
                 carrier.setXRot(pose.pitch);
                 carrier.setOldPosAndRot();
                 var renderer = mc.getEntityRenderDispatcher().getRenderer(carrier);
-                boolean diagActors = System.currentTimeMillis() - lastActorsDiagMs >= 1000L;
+                CarriageKey actorDiagKey = new CarriageKey(view.trainId(), view.carriageIndex());
+                long actorNow = System.currentTimeMillis();
+                boolean diagActors = actorNow - ACTOR_DIAG_LAST.getOrDefault(actorDiagKey, 0L) >= 1000L;
                 if (diagActors) {
-                    lastActorsDiagMs = System.currentTimeMillis();
+                    ACTOR_DIAG_LAST.put(actorDiagKey, actorNow);
                     int actorCount = 0;
                     int worldCount = 0;
                     int nonNullContext = 0;
@@ -796,8 +831,8 @@ public final class FarTrainRenderer {
                 carriageRenderer.render(carrier, 0.0F, 1.0F, actorPose, counting,
                         farLight(level, pose.position));
                 if (diagActors) {
-                    LOGGER.info("[FarTrainDiag][actors] AFTER train={} idx={} called=true bufferRequests={}",
-                            view.trainId(), view.carriageIndex(), counting.requests);
+                    LOGGER.info("[FarTrainDiag][actors] AFTER train={} idx={} called=true bufferRequests={} vertices={}",
+                            view.trainId(), view.carriageIndex(), counting.requests, counting.vertices);
                 }
                 renderedAny = true;
             } catch (Throwable throwable) {
