@@ -86,7 +86,6 @@ public final class FarTrainRenderer {
     private static final Map<UUID, Long> REAL_SMOKE_CANCEL_DIAG_LAST = new HashMap<>();
     private static long lastSmokeRenderDiagMs;
     private static volatile PendingFarSmoke pendingFarSmokeAfterDh;
-    private static volatile PendingFarSmoke pendingNearSmokeAfterLevel;
 
     private static final class PendingFarSmoke {
         final List<VisibleCarriage> visible;
@@ -553,47 +552,21 @@ public final class FarTrainRenderer {
     }
 
     public static void renderNear(RenderLevelStageEvent event) {
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
-            Minecraft mc = Minecraft.getInstance();
-            ClientLevel level = mc.level;
-            if (level == null || mc.player == null) {
-                return;
-            }
-            renderCommon(mc, level, new Matrix4f(event.getModelViewMatrix()), event.getProjectionMatrix(),
-                    event.getCamera().getPosition(), null, false);
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
             return;
         }
-        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
-            PendingFarSmoke pending = pendingNearSmokeAfterLevel;
-            pendingNearSmokeAfterLevel = null;
-            if (pending == null) {
-                return;
-            }
-            Minecraft mc = Minecraft.getInstance();
-            ClientLevel level = mc.level;
-            if (level == null || mc.player == null) {
-                return;
-            }
-            try {
-                // AFTER_LEVEL is the final world stage: every DH composite,
-                // translucent layer, particle and weather pass is complete.
-                // Drawing near-ready smoke here prevents later DH/main passes
-                // from overwriting it, while still using the main framebuffer.
-                renderFarSmoke(mc, level, pending.visible, new Matrix4f(event.getModelViewMatrix()),
-                        event.getProjectionMatrix(), event.getCamera().getPosition(), System.nanoTime(), false);
-            } catch (Throwable throwable) {
-                if (!loggedFailure) {
-                    loggedFailure = true;
-                    LOGGER.warn("Could not render near-pass far Railways smoke at AFTER_LEVEL: {}", throwable.toString());
-                }
-            }
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null || mc.player == null) {
+            return;
         }
+        renderCommon(mc, level, new Matrix4f(event.getModelViewMatrix()), event.getProjectionMatrix(),
+                event.getCamera().getPosition(), null, false);
     }
 
     private static void renderCommon(Minecraft mc, ClientLevel level, Matrix4f baseModelView,
                                      Matrix4f projection, Vec3 cameraPos, Matrix4f clipFromWorld,
                                      boolean farPass) {
-        pendingNearSmokeAfterLevel = null;
         if (!net.neoforged.fml.ModList.get().isLoaded("distanthorizons")
                 || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             releaseSuppressedVisuals();
@@ -767,17 +740,11 @@ public final class FarTrainRenderer {
         // cleanup path. This keeps medium-distance custom carriages and their
         // smoke on one rendering/compositing chain; native Railways smoke stays
         // active only before custom takeover.
-        List<VisibleCarriage> dhSmokeCarriages = new ArrayList<>();
+        List<VisibleCarriage> smokeCarriages = new ArrayList<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey smokeKey = new CarriageKey(view.trainId(), view.carriageIndex());
             CachedCarriage smokeCached = CACHE.get(smokeKey);
             if (smokeCached == null) {
-                continue;
-            }
-            // Near-owned carriages draw their smoke in the near main pass
-            // after their own body/track layers, so they must not also be
-            // submitted to the earlier DH FBO cleanup pass.
-            if (smokeCached.readiness == READINESS_NEAR) {
                 continue;
             }
             double smokeDistanceSqr = view.position().distanceToSqr(cameraPos);
@@ -787,14 +754,10 @@ public final class FarTrainRenderer {
             if (liveCarriageExists(view) && smokeDistanceSqr < takeoverDistanceSqr) {
                 continue;
             }
-            dhSmokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now)));
+            smokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now)));
         }
-        pendingFarSmokeAfterDh = dhSmokeCarriages.isEmpty() ? null : new PendingFarSmoke(dhSmokeCarriages,
+        pendingFarSmokeAfterDh = smokeCarriages.isEmpty() ? null : new PendingFarSmoke(smokeCarriages,
                 new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
-        if (!farPass && !visible.isEmpty()) {
-            pendingNearSmokeAfterLevel = new PendingFarSmoke(new ArrayList<>(visible),
-                    new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
-        }
     }
 
     public static void renderPendingFarSmokeAfterDh() {
@@ -1150,14 +1113,7 @@ public final class FarTrainRenderer {
                 b.origin.distanceToSqr(cameraPos), a.origin.distanceToSqr(cameraPos)));
         Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
         Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
-        // Near smoke runs on the final main pass after every DH/vanilla layer;
-        // use the simple position+uv+color shader there instead of the particle
-        // shader/lightmap path (which is proven in the DH FBO but produced no
-        // visible pixels in the near main pass). Far smoke keeps the particle
-        // shader in the DH cleanup FBO.
-        boolean nearColorShader = !farPass;
-        VertexFormat smokeFormat = nearColorShader ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.PARTICLE;
-        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, smokeFormat);
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
         for (FarSmokePuff puff : puffs) {
             float age = (float) (now - puff.birthNanos) / (float) puff.lifetimeNanos;
             age = Mth.clamp(age, 0.0F, 1.0F);
@@ -1175,13 +1131,13 @@ public final class FarTrainRenderer {
             float cy = (float) (center.y - cameraPos.y);
             float cz = (float) (center.z - cameraPos.z);
             addSmokeVertex(builder, cx - left.x * size - up.x * size, cy - left.y * size - up.y * size,
-                    cz - left.z * size - up.z * size, 0.0F, v1, alpha, light, nearColorShader);
+                    cz - left.z * size - up.z * size, 0.0F, v1, alpha, light);
             addSmokeVertex(builder, cx + left.x * size - up.x * size, cy + left.y * size - up.y * size,
-                    cz + left.z * size - up.z * size, 1.0F, v1, alpha, light, nearColorShader);
+                    cz + left.z * size - up.z * size, 1.0F, v1, alpha, light);
             addSmokeVertex(builder, cx + left.x * size + up.x * size, cy + left.y * size + up.y * size,
-                    cz + left.z * size + up.z * size, 1.0F, v0, alpha, light, nearColorShader);
+                    cz + left.z * size + up.z * size, 1.0F, v0, alpha, light);
             addSmokeVertex(builder, cx - left.x * size + up.x * size, cy - left.y * size + up.y * size,
-                    cz - left.z * size + up.z * size, 0.0F, v0, alpha, light, nearColorShader);
+                    cz - left.z * size + up.z * size, 0.0F, v0, alpha, light);
         }
         MeshData mesh = builder.build();
         if (mesh == null) {
@@ -1196,28 +1152,18 @@ public final class FarTrainRenderer {
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, vpBefore);
         int fboBefore = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        float savedFogStart = RenderSystem.getShaderFogStart();
-        float savedFogEnd = RenderSystem.getShaderFogEnd();
-        RenderSystem.setShaderFogStart(100000000.0F);
-        RenderSystem.setShaderFogEnd(200000000.0F);
-        // Use raw GL for smoke state: DH's helpers also use raw GL and do not
-        // update RenderSystem's cached blend/depth state. RenderSystem calls
-        // after applyNearTrackGlState() can therefore be silent no-ops.
-        GL11.glDisable(GL11.GL_CULL_FACE);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableCull();
+        RenderSystem.enableDepthTest();
         if (farPass) {
-            RenderSystem.enableDepthTest();
             DistantHorizonsTrackHook.applyDepthStateForDh();
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         } else {
             DistantHorizonsTrackHook.applyNearTrackGlState();
-            GL11.glEnable(GL11.GL_BLEND);
-            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-            // Near smoke is drawn after the opaque main-pass carriage and
-            // tracks; keep it above those layers (and before vanilla particles).
-            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
         }
-        GL11.glDepthMask(false);
+        RenderSystem.depthMask(false);
         // BufferUploader.drawWithShader() re-reads RenderSystem's cached
         // model-view/projection matrices and VertexBuffer.drawWithShader()
         // re-applies them, overwriting any uniforms set directly on the
@@ -1232,12 +1178,8 @@ public final class FarTrainRenderer {
         boolean drawn = false;
         int glAfter = -1;
         try {
-            if (farPass) {
-                lightTexture.turnOnLightLayer();
-                RenderSystem.setShader(GameRenderer::getParticleShader);
-            } else {
-                RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            }
+            lightTexture.turnOnLightLayer();
+            RenderSystem.setShader(GameRenderer::getParticleShader);
             RenderSystem.setShaderTexture(0, FAR_SMOKE_TEXTURE);
             shader = RenderSystem.getShader();
             if (shader != null) {
@@ -1303,34 +1245,22 @@ public final class FarTrainRenderer {
                         ndcX, ndcY, ndcZ, screenX, screenY);
             }
         } finally {
-            if (farPass) {
-                lightTexture.turnOffLightLayer();
-            }
+            lightTexture.turnOffLightLayer();
             RenderSystem.getModelViewMatrix().set(savedModelView);
             RenderSystem.getProjectionMatrix().set(savedProjection);
             if (shader != null) {
                 shader.clear();
             }
-            GL11.glDepthMask(true);
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glDisable(GL11.GL_BLEND);
-            GL11.glEnable(GL11.GL_CULL_FACE);
             RenderSystem.depthMask(true);
-            RenderSystem.enableDepthTest();
             RenderSystem.disableBlend();
             RenderSystem.enableCull();
-            RenderSystem.setShaderFogStart(savedFogStart);
-            RenderSystem.setShaderFogEnd(savedFogEnd);
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
     }
 
     private static void addSmokeVertex(BufferBuilder builder, float x, float y, float z,
-                                       float u, float v, float alpha, int light, boolean colorOnly) {
-        var vertex = builder.addVertex(x, y, z).setUv(u, v).setColor(1.0F, 1.0F, 1.0F, alpha);
-        if (!colorOnly) {
-            vertex.setLight(light);
-        }
+                                       float u, float v, float alpha, int light) {
+        builder.addVertex(x, y, z).setUv(u, v).setColor(1.0F, 1.0F, 1.0F, alpha).setLight(light);
     }
 
     private static void renderFarActors(Minecraft mc, ClientLevel level, FarTrainSync snapshot,
