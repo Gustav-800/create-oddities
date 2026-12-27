@@ -93,24 +93,6 @@ public final class FarTrainRenderer {
     // Reused per-frame collection buffers for smoke rendering (render thread only).
     private static final List<FarSmokePuff> NEAR_SMOKE_PUFFS = new ArrayList<>();
     private static final List<FarSmokePuff> FAR_SMOKE_PUFFS = new ArrayList<>();
-    private static volatile PendingFarSmoke pendingFarSmokeAfterDh;
-
-    private static final class PendingFarSmoke {
-        final List<VisibleCarriage> visible;
-        final Matrix4f modelView;
-        final Matrix4f projection;
-        final Vec3 camera;
-        final long now;
-
-        PendingFarSmoke(List<VisibleCarriage> visible, Matrix4f modelView, Matrix4f projection,
-                        Vec3 camera, long now) {
-            this.visible = visible;
-            this.modelView = modelView;
-            this.projection = projection;
-            this.camera = camera;
-            this.now = now;
-        }
-    }
     private static final ThreadLocal<Boolean> FORCING_DUMMY_ACTORS = ThreadLocal.withInitial(() -> false);
     private static final ThreadLocal<Boolean> IN_ACTOR_RENDERING = ThreadLocal.withInitial(() -> false);
     private static net.minecraft.resources.ResourceLocation activeDimension;
@@ -820,8 +802,25 @@ public final class FarTrainRenderer {
             }
             dhSmokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now)));
         }
-        pendingFarSmokeAfterDh = dhSmokeCarriages.isEmpty() ? null : new PendingFarSmoke(dhSmokeCarriages,
-                new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
+            // Draw far smoke now, inside the post-SSAO setup callback and BEFORE
+            // DH renders its own generic box groups (clouds, beacons, ...). DH
+            // clouds write depth; drawing in the cleanup callback (after them)
+            // let cloud geometry depth-clip the smoke into horizontal bands. The
+            // DH terrain depth is already present at this point, so reverse-Z
+            // occlusion against the horizon is still resolved by the shared
+            // depth buffer; translucent clouds composite over the smoke later.
+            if (!dhSmokeCarriages.isEmpty()) {
+                try {
+                    long profSmoke = System.nanoTime();
+                    renderFarSmoke(mc, level, dhSmokeCarriages, baseModelView, projection, cameraPos, now, true);
+                    FarTrainProfiler.record(FarTrainProfiler.SMOKE_FAR, System.nanoTime() - profSmoke);
+                } catch (Throwable throwable) {
+                    if (!loggedFailure) {
+                        loggedFailure = true;
+                        LOGGER.warn("Could not render far Railways smoke before DH clouds: {}", throwable.toString());
+                    }
+                }
+            }
         }
         if (!farPass && !visible.isEmpty()) {
             try {
@@ -833,30 +832,6 @@ public final class FarTrainRenderer {
                     loggedFailure = true;
                     LOGGER.warn("Could not render near main-pass Railways smoke: {}", throwable.toString());
                 }
-            }
-        }
-    }
-
-    public static void renderPendingFarSmokeAfterDh() {
-        PendingFarSmoke pending = pendingFarSmokeAfterDh;
-        pendingFarSmokeAfterDh = null;
-        if (pending == null) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        ClientLevel level = mc.level;
-        if (level == null || mc.player == null) {
-            return;
-        }
-        try {
-            long profSmoke = System.nanoTime();
-            renderFarSmoke(mc, level, pending.visible, pending.modelView, pending.projection,
-                    pending.camera, pending.now, true);
-            FarTrainProfiler.record(FarTrainProfiler.SMOKE_FAR, System.nanoTime() - profSmoke);
-        } catch (Throwable throwable) {
-            if (!loggedFailure) {
-                loggedFailure = true;
-                LOGGER.warn("Could not render deferred far Railways smoke after DH: {}", throwable.toString());
             }
         }
     }
@@ -1989,18 +1964,26 @@ public final class FarTrainRenderer {
             fboBefore = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
         }
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.enableDepthTest();
         if (farPass) {
-            DistantHorizonsTrackHook.applyDepthStateForDh();
+            // Inside DH's own pass its raw GL state and the GlStateManager cache
+            // are out of sync; force the exact state needed by the smoke draw.
+            GL11.glColorMask(true, true, true, true);
+            GL11.glDisable(GL11.GL_CULL_FACE);
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDepthFunc(GL11.GL_GEQUAL);
+            GL11.glDepthMask(false);
         } else {
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableCull();
+            RenderSystem.enableDepthTest();
             DistantHorizonsTrackHook.applyNearTrackGlState();
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
+            RenderSystem.depthMask(false);
         }
-        RenderSystem.depthMask(false);
         // BufferUploader.drawWithShader() re-reads RenderSystem's cached
         // model-view/projection matrices and VertexBuffer.drawWithShader()
         // re-applies them, overwriting any uniforms set directly on the
@@ -2079,7 +2062,7 @@ public final class FarTrainRenderer {
                 int[] vpAfter = new int[4];
                 GL11.glGetIntegerv(GL11.GL_VIEWPORT, vpAfter);
                 LOGGER.info("[FarTrainDiag][smoke] render pass={} visible={} puffs={} vertices={} drawn={} shader={} shaderNull={} texture={} textureOk={} glBefore={} glAfter={} fboBefore={} fboAfter={} viewportBefore=[{}] viewportAfter=[{}] depthFunc={} depthMask={} blend={} program={} window=[{},{}] ageRange=[{},{}] alphaRange=[{},{}] carriagePuffs={} clearestPuff[origin={},center={},dist={},age={},size={},alpha={},velocity={},frame={},rel=({},{},{}),clip=({},{},{},{}),ndc=({},{},{}),screen=({},{})]",
-                        farPass ? "far-after-dh" : "near", visible.size(), puffs.size(),
+                        farPass ? "far-before-clouds" : "near", visible.size(), puffs.size(),
                         totalVertices, drawn,
                         shader == null ? "null" : shader.getName(), shader == null,
                         FAR_SMOKE_TEXTURE, mc.getTextureManager().getTexture(FAR_SMOKE_TEXTURE) != null,
