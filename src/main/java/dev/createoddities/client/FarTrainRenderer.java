@@ -65,6 +65,7 @@ public final class FarTrainRenderer {
     private static final Map<CarriageKey, CachedCarriage> CACHE = new HashMap<>();
     private static final Map<UUID, CarriageContraptionEntity> SUPPRESSED_VISUALS = new HashMap<>();
     private static boolean loggedFailure;
+    private static long lastDiagMs;
     private static net.minecraft.resources.ResourceLocation activeDimension;
 
     private FarTrainRenderer() {
@@ -342,6 +343,11 @@ public final class FarTrainRenderer {
         }
 
         long now = System.nanoTime();
+        long diagNowMs = System.currentTimeMillis();
+        boolean diag = diagNowMs - lastDiagMs >= 1000L;
+        if (diag) {
+            lastDiagMs = diagNowMs;
+        }
         Set<CarriageKey> present = new HashSet<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
@@ -420,7 +426,20 @@ public final class FarTrainRenderer {
             if (farPass && clipFromWorld != null && !FarTrackCuller.isVisible(clipFromWorld, bounds)) {
                 continue;
             }
-            visible.add(new VisibleCarriage(view, cached, cached.pose.sample(now)));
+            PoseSample sampled = cached.pose.sample(now);
+            if (diag) {
+                CarriageContraptionEntity live = liveEntity(view);
+                Vec3 livePos = live == null ? null : live.position();
+                Vec3 delta = livePos == null ? null : sampled.position.subtract(livePos);
+                Vec3 targetDelta = livePos == null ? null : view.position().subtract(livePos);
+                LOGGER.info("[FarTrainDiag][client] pass={} train={} idx={} view.pos={} sample.pos={} live.pos={} sampleMinusLive={} targetMinusLive={} viewYaw={} sampleYaw={} liveYaw={} viewPitch={} samplePitch={} livePitch={} dist={} nearReady={} live={} camera={}",
+                        farPass ? "far" : "near", view.trainId(), view.carriageIndex(),
+                        view.position(), sampled.position, livePos, delta, targetDelta,
+                        view.yaw(), sampled.yaw, live == null ? null : live.yaw,
+                        view.pitch(), sampled.pitch, live == null ? null : live.pitch,
+                        Math.sqrt(distanceSqr), nearReady, live != null, cameraPos);
+            }
+            visible.add(new VisibleCarriage(view, cached, sampled));
         }
         for (VisibleCarriage render : visible) {
             FarTrainSync.CarriageSnapshot view = render.view();
