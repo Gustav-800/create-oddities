@@ -32,10 +32,14 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -79,12 +83,19 @@ public final class FarTrainRenderer {
     private static final class CarriageModel {
         final CarriageContraptionEntity carrier;
         final int bogeySpacing;
+        final double radiusXZ;
+        final double minYOffset;
+        final double maxYOffset;
         final List<Layer> layers = new ArrayList<>();
         final List<BogeyModel> bogeys = new ArrayList<>();
 
-        CarriageModel(CarriageContraptionEntity carrier, int bogeySpacing) {
+        CarriageModel(CarriageContraptionEntity carrier, int bogeySpacing,
+                      double radiusXZ, double minYOffset, double maxYOffset) {
             this.carrier = carrier;
             this.bogeySpacing = bogeySpacing;
+            this.radiusXZ = radiusXZ;
+            this.minYOffset = minYOffset;
+            this.maxYOffset = maxYOffset;
         }
 
         void close() {
@@ -134,6 +145,25 @@ public final class FarTrainRenderer {
         if (level == null || mc.player == null) {
             return;
         }
+        renderCommon(mc, level, baseModelView, projection, cameraPos, clipFromWorld, true);
+    }
+
+    public static void renderNear(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (level == null || mc.player == null) {
+            return;
+        }
+        renderCommon(mc, level, new Matrix4f(event.getModelViewMatrix()), event.getProjectionMatrix(),
+                event.getCamera().getPosition(), null, false);
+    }
+
+    private static void renderCommon(Minecraft mc, ClientLevel level, Matrix4f baseModelView,
+                                     Matrix4f projection, Vec3 cameraPos, Matrix4f clipFromWorld,
+                                     boolean farPass) {
         if (!net.neoforged.fml.ModList.get().isLoaded("distanthorizons")
                 || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             if (!CACHE.isEmpty()) {
@@ -156,9 +186,6 @@ public final class FarTrainRenderer {
         Set<CarriageKey> present = new HashSet<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
-            if (liveCarriageExists(view)) {
-                continue;
-            }
             present.add(key);
             CachedCarriage cached = CACHE.get(key);
             if (cached == null || cached.structureHash != view.structureHash()) {
@@ -179,7 +206,6 @@ public final class FarTrainRenderer {
                         LOGGER.warn("Could not build far carriage prototype model: {}", throwable.toString());
                     }
                     CACHE.remove(key);
-                    continue;
                 }
             }
         }
@@ -201,6 +227,8 @@ public final class FarTrainRenderer {
 
         double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
         double maxDistanceSqr = maxDistance * maxDistance;
+        double renderDistance = mc.options.getEffectiveRenderDistance() * 16.0;
+        double takeoverDistanceSqr = Math.pow(renderDistance * 0.70, 2);
         List<FarTrainSync.CarriageSnapshot> visible = new ArrayList<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
@@ -208,13 +236,24 @@ public final class FarTrainRenderer {
             if (cached == null) {
                 continue;
             }
-            if (view.position().distanceToSqr(cameraPos) > maxDistanceSqr) {
+            boolean nearReady = isNearReady(mc, level, view);
+            if (farPass == nearReady) {
                 continue;
             }
-            AABB bounds = new AABB(view.position().x - 6.0, view.position().y - 4.0,
-                    view.position().z - 6.0, view.position().x + 6.0,
-                    view.position().y + 6.0, view.position().z + 6.0);
-            if (clipFromWorld != null && !FarTrackCuller.isVisible(clipFromWorld, bounds)) {
+            double distanceSqr = view.position().distanceToSqr(cameraPos);
+            if (distanceSqr > maxDistanceSqr) {
+                continue;
+            }
+            if (liveCarriageExists(view) && distanceSqr < takeoverDistanceSqr) {
+                continue;
+            }
+            AABB bounds = new AABB(view.position().x - cached.model.radiusXZ,
+                    view.position().y + cached.model.minYOffset,
+                    view.position().z - cached.model.radiusXZ,
+                    view.position().x + cached.model.radiusXZ,
+                    view.position().y + cached.model.maxYOffset,
+                    view.position().z + cached.model.radiusXZ);
+            if (farPass && clipFromWorld != null && !FarTrackCuller.isVisible(clipFromWorld, bounds)) {
                 continue;
             }
             visible.add(view);
@@ -231,7 +270,7 @@ public final class FarTrainRenderer {
                     (float) (view.position().z - cameraPos.z));
             modelView.mul(localTransform.last().pose());
             for (Layer layer : cached.model.layers) {
-                drawLayer(mc, layer, modelView, projection);
+                drawLayer(mc, layer, modelView, projection, farPass);
             }
             for (BogeyModel bogey : cached.model.bogeys) {
                 PoseStack bogeyPose = new PoseStack();
@@ -244,10 +283,21 @@ public final class FarTrainRenderer {
                         (float) (view.position().z - cameraPos.z));
                 bogeyView.mul(bogeyPose.last().pose());
                 for (Layer layer : bogey.layers) {
-                    drawLayer(mc, layer, bogeyView, projection);
+                    drawLayer(mc, layer, bogeyView, projection, farPass);
                 }
             }
         }
+    }
+
+    private static boolean isNearReady(Minecraft mc, ClientLevel level, FarTrainSync.CarriageSnapshot view) {
+        BlockPos pos = BlockPos.containing(view.position());
+        ChunkPos chunk = new ChunkPos(pos);
+        if (level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) {
+            return false;
+        }
+        int y = Mth.clamp((int) Math.floor(view.position().y),
+                level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
+        return mc.levelRenderer.isSectionCompiled(new BlockPos(chunk.getMinBlockX(), y, chunk.getMinBlockZ()));
     }
 
     private static PoseStack localTransform(CarriageContraptionEntity carrier,
@@ -261,12 +311,17 @@ public final class FarTrainRenderer {
         return poseStack;
     }
 
-    private static void drawLayer(Minecraft mc, Layer layer, Matrix4f modelView, Matrix4f projection) {
+    private static void drawLayer(Minecraft mc, Layer layer, Matrix4f modelView, Matrix4f projection,
+                                  boolean farPass) {
         RenderType type = layer.type;
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
         type.setupRenderState();
-        DistantHorizonsTrackHook.applyDepthStateForDh();
+        if (farPass) {
+            DistantHorizonsTrackHook.applyDepthStateForDh();
+        } else {
+            DistantHorizonsTrackHook.applyNearTrackGlState();
+        }
         ShaderInstance shader = RenderSystem.getShader();
         if (shader == null) {
             type.clearRenderState();
@@ -309,7 +364,17 @@ public final class FarTrainRenderer {
         }
         CarriageContraptionEntity carrier = CarriageContraptionEntity.create(level, carriageContraption);
         carriageContraption.entity = carrier;
-        CarriageModel model = new CarriageModel(carrier, view.bogeySpacing());
+        double radiusXZ = 12.0;
+        double minYOffset = -6.0;
+        double maxYOffset = 8.0;
+        if (generic.bounds != null) {
+            radiusXZ = Math.max(radiusXZ, Math.max(Math.abs(generic.bounds.minX), Math.abs(generic.bounds.maxX)));
+            radiusXZ = Math.max(radiusXZ, Math.max(Math.abs(generic.bounds.minZ), Math.abs(generic.bounds.maxZ)));
+            radiusXZ += 4.0;
+            minYOffset = Math.min(-4.0, generic.bounds.minY - 2.0);
+            maxYOffset = Math.max(6.0, generic.bounds.maxY + 2.0);
+        }
+        CarriageModel model = new CarriageModel(carrier, view.bogeySpacing(), radiusXZ, minYOffset, maxYOffset);
         ClientContraption clientContraption = generic.getOrCreateClientContraptionLazy();
         var renderWorld = clientContraption.getRenderLevel();
         PoseStack poseStack = new PoseStack();
@@ -382,9 +447,9 @@ public final class FarTrainRenderer {
             try {
                 CaptureSource capture = new CaptureSource();
                 PoseStack poseStack = new PoseStack();
-                CarriageContraptionEntityRenderer.translateBogey(poseStack, bogey,
-                        view.bogeySpacing(), model.carrier.getViewYRot(1.0F),
-                        model.carrier.getViewXRot(1.0F), 1.0F);
+                // The bogey VBO is stored in carriage-local coordinates. Its
+                // position/rotation is applied at draw time, exactly like the
+                // real CarriageContraptionEntityRenderer does.
                 bogey.getStyle().render(bogey.getSize(), 0.0F, poseStack, capture,
                         LightTexture.FULL_SKY, OverlayTexture.NO_OVERLAY, 1.0F,
                         bogey.bogeyData, bogey.isUpsideDown());

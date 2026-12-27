@@ -100,6 +100,7 @@ public final class OdditiesClientEvents {
     public static void renderTrackGraphCurves(RenderLevelStageEvent event) {
         TrackGraphCurveRenderer.render(event);
         TrackGraphStraightRenderer.render(event);
+        FarTrainRenderer.renderNear(event);
     }
 
     @SubscribeEvent
