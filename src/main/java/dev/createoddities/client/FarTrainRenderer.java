@@ -519,7 +519,7 @@ public final class FarTrainRenderer {
     }
 
     public static void renderNear(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
