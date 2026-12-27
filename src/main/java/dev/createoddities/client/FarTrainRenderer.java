@@ -2,6 +2,8 @@ package dev.createoddities.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
@@ -29,6 +31,7 @@ import net.createmod.catnip.render.SuperByteBuffer;
 import net.createmod.catnip.animation.AnimationTickHolder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -37,11 +40,14 @@ import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -99,6 +105,7 @@ public final class FarTrainRenderer {
         int readiness;
         long readinessCheckedNanos;
         final Map<BlockPos, Long> farSmokeTickNanos = new HashMap<>();
+        final List<FarSmokePuff> farSmokePuffs = new ArrayList<>();
 
         CachedCarriage(int structureHash, CarriageModel model, PoseState pose) {
             this.structureHash = structureHash;
@@ -693,6 +700,14 @@ public final class FarTrainRenderer {
         }
         renderFarActors(mc, level, snapshot, baseModelView, projection, cameraPos, now,
                 maxDistanceSqr, takeoverDistanceSqr, farPass);
+        try {
+            renderFarSmoke(mc, level, visible, baseModelView, projection, cameraPos, now, farPass);
+        } catch (Throwable throwable) {
+            if (!loggedFailure) {
+                loggedFailure = true;
+                LOGGER.warn("Could not render far Railways smoke: {}", throwable.toString());
+            }
+        }
     }
 
     public static boolean isForcingDummyActors() {
@@ -827,12 +842,70 @@ public final class FarTrainRenderer {
      * carriage chimney and TemporaryData.moveParticles() keeps push particles
      * attached to the moving chimney.
      */
-    private static void tickFarRailwaysSmoke(CachedCarriage cached, ClientLevel level) {
+    private static final long FAR_SMOKE_EMIT_INTERVAL_NANOS = 180_000_000L;
+    private static final long FAR_SMOKE_LIFETIME_NANOS = 5_000_000_000L;
+    private static final int FAR_SMOKE_MAX_PUFFS = 32;
+    private static final ResourceLocation FAR_SMOKE_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/mediumpuff.png");
+
+    private static final class FarSmokePuff {
+        final Vec3 origin;
+        final Vec3 velocity;
+        final long birthNanos;
+        final long lifetimeNanos;
+        final float startSize;
+        final float endSize;
+        final float seed;
+        final float alpha;
+
+        FarSmokePuff(Vec3 origin, Vec3 velocity, long birthNanos, long lifetimeNanos,
+                     float startSize, float endSize, float seed, float alpha) {
+            this.origin = origin;
+            this.velocity = velocity;
+            this.birthNanos = birthNanos;
+            this.lifetimeNanos = lifetimeNanos;
+            this.startSize = startSize;
+            this.endSize = endSize;
+            this.seed = seed;
+            this.alpha = alpha;
+        }
+    }
+
+    private static Vec3 railwaysSmokeSpawnOffset(BlockState state) {
+        try {
+            var field = state.getBlock().getClass().getField("emissionParams");
+            Object params = field.get(state.getBlock());
+            var method = params.getClass().getMethod("particleSpawnOffset");
+            Object offset = method.invoke(params);
+            if (offset instanceof Vec3 vec) {
+                return vec;
+            }
+        } catch (Throwable ignored) {
+        }
+        return new Vec3(0.0, 1.0, 0.0);
+    }
+
+    /**
+     * The far carriage is a client-only dummy and its Railways smoke stack is
+     * not driven by the world particle engine. Keep an independent list of
+     * camera-facing puffs using Railways' mediumpuff texture, so distance
+     * particle culling (vanilla/Sodium/other mods) cannot remove the far
+     * chimney smoke. Emission follows the delayed far pose and inherits a
+     * small part of the train's per-tick motion.
+     */
+    private static void updateFarRailwaysSmoke(CachedCarriage cached, ClientLevel level,
+                                                PoseSample pose, Vec3 motion, long now) {
         var contraption = cached.model.carrier.getContraption();
         if (contraption == null) {
             return;
         }
-        long now = System.nanoTime();
+        Iterator<FarSmokePuff> iterator = cached.farSmokePuffs.iterator();
+        while (iterator.hasNext()) {
+            FarSmokePuff puff = iterator.next();
+            if (now - puff.birthNanos >= puff.lifetimeNanos) {
+                iterator.remove();
+            }
+        }
         for (var actorEntry : contraption.getActors()) {
             var state = actorEntry.getLeft().state();
             var behaviour = com.simibubi.create.api.behaviour.movement.MovementBehaviour.REGISTRY.get(state);
@@ -840,24 +913,121 @@ public final class FarTrainRenderer {
                 continue;
             }
             var context = actorEntry.getRight();
-            if (context == null) {
+            if (context == null || context.position == null) {
                 continue;
             }
             BlockPos localPos = actorEntry.getLeft().pos();
             Long last = cached.farSmokeTickNanos.get(localPos);
-            if (last != null && now - last < FAR_SMOKE_TICK_NANOS) {
+            if (last != null && now - last < FAR_SMOKE_EMIT_INTERVAL_NANOS) {
                 continue;
             }
             cached.farSmokeTickNanos.put(localPos, now);
             try {
-                behaviour.tick(context);
+                Vec3 spawn = context.position.subtract(0.5, 0.0, 0.5)
+                        .add(railwaysSmokeSpawnOffset(state));
+                var random = level.getRandom();
+                Vec3 velocity = new Vec3(
+                        motion.x * 2.4 + (random.nextDouble() - 0.5) * 0.10,
+                        0.62 + random.nextDouble() * 0.30,
+                        motion.z * 2.4 + (random.nextDouble() - 0.5) * 0.10);
+                if (cached.farSmokePuffs.size() >= FAR_SMOKE_MAX_PUFFS) {
+                    cached.farSmokePuffs.remove(0);
+                }
+                cached.farSmokePuffs.add(new FarSmokePuff(spawn, velocity, now, FAR_SMOKE_LIFETIME_NANOS,
+                        0.50F, 2.30F, random.nextFloat() * 6.2831855F, 0.78F));
             } catch (Throwable throwable) {
                 if (!loggedFailure) {
                     loggedFailure = true;
-                    LOGGER.warn("Could not tick far Railways smoke stack {}: {}", state, throwable.toString());
+                    LOGGER.warn("Could not emit far Railways smoke for {}: {}", state, throwable.toString());
                 }
             }
         }
+    }
+
+    private static void renderFarSmoke(Minecraft mc, ClientLevel level, List<VisibleCarriage> visible,
+                                       Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos,
+                                       long now, boolean farPass) {
+        List<FarSmokePuff> puffs = new ArrayList<>();
+        for (VisibleCarriage render : visible) {
+            for (FarSmokePuff puff : render.cached().farSmokePuffs) {
+                if (now - puff.birthNanos < puff.lifetimeNanos) {
+                    puffs.add(puff);
+                }
+            }
+        }
+        if (puffs.isEmpty()) {
+            return;
+        }
+        puffs.sort((a, b) -> Double.compare(
+                b.origin.distanceToSqr(cameraPos), a.origin.distanceToSqr(cameraPos)));
+        Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
+        Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+        for (FarSmokePuff puff : puffs) {
+            float age = (float) (now - puff.birthNanos) / (float) puff.lifetimeNanos;
+            age = Mth.clamp(age, 0.0F, 1.0F);
+            float size = Mth.lerp(age, puff.startSize, puff.endSize) * 0.5F;
+            float alpha = puff.alpha * (1.0F - age) * (1.0F - age);
+            float frame = Mth.clamp((int) (age * 6.0F), 0, 5);
+            float v0 = frame / 6.0F;
+            float v1 = (frame + 1.0F) / 6.0F;
+            double time = (now - puff.birthNanos) * 1.0E-9;
+            Vec3 center = puff.origin.add(puff.velocity.scale(time));
+            Vec3 bob = new Vec3(left.x, left.y, left.z).scale(Math.sin(puff.seed + time * 0.7) * 0.08);
+            center = center.add(bob);
+            int light = farLight(level, center);
+            float cx = (float) (center.x - cameraPos.x);
+            float cy = (float) (center.y - cameraPos.y);
+            float cz = (float) (center.z - cameraPos.z);
+            addSmokeVertex(builder, cx - left.x * size - up.x * size, cy - left.y * size - up.y * size,
+                    cz - left.z * size - up.z * size, 0.0F, v1, alpha, light);
+            addSmokeVertex(builder, cx + left.x * size - up.x * size, cy + left.y * size - up.y * size,
+                    cz + left.z * size - up.z * size, 1.0F, v1, alpha, light);
+            addSmokeVertex(builder, cx + left.x * size + up.x * size, cy + left.y * size + up.y * size,
+                    cz + left.z * size + up.z * size, 1.0F, v0, alpha, light);
+            addSmokeVertex(builder, cx - left.x * size + up.x * size, cy - left.y * size + up.y * size,
+                    cz - left.z * size + up.z * size, 0.0F, v0, alpha, light);
+        }
+        MeshData mesh = builder.build();
+        if (mesh == null) {
+            return;
+        }
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableCull();
+        RenderSystem.enableDepthTest();
+        if (farPass) {
+            DistantHorizonsTrackHook.applyDepthStateForDh();
+        } else {
+            DistantHorizonsTrackHook.applyNearTrackGlState();
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+        }
+        RenderSystem.depthMask(false);
+        RenderSystem.setShader(GameRenderer::getParticleShader);
+        RenderSystem.setShaderTexture(0, FAR_SMOKE_TEXTURE);
+        ShaderInstance shader = RenderSystem.getShader();
+        try {
+            if (shader != null) {
+                shader.setDefaultUniforms(VertexFormat.Mode.QUADS, baseModelView, projection, mc.getWindow());
+                shader.apply();
+                BufferUploader.drawWithShader(mesh);
+            }
+        } finally {
+            if (shader != null) {
+                shader.clear();
+            }
+            RenderSystem.depthMask(true);
+            RenderSystem.disableBlend();
+            RenderSystem.enableCull();
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+    }
+
+    private static void addSmokeVertex(BufferBuilder builder, float x, float y, float z,
+                                       float u, float v, float alpha, int light) {
+        builder.addVertex(x, y, z).setUv(u, v).setColor(1.0F, 1.0F, 1.0F, alpha).setLight(light);
     }
 
     private static void renderFarActors(Minecraft mc, ClientLevel level, FarTrainSync snapshot,
@@ -916,7 +1086,7 @@ public final class FarTrainRenderer {
                 Vec3 previousPosition = cached.pose.sample(now - 50_000_000L).position;
                 Vec3 motion = pose.position.subtract(previousPosition);
                 refreshActorContexts(carrier, level, motion, false);
-                tickFarRailwaysSmoke(cached, level);
+                updateFarRailwaysSmoke(cached, level, pose, motion, now);
                 var renderer = mc.getEntityRenderDispatcher().getRenderer(carrier);
                 CarriageKey actorDiagKey = new CarriageKey(view.trainId(), view.carriageIndex());
                 long actorNow = System.currentTimeMillis();
