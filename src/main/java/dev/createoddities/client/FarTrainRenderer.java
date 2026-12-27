@@ -2126,7 +2126,23 @@ public final class FarTrainRenderer {
                 source, now, maxDistanceSqr, takeoverDistanceSqr, farPass);
         FarTrainProfiler.record(FarTrainProfiler.COUPLING, System.nanoTime() - profCoupling);
         if (renderedAny || couplingsRendered) {
-            source.endBatch();
+            if (farPass) {
+                // Couplings (and the far actors flushed through the same
+                // BufferSource) use RenderType.solid()/vanilla shaders which
+                // sample the lightmap at the vertices' UV2 light coordinates.
+                // Inside the DH generic pass the vanilla lightmap is not
+                // bound, so .light(...) on the SuperByteBuffer had no effect.
+                // Bind it for the far flush and restore it afterwards.
+                LightTexture lightTexture = mc.gameRenderer.lightTexture();
+                lightTexture.turnOnLightLayer();
+                try {
+                    source.endBatch();
+                } finally {
+                    lightTexture.turnOffLightLayer();
+                }
+            } else {
+                source.endBatch();
+            }
         }
         } finally {
             RenderSystem.getModelViewMatrix().set(savedModelView);
