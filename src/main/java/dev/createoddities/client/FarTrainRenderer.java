@@ -688,9 +688,8 @@ public final class FarTrainRenderer {
                 }
             }
         }
-        if (!farPass) {
-            renderFarActors(mc, level, snapshot, baseModelView, cameraPos, now, maxDistanceSqr, takeoverDistanceSqr);
-        }
+        renderFarActors(mc, level, snapshot, baseModelView, projection, cameraPos, now,
+                maxDistanceSqr, takeoverDistanceSqr, farPass);
     }
 
     private static final class CountingBufferSource implements MultiBufferSource {
@@ -742,21 +741,30 @@ public final class FarTrainRenderer {
     }
 
     private static void renderFarActors(Minecraft mc, ClientLevel level, FarTrainSync snapshot,
-                                        Matrix4f baseModelView, Vec3 cameraPos, long now,
-                                        double maxDistanceSqr, double takeoverDistanceSqr) {
+                                        Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos, long now,
+                                        double maxDistanceSqr, double takeoverDistanceSqr, boolean farPass) {
         boolean renderedAny = false;
         MultiBufferSource.BufferSource source = mc.renderBuffers().bufferSource();
         // Actors bake their vertices with ContraptionMatrices.getViewProjection(),
         // which already contains the camera-relative pose. BufferSource.endBatch
         // would otherwise apply RenderSystem's world model-view a second time and
-        // move the actors off-screen. Flush with identity model-view, then restore.
+        // move the actors off-screen. Flush with identity model-view and the same
+        // projection/depth buffer as the carriage body, then restore.
         Matrix4f savedModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
+        Matrix4f savedProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
         RenderSystem.getModelViewMatrix().identity();
+        RenderSystem.getProjectionMatrix().set(projection);
         try {
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
             CachedCarriage cached = CACHE.get(key);
             if (cached == null) {
+                continue;
+            }
+            // Actors must share the depth buffer of the body VBO: FAR-owned
+            // carriages flush in the DH pass, NEAR-owned ones in the main pass.
+            boolean actorsNear = cached.readiness == READINESS_NEAR;
+            if (actorsNear == farPass) {
                 continue;
             }
             double distanceSqr = view.position().distanceToSqr(cameraPos);
@@ -815,11 +823,11 @@ public final class FarTrainRenderer {
                             }
                         }
                     }
-                    LOGGER.info("[FarTrainDiag][actors] BEFORE train={} idx={} contraption={} actors={} contexts={} withWorld={} valid={} first={} removed={} renderer={} farPass=false dist={} detail={}",
+                    LOGGER.info("[FarTrainDiag][actors] BEFORE train={} idx={} contraption={} actors={} contexts={} withWorld={} valid={} first={} removed={} renderer={} farPass={} dist={} detail={}",
                             view.trainId(), view.carriageIndex(), carrier.getContraption() != null,
                             actorCount, nonNullContext, worldCount, carrier.validForRender,
                             carrier.firstPositionUpdate, carrier.isRemoved(),
-                            renderer == null ? "null" : renderer.getClass().getName(), Math.sqrt(distanceSqr), actorDetail);
+                            renderer == null ? "null" : renderer.getClass().getName(), farPass, Math.sqrt(distanceSqr), actorDetail);
                 }
                 if (!(renderer instanceof CarriageContraptionEntityRenderer carriageRenderer)) {
                     if (diagActors) {
@@ -855,6 +863,7 @@ public final class FarTrainRenderer {
         }
         } finally {
             RenderSystem.getModelViewMatrix().set(savedModelView);
+            RenderSystem.getProjectionMatrix().set(savedProjection);
         }
     }
 
