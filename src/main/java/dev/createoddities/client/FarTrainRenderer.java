@@ -773,7 +773,10 @@ public final class FarTrainRenderer {
                 if (context.contraption == null) {
                     context.contraption = contraption;
                 }
-                if (tickOnce) {
+                if (tickOnce && !(behaviour instanceof com.simibubi.create.content.contraptions.behaviour.CampfireMovementBehaviour)) {
+                    // CampfireMovementBehaviour.tick emits always-visible smoke
+                    // particles; the dummy is only a render holder and must not
+                    // emit particles at the far pose.
                     behaviour.tick(context);
                 }
             } catch (Throwable throwable) {
