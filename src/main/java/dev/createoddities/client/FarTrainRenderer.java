@@ -86,6 +86,7 @@ public final class FarTrainRenderer {
     private static final Map<UUID, Long> REAL_SMOKE_CANCEL_DIAG_LAST = new HashMap<>();
     private static long lastSmokeRenderDiagMs;
     private static volatile PendingFarSmoke pendingFarSmokeAfterDh;
+    private static volatile PendingFarSmoke pendingNearSmokeAfterWeather;
 
     private static final class PendingFarSmoke {
         final List<VisibleCarriage> visible;
@@ -552,7 +553,25 @@ public final class FarTrainRenderer {
     }
 
     public static void renderNear(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
+            Minecraft mc = Minecraft.getInstance();
+            ClientLevel level = mc.level;
+            if (level == null || mc.player == null) {
+                return;
+            }
+            renderCommon(mc, level, new Matrix4f(event.getModelViewMatrix()), event.getProjectionMatrix(),
+                    event.getCamera().getPosition(), null, false);
+            return;
+        }
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            renderPendingNearSmokeAfterWeather(event);
+        }
+    }
+
+    private static void renderPendingNearSmokeAfterWeather(RenderLevelStageEvent event) {
+        PendingFarSmoke pending = pendingNearSmokeAfterWeather;
+        pendingNearSmokeAfterWeather = null;
+        if (pending == null) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -560,8 +579,20 @@ public final class FarTrainRenderer {
         if (level == null || mc.player == null) {
             return;
         }
-        renderCommon(mc, level, new Matrix4f(event.getModelViewMatrix()), event.getProjectionMatrix(),
-                event.getCamera().getPosition(), null, false);
+        try {
+            // Draw in the final main framebuffer AFTER DH's final composite.
+            // Drawing at AFTER_TRIPWIRE_BLOCKS put smoke into the intermediate
+            // DH framebuffer (FBO 2); an alpha quad without depth writes was
+            // then overwritten by the later DH composite, while the opaque
+            // carriage body survived because it had depth.
+            renderFarSmoke(mc, level, pending.visible, new Matrix4f(event.getModelViewMatrix()),
+                    event.getProjectionMatrix(), event.getCamera().getPosition(), System.nanoTime(), false);
+        } catch (Throwable throwable) {
+            if (!loggedFailure) {
+                loggedFailure = true;
+                LOGGER.warn("Could not render near-pass far Railways smoke after weather: {}", throwable.toString());
+            }
+        }
     }
 
     private static void renderCommon(Minecraft mc, ClientLevel level, Matrix4f baseModelView,
@@ -742,14 +773,11 @@ public final class FarTrainRenderer {
             pendingFarSmokeAfterDh = new PendingFarSmoke(new ArrayList<>(visible),
                     new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
         } else {
-            try {
-                renderFarSmoke(mc, level, visible, baseModelView, projection, cameraPos, now, false);
-            } catch (Throwable throwable) {
-                if (!loggedFailure) {
-                    loggedFailure = true;
-                    LOGGER.warn("Could not render far Railways smoke: {}", throwable.toString());
-                }
-            }
+            // The near custom carriage is also rendered at AFTER_TRIPWIRE on
+            // the DH intermediate FBO. Translucent smoke must wait until the
+            // final main framebuffer after DH composite (AFTER_WEATHER).
+            pendingNearSmokeAfterWeather = new PendingFarSmoke(new ArrayList<>(visible),
+                    new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
         }
     }
 
