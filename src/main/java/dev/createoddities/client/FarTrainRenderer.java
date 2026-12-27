@@ -693,6 +693,21 @@ public final class FarTrainRenderer {
         }
     }
 
+    private static final class CountingBufferSource implements MultiBufferSource {
+        final MultiBufferSource delegate;
+        int requests;
+
+        CountingBufferSource(MultiBufferSource delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public VertexConsumer getBuffer(RenderType type) {
+            requests++;
+            return delegate.getBuffer(type);
+        }
+    }
+
     private static void renderFarActors(Minecraft mc, ClientLevel level, FarTrainSync snapshot,
                                         Matrix4f baseModelView, Vec3 cameraPos, long now,
                                         double maxDistanceSqr, double takeoverDistanceSqr) {
@@ -737,6 +752,7 @@ public final class FarTrainRenderer {
                     int actorCount = 0;
                     int worldCount = 0;
                     int nonNullContext = 0;
+                    StringBuilder actorDetail = new StringBuilder();
                     if (carrier.getContraption() != null) {
                         for (var entry : carrier.getContraption().getActors()) {
                             actorCount++;
@@ -745,14 +761,22 @@ public final class FarTrainRenderer {
                                 if (entry.getRight().world != null) {
                                     worldCount++;
                                 }
+                                var behaviour = com.simibubi.create.api.behaviour.movement.MovementBehaviour.REGISTRY.get(entry.getLeft().state());
+                                actorDetail.append("[state=").append(entry.getLeft().state().getBlock())
+                                        .append(",behaviour=").append(behaviour == null ? "null" : behaviour.getClass().getSimpleName())
+                                        .append(",world=").append(entry.getRight().world != null)
+                                        .append(",pos=").append(entry.getRight().position)
+                                        .append(",blockEntity=").append(entry.getRight().blockEntityData != null)
+                                        .append(",hidden=").append(carrier.getContraption().isHiddenInPortal(entry.getLeft().pos()))
+                                        .append("]");
                             }
                         }
                     }
-                    LOGGER.info("[FarTrainDiag][actors] BEFORE train={} idx={} contraption={} actors={} contexts={} withWorld={} valid={} first={} removed={} renderer={} farPass=false dist={}",
+                    LOGGER.info("[FarTrainDiag][actors] BEFORE train={} idx={} contraption={} actors={} contexts={} withWorld={} valid={} first={} removed={} renderer={} farPass=false dist={} detail={}",
                             view.trainId(), view.carriageIndex(), carrier.getContraption() != null,
                             actorCount, nonNullContext, worldCount, carrier.validForRender,
                             carrier.firstPositionUpdate, carrier.isRemoved(),
-                            renderer == null ? "null" : renderer.getClass().getName(), Math.sqrt(distanceSqr));
+                            renderer == null ? "null" : renderer.getClass().getName(), Math.sqrt(distanceSqr), actorDetail);
                 }
                 if (!(renderer instanceof CarriageContraptionEntityRenderer carriageRenderer)) {
                     if (diagActors) {
@@ -767,11 +791,12 @@ public final class FarTrainRenderer {
                         (float) (pose.position.y - cameraPos.y),
                         (float) (pose.position.z - cameraPos.z));
                 actorPose.mulPose(viewMatrix);
-                carriageRenderer.render(carrier, 0.0F, 1.0F, actorPose, source,
+                CountingBufferSource counting = new CountingBufferSource(source);
+                carriageRenderer.render(carrier, 0.0F, 1.0F, actorPose, counting,
                         farLight(level, pose.position));
                 if (diagActors) {
-                    LOGGER.info("[FarTrainDiag][actors] AFTER train={} idx={} called=true",
-                            view.trainId(), view.carriageIndex());
+                    LOGGER.info("[FarTrainDiag][actors] AFTER train={} idx={} called=true bufferRequests={}",
+                            view.trainId(), view.carriageIndex(), counting.requests);
                 }
                 renderedAny = true;
             } catch (Throwable throwable) {
