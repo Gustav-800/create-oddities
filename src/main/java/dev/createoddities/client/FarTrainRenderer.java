@@ -310,9 +310,13 @@ public final class FarTrainRenderer {
             if (entity == null) {
                 continue;
             }
-            boolean nearReady = isNearReady(Minecraft.getInstance(), level, view);
+            CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
             double distanceSqr = view.position().distanceToSqr(cameraPos);
-            if (!farPass && nearReady && distanceSqr >= takeoverDistanceSqr && distanceSqr <= maxDistanceSqr) {
+            // The far model owns the carriage in both Near and Far render
+            // passes once it is inside the takeover distance. Keep the native
+            // entity hidden for the whole frame; do not wait for nearReady or
+            // only suppress during the near pass.
+            if (CACHE.containsKey(key) && distanceSqr >= takeoverDistanceSqr && distanceSqr <= maxDistanceSqr) {
                 wanted.add(entity.getUUID());
             }
         }
@@ -453,9 +457,7 @@ public final class FarTrainRenderer {
         double maxDistanceSqr = maxDistance * maxDistance;
         double renderDistance = mc.options.getEffectiveRenderDistance() * 16.0;
         double takeoverDistanceSqr = Math.pow(renderDistance * 0.85, 2);
-        if (!farPass) {
-            updateLiveSuppression(level, snapshot, cameraPos, maxDistanceSqr, takeoverDistanceSqr, false);
-        }
+        updateLiveSuppression(level, snapshot, cameraPos, maxDistanceSqr, takeoverDistanceSqr, farPass);
         List<VisibleCarriage> visible = new ArrayList<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
@@ -485,16 +487,8 @@ public final class FarTrainRenderer {
             }
             PoseSample sampled = cached.pose.sample(now);
             CarriageContraptionEntity live = liveEntity(view);
-            if (live != null) {
-                // The real carriage is synced/interpolated by Create's normal
-                // entity pipeline. Use that exact rendered pose while it exists
-                // so our model does not lead the native entity on screen.
-                float partialTicks = AnimationTickHolder.getPartialTicks();
-                sampled = new PoseSample(live.getPosition(partialTicks),
-                        -live.getViewYRot(partialTicks), live.getViewXRot(partialTicks));
-            }
             if (diag) {
-                Vec3 livePos = live == null ? null : live.getPosition(AnimationTickHolder.getPartialTicks());
+                Vec3 livePos = live == null ? null : live.position();
                 Vec3 delta = livePos == null ? null : sampled.position.subtract(livePos);
                 Vec3 targetDelta = livePos == null ? null : view.position().subtract(livePos);
                 LOGGER.info("[FarTrainDiag][client] pass={} train={} idx={} view.pos={} sample.pos={} live.pos={} sampleMinusLive={} targetMinusLive={} viewYaw={} sampleYaw={} liveYaw={} viewPitch={} samplePitch={} livePitch={} dist={} nearReady={} live={} camera={}",
