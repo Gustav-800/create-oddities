@@ -28,7 +28,7 @@ import java.util.UUID;
  * computed anchors and complete contraption NBT to nearby clients.
  */
 public final class FarTrainServerSync {
-    private static final double RANGE = 1024.0;
+    private static final double RANGE = 4096.0;
     private static final long STRUCTURE_REFRESH_TICKS = 20L;
     private static final Map<StructureKey, CachedStructure> STRUCTURES = new HashMap<>();
     private static long serverTicks;

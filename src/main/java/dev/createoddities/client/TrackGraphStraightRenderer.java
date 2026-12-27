@@ -378,6 +378,7 @@ public final class TrackGraphStraightRenderer {
         if (!versionChanged && !dimensionChanged) {
             return;
         }
+        boolean settleAfterBuild = createoddities$cachedVersion == Integer.MIN_VALUE || dimensionChanged;
         createoddities$closeCachedMeshes();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
@@ -454,6 +455,14 @@ public final class TrackGraphStraightRenderer {
         createoddities$longBlocksByChunk = longBlocksByChunk;
         createoddities$chainSourcesByChunk = chainSourcesByChunk;
         TrackLightingEvents.clearStraight();
+        if (settleAfterBuild) {
+            for (ChunkPos chunk : chainSourcesByChunk.keySet()) {
+                TrackLightingEvents.requestChunkLoadRebuild(chunk);
+            }
+            for (ChunkPos chunk : longBlocksByChunk.keySet()) {
+                TrackLightingEvents.requestChunkLoadRebuild(chunk);
+            }
+        }
     }
 
     /**

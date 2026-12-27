@@ -378,6 +378,7 @@ public final class TrackGraphCurveRenderer {
         if (!versionChanged && !dimensionChanged) {
             return;
         }
+        boolean settleAfterBuild = createoddities$cachedVersion == Integer.MIN_VALUE || dimensionChanged;
         createoddities$closeCachedCurves();
         createoddities$cachedVersion = version;
         createoddities$cachedDimension = level.dimension();
@@ -396,6 +397,11 @@ public final class TrackGraphCurveRenderer {
         createoddities$cachedCurves = curves;
         createoddities$curveSourcesByChunk = curveSourcesByChunk;
         TrackLightingEvents.clearCurve();
+        if (settleAfterBuild) {
+            for (ChunkPos chunk : curveSourcesByChunk.keySet()) {
+                TrackLightingEvents.requestChunkLoadRebuild(chunk);
+            }
+        }
     }
 
     /**

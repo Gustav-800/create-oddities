@@ -104,6 +104,13 @@ public final class FarTrainRenderer {
         if (level == null || mc.player == null) {
             return;
         }
+        if (!net.neoforged.fml.ModList.get().isLoaded("distanthorizons")
+                || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+            if (!CACHE.isEmpty()) {
+                clear();
+            }
+            return;
+        }
         FarTrainSync snapshot = FarTrainState.current();
         if (snapshot == null || !snapshot.dimension().equals(level.dimension().location())) {
             if (!CACHE.isEmpty()) {
@@ -162,7 +169,8 @@ public final class FarTrainRenderer {
             return;
         }
 
-        double maxDistanceSqr = 1024.0 * 1024.0;
+        double maxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
+        double maxDistanceSqr = maxDistance * maxDistance;
         List<FarTrainSync.CarriageSnapshot> visible = new ArrayList<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
@@ -256,6 +264,7 @@ public final class FarTrainRenderer {
             return null;
         }
         CarriageContraptionEntity carrier = CarriageContraptionEntity.create(level, carriageContraption);
+        carriageContraption.entity = carrier;
         CarriageModel model = new CarriageModel(carrier);
         ClientContraption clientContraption = generic.getOrCreateClientContraptionLazy();
         var renderWorld = clientContraption.getRenderLevel();
