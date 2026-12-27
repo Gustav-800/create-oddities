@@ -2175,7 +2175,12 @@ public final class FarTrainRenderer {
             PoseSample pose = entry.pose();
             for (BogeyModel bogey : entry.cached().model.bogeys) {
                 bogey.applyAngles(now);
-                bogey.bogey.updateCouplingAnchor(pose.position, pose.pitch, pose.yaw,
+                // OrientedContraptionEntity.getViewYRot() returns -yaw while
+                // getViewXRot() returns pitch; CarriageCouplingRenderer feeds
+                // those view angles into updateCouplingAnchor. Feeding the raw
+                // pose.yaw here mirrors the carriage sideways and makes the
+                // coupler anchors rotate away from the carriage ends.
+                bogey.bogey.updateCouplingAnchor(pose.position, pose.pitch, -pose.yaw,
                         entry.view().bogeySpacing(), 1.0F, bogey.index == 0);
             }
         }
