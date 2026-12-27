@@ -1150,7 +1150,14 @@ public final class FarTrainRenderer {
                 b.origin.distanceToSqr(cameraPos), a.origin.distanceToSqr(cameraPos)));
         Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
         Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
-        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
+        // Near smoke runs on the final main pass after every DH/vanilla layer;
+        // use the simple position+uv+color shader there instead of the particle
+        // shader/lightmap path (which is proven in the DH FBO but produced no
+        // visible pixels in the near main pass). Far smoke keeps the particle
+        // shader in the DH cleanup FBO.
+        boolean nearColorShader = !farPass;
+        VertexFormat smokeFormat = nearColorShader ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.PARTICLE;
+        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, smokeFormat);
         for (FarSmokePuff puff : puffs) {
             float age = (float) (now - puff.birthNanos) / (float) puff.lifetimeNanos;
             age = Mth.clamp(age, 0.0F, 1.0F);
@@ -1168,13 +1175,13 @@ public final class FarTrainRenderer {
             float cy = (float) (center.y - cameraPos.y);
             float cz = (float) (center.z - cameraPos.z);
             addSmokeVertex(builder, cx - left.x * size - up.x * size, cy - left.y * size - up.y * size,
-                    cz - left.z * size - up.z * size, 0.0F, v1, alpha, light);
+                    cz - left.z * size - up.z * size, 0.0F, v1, alpha, light, nearColorShader);
             addSmokeVertex(builder, cx + left.x * size - up.x * size, cy + left.y * size - up.y * size,
-                    cz + left.z * size - up.z * size, 1.0F, v1, alpha, light);
+                    cz + left.z * size - up.z * size, 1.0F, v1, alpha, light, nearColorShader);
             addSmokeVertex(builder, cx + left.x * size + up.x * size, cy + left.y * size + up.y * size,
-                    cz + left.z * size + up.z * size, 1.0F, v0, alpha, light);
+                    cz + left.z * size + up.z * size, 1.0F, v0, alpha, light, nearColorShader);
             addSmokeVertex(builder, cx - left.x * size + up.x * size, cy - left.y * size + up.y * size,
-                    cz - left.z * size + up.z * size, 0.0F, v0, alpha, light);
+                    cz - left.z * size + up.z * size, 0.0F, v0, alpha, light, nearColorShader);
         }
         MeshData mesh = builder.build();
         if (mesh == null) {
@@ -1225,8 +1232,12 @@ public final class FarTrainRenderer {
         boolean drawn = false;
         int glAfter = -1;
         try {
-            lightTexture.turnOnLightLayer();
-            RenderSystem.setShader(GameRenderer::getParticleShader);
+            if (farPass) {
+                lightTexture.turnOnLightLayer();
+                RenderSystem.setShader(GameRenderer::getParticleShader);
+            } else {
+                RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+            }
             RenderSystem.setShaderTexture(0, FAR_SMOKE_TEXTURE);
             shader = RenderSystem.getShader();
             if (shader != null) {
@@ -1292,7 +1303,9 @@ public final class FarTrainRenderer {
                         ndcX, ndcY, ndcZ, screenX, screenY);
             }
         } finally {
-            lightTexture.turnOffLightLayer();
+            if (farPass) {
+                lightTexture.turnOffLightLayer();
+            }
             RenderSystem.getModelViewMatrix().set(savedModelView);
             RenderSystem.getProjectionMatrix().set(savedProjection);
             if (shader != null) {
@@ -1313,8 +1326,11 @@ public final class FarTrainRenderer {
     }
 
     private static void addSmokeVertex(BufferBuilder builder, float x, float y, float z,
-                                       float u, float v, float alpha, int light) {
-        builder.addVertex(x, y, z).setUv(u, v).setColor(1.0F, 1.0F, 1.0F, alpha).setLight(light);
+                                       float u, float v, float alpha, int light, boolean colorOnly) {
+        var vertex = builder.addVertex(x, y, z).setUv(u, v).setColor(1.0F, 1.0F, 1.0F, alpha);
+        if (!colorOnly) {
+            vertex.setLight(light);
+        }
     }
 
     private static void renderFarActors(Minecraft mc, ClientLevel level, FarTrainSync snapshot,
