@@ -1148,13 +1148,20 @@ public final class FarTrainRenderer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
-        RenderSystem.enableDepthTest();
         if (farPass) {
+            RenderSystem.enableDepthTest();
             DistantHorizonsTrackHook.applyDepthStateForDh();
         } else {
             DistantHorizonsTrackHook.applyNearTrackGlState();
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
+            // The near custom carriage is drawn in the main pass while DH can
+            // leave a depth layout at these pixels that rejects the smoke quad
+            // (the far DH FBO uses the inverse depth convention). Smoke from
+            // the far dummy is drawn after the opaque custom body and before
+            // vanilla particles, so render its translucent quads without a
+            // depth test instead of leaving medium-distance carriages smokeless.
+            RenderSystem.disableDepthTest();
         }
         RenderSystem.depthMask(false);
         // BufferUploader.drawWithShader() re-reads RenderSystem's cached
@@ -1245,6 +1252,7 @@ public final class FarTrainRenderer {
                 shader.clear();
             }
             RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
             RenderSystem.disableBlend();
             RenderSystem.enableCull();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
