@@ -846,9 +846,9 @@ public final class FarTrainRenderer {
      * carriage chimney and TemporaryData.moveParticles() keeps push particles
      * attached to the moving chimney.
      */
-    private static final long FAR_SMOKE_EMIT_INTERVAL_NANOS = 180_000_000L;
-    private static final long FAR_SMOKE_LIFETIME_NANOS = 5_000_000_000L;
-    private static final int FAR_SMOKE_MAX_PUFFS = 32;
+    private static final long FAR_SMOKE_EMIT_INTERVAL_NANOS = 130_000_000L;
+    private static final long FAR_SMOKE_LIFETIME_NANOS = 6_500_000_000L;
+    private static final int FAR_SMOKE_MAX_PUFFS = 56;
     private static final ResourceLocation FAR_SMOKE_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/mediumpuff.png");
 
@@ -954,17 +954,22 @@ public final class FarTrainRenderer {
                 cached.farSmokeTickNanos.put(localPos, now);
                 try {
                     offset = railwaysSmokeSpawnOffset(state);
-                    spawn = context.position.subtract(0.5, 0.0, 0.5).add(offset);
+                    // Match the native SmokeStackBlockEntity.animateTick spawn:
+                    // its height offset puts the smoke at the chimney top, not at
+                    // the block's supporting face. The long stack needs about
+                    // half a block more clearance than the push-particle origin.
+                    spawn = context.position.subtract(0.5, 0.0, 0.5).add(offset)
+                            .add(0.0, 0.60, 0.0);
                     var random = level.getRandom();
                     Vec3 velocity = new Vec3(
-                            motion.x * 2.4 + (random.nextDouble() - 0.5) * 0.10,
-                            0.62 + random.nextDouble() * 0.30,
-                            motion.z * 2.4 + (random.nextDouble() - 0.5) * 0.10);
+                            motion.x * 2.4 + (random.nextDouble() - 0.5) * 0.22,
+                            1.00 + random.nextDouble() * 0.45,
+                            motion.z * 2.4 + (random.nextDouble() - 0.5) * 0.22);
                     if (cached.farSmokePuffs.size() >= FAR_SMOKE_MAX_PUFFS) {
                         cached.farSmokePuffs.remove(0);
                     }
                     cached.farSmokePuffs.add(new FarSmokePuff(spawn, velocity, now, FAR_SMOKE_LIFETIME_NANOS,
-                            0.50F, 2.30F, random.nextFloat() * 6.2831855F, 0.78F));
+                            1.30F, 4.40F, random.nextFloat() * 6.2831855F, 0.90F));
                     emittedThisFrame++;
                 } catch (Throwable throwable) {
                     error = throwable.toString();
@@ -1044,8 +1049,8 @@ public final class FarTrainRenderer {
         for (FarSmokePuff puff : puffs) {
             float age = (float) (now - puff.birthNanos) / (float) puff.lifetimeNanos;
             age = Mth.clamp(age, 0.0F, 1.0F);
-            float size = Mth.lerp(age, puff.startSize, puff.endSize) * 0.5F;
-            float alpha = puff.alpha * (1.0F - age) * (1.0F - age);
+            float size = Mth.lerp((float) Math.sqrt(age), puff.startSize, puff.endSize) * 0.5F;
+            float alpha = puff.alpha * (1.0F - age * age);
             float frame = Mth.clamp((int) (age * 6.0F), 0, 5);
             float v0 = frame / 6.0F;
             float v1 = (frame + 1.0F) / 6.0F;
@@ -1102,19 +1107,37 @@ public final class FarTrainRenderer {
             }
             glAfter = GL11.glGetError();
             if (smokeDiag) {
-                FarSmokePuff first = puffs.get(0);
+                FarSmokePuff diagPuff = puffs.get(0);
+                float diagAlpha = -1.0F;
+                float minAlpha = Float.MAX_VALUE;
+                float maxAlpha = 0.0F;
+                float minAge = 1.0F;
+                float maxAge = 0.0F;
+                for (FarSmokePuff candidate : puffs) {
+                    float ca = Math.min(1.0F, Math.max(0.0F, (float) (now - candidate.birthNanos) / (float) candidate.lifetimeNanos));
+                    float a = candidate.alpha * (1.0F - ca * ca);
+                    minAlpha = Math.min(minAlpha, a);
+                    maxAlpha = Math.max(maxAlpha, a);
+                    minAge = Math.min(minAge, ca);
+                    maxAge = Math.max(maxAge, ca);
+                    if (a > diagAlpha) {
+                        diagAlpha = a;
+                        diagPuff = candidate;
+                    }
+                }
+                FarSmokePuff first = diagPuff;
                 float age = (float) (now - first.birthNanos) / (float) first.lifetimeNanos;
-                float size = Mth.lerp(age, first.startSize, first.endSize) * 0.5F;
-                float alpha = first.alpha * (1.0F - Math.min(1.0F, Math.max(0.0F, age)))
-                        * (1.0F - Math.min(1.0F, Math.max(0.0F, age)));
+                age = Math.min(1.0F, Math.max(0.0F, age));
+                float size = Mth.lerp((float) Math.sqrt(age), first.startSize, first.endSize) * 0.5F;
+                float alpha = first.alpha * (1.0F - age * age);
                 double time = (now - first.birthNanos) * 1.0E-9;
                 Vec3 firstCenter = first.origin.add(first.velocity.scale(time));
-                LOGGER.info("[FarTrainDiag][smoke] render pass={} visible={} puffs={} vertices={} drawn={} shader={} shaderNull={} texture={} textureOk={} glBefore={} glAfter={} carriagePuffs={} firstPuff[origin={},center={},dist={},age={},size={},alpha={},velocity={},frame={}]",
+                LOGGER.info("[FarTrainDiag][smoke] render pass={} visible={} puffs={} vertices={} drawn={} shader={} shaderNull={} texture={} textureOk={} glBefore={} glAfter={} ageRange=[{},{}] alphaRange=[{},{}] carriagePuffs={} clearestPuff[origin={},center={},dist={},age={},size={},alpha={},velocity={},frame={}]",
                         farPass ? "far" : "near", visible.size(), puffs.size(),
                         mesh.drawState().vertexCount(), drawn,
                         shader == null ? "null" : shader.getName(), shader == null,
                         FAR_SMOKE_TEXTURE, mc.getTextureManager().getTexture(FAR_SMOKE_TEXTURE) != null,
-                        glBefore, glAfter, carriagePuffs, first.origin, firstCenter,
+                        glBefore, glAfter, minAge, maxAge, minAlpha, maxAlpha, carriagePuffs, first.origin, firstCenter,
                         firstCenter.distanceTo(cameraPos), age, size, alpha, first.velocity, (int) (Math.min(1.0F, Math.max(0.0F, age)) * 6.0F));
             }
         } finally {
