@@ -12,7 +12,9 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.seibel.distanthorizons.api.DhApi;
 import com.simibubi.create.AllBogeyStyles;
+import com.simibubi.create.AllPartialModels;
 import com.simibubi.create.CreateClient;
+import com.simibubi.create.content.trains.bogey.AbstractBogeyBlock;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.simibubi.create.content.contraptions.render.ClientContraption;
 import com.simibubi.create.content.contraptions.render.ContraptionEntityRenderer;
@@ -27,6 +29,7 @@ import com.simibubi.create.content.trains.entity.Train;
 import dev.createoddities.network.FarTrainState;
 import dev.createoddities.network.FarTrainSync;
 import dev.engine_room.flywheel.api.visualization.VisualizationManager;
+import net.createmod.catnip.render.CachedBuffers;
 import net.createmod.catnip.render.SuperByteBuffer;
 import net.createmod.catnip.animation.AnimationTickHolder;
 import net.minecraft.client.Minecraft;
@@ -41,6 +44,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
@@ -330,7 +334,9 @@ public final class FarTrainRenderer {
         }
 
         void rebuildWheelLayersIfNeeded(ClientLevel level, FarTrainSync.CarriageSnapshot view, int light) {
+            long profStart = System.nanoTime();
             if (Math.abs(Mth.wrapDegrees(currentWheelAngle - bakedWheelAngle)) < 0.05F) {
+                FarTrainProfiler.record(FarTrainProfiler.WHEEL_CHECK, System.nanoTime() - profStart);
                 return;
             }
             try {
@@ -352,6 +358,7 @@ public final class FarTrainRenderer {
                     LOGGER.warn("Could not rebuild far carriage bogey wheel layers: {}", throwable.toString());
                 }
             }
+            FarTrainProfiler.record(FarTrainProfiler.WHEEL_REBUILD, System.nanoTime() - profStart);
         }
     }
 
@@ -549,7 +556,9 @@ public final class FarTrainRenderer {
         if (level == null || mc.player == null) {
             return;
         }
+        long profStart = System.nanoTime();
         renderCommon(mc, level, baseModelView, projection, cameraPos, clipFromWorld, true);
+        FarTrainProfiler.record(FarTrainProfiler.FAR_TOTAL, System.nanoTime() - profStart);
     }
 
     public static void renderNear(RenderLevelStageEvent event) {
@@ -561,8 +570,10 @@ public final class FarTrainRenderer {
         if (level == null || mc.player == null) {
             return;
         }
+        long profStart = System.nanoTime();
         renderCommon(mc, level, new Matrix4f(event.getModelViewMatrix()), event.getProjectionMatrix(),
                 event.getCamera().getPosition(), null, false);
+        FarTrainProfiler.record(FarTrainProfiler.NEAR_TOTAL, System.nanoTime() - profStart);
     }
 
     private static void renderCommon(Minecraft mc, ClientLevel level, Matrix4f baseModelView,
@@ -591,6 +602,7 @@ public final class FarTrainRenderer {
         if (diag) {
             lastDiagMs = diagNowMs;
         }
+        long profSnapshot = System.nanoTime();
         Set<CarriageKey> present = new HashSet<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
@@ -630,6 +642,7 @@ public final class FarTrainRenderer {
                 cached.readinessCheckedNanos = now;
             }
         }
+        FarTrainProfiler.record(FarTrainProfiler.SNAPSHOT, System.nanoTime() - profSnapshot);
         if (!present.isEmpty()) {
             Iterator<Map.Entry<CarriageKey, CachedCarriage>> iterator = CACHE.entrySet().iterator();
             while (iterator.hasNext()) {
@@ -650,7 +663,10 @@ public final class FarTrainRenderer {
         double maxDistanceSqr = maxDistance * maxDistance;
         double renderDistance = mc.options.getEffectiveRenderDistance() * 16.0;
         double takeoverDistanceSqr = Math.pow(renderDistance * 0.85, 2);
+        long profSuppression = System.nanoTime();
         updateLiveSuppression(level, snapshot, cameraPos, maxDistanceSqr, takeoverDistanceSqr, farPass);
+        FarTrainProfiler.record(FarTrainProfiler.SUPPRESSION, System.nanoTime() - profSuppression);
+        long profSelect = System.nanoTime();
         List<VisibleCarriage> visible = new ArrayList<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
@@ -693,6 +709,8 @@ public final class FarTrainRenderer {
             }
             visible.add(new VisibleCarriage(view, cached, sampled));
         }
+        FarTrainProfiler.record(FarTrainProfiler.SELECT, System.nanoTime() - profSelect);
+        long profVisible = System.nanoTime();
         for (VisibleCarriage render : visible) {
             FarTrainSync.CarriageSnapshot view = render.view();
             CachedCarriage cached = render.cached();
@@ -703,10 +721,13 @@ public final class FarTrainRenderer {
                     (float) (pose.position.y - cameraPos.y),
                     (float) (pose.position.z - cameraPos.z));
             modelView.mul(localTransform.last().pose());
+            long profBody = System.nanoTime();
             for (Layer layer : cached.model.layers) {
                 drawLayer(mc, layer, modelView, projection, farPass);
             }
+            FarTrainProfiler.record(FarTrainProfiler.BODY_DRAW, System.nanoTime() - profBody);
             int bogeyLight = farLight(level, view.position());
+            long profBogey = System.nanoTime();
             for (BogeyModel bogey : cached.model.bogeys) {
                 bogey.applyAngles(now);
                 bogey.rebuildWheelLayersIfNeeded(level, view, bogeyLight);
@@ -723,9 +744,13 @@ public final class FarTrainRenderer {
                     drawLayer(mc, layer, bogeyView, projection, farPass);
                 }
             }
+            FarTrainProfiler.record(FarTrainProfiler.BOGEY_LOOP, System.nanoTime() - profBogey);
         }
+        FarTrainProfiler.record(FarTrainProfiler.VISIBLE_LOOP, System.nanoTime() - profVisible);
+        long profActors = System.nanoTime();
         renderFarActors(mc, level, snapshot, baseModelView, projection, cameraPos, now,
                 maxDistanceSqr, takeoverDistanceSqr, farPass);
+        FarTrainProfiler.record(FarTrainProfiler.ACTORS_TOTAL, System.nanoTime() - profActors);
         if (diag) {
             int[] vp = new int[4];
             GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
@@ -767,7 +792,9 @@ public final class FarTrainRenderer {
                 new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
         if (!farPass && !visible.isEmpty()) {
             try {
+                long profSmoke = System.nanoTime();
                 renderNearSmokeExplicit(mc, level, visible, baseModelView, projection, cameraPos, now);
+                FarTrainProfiler.record(FarTrainProfiler.SMOKE_NEAR, System.nanoTime() - profSmoke);
             } catch (Throwable throwable) {
                 if (!loggedFailure) {
                     loggedFailure = true;
@@ -789,8 +816,10 @@ public final class FarTrainRenderer {
             return;
         }
         try {
+            long profSmoke = System.nanoTime();
             renderFarSmoke(mc, level, pending.visible, pending.modelView, pending.projection,
                     pending.camera, pending.now, true);
+            FarTrainProfiler.record(FarTrainProfiler.SMOKE_FAR, System.nanoTime() - profSmoke);
         } catch (Throwable throwable) {
             if (!loggedFailure) {
                 loggedFailure = true;
@@ -2013,9 +2042,13 @@ public final class FarTrainRenderer {
                 carrier.setOldPosAndRot();
                 Vec3 previousPosition = cached.pose.sample(now - 50_000_000L).position;
                 Vec3 motion = pose.position.subtract(previousPosition);
+                long profContext = System.nanoTime();
                 refreshActorContexts(carrier, level, motion, false);
+                FarTrainProfiler.record(FarTrainProfiler.ACTOR_CONTEXT, System.nanoTime() - profContext);
                 CarriageKey actorDiagKey = new CarriageKey(view.trainId(), view.carriageIndex());
+                long profTick = System.nanoTime();
                 updateFarRailwaysSmoke(cached, level, pose, motion, now, actorDiagKey);
+                FarTrainProfiler.record(FarTrainProfiler.SMOKE_TICK, System.nanoTime() - profTick);
                 var renderer = mc.getEntityRenderDispatcher().getRenderer(carrier);
                 long actorNow = System.currentTimeMillis();
                 boolean diagActors = actorNow - ACTOR_DIAG_LAST.getOrDefault(actorDiagKey, 0L) >= 1000L;
@@ -2066,12 +2099,14 @@ public final class FarTrainRenderer {
                 actorPose.mulPose(viewMatrix);
                 CountingBufferSource counting = new CountingBufferSource(source);
                 FORCING_DUMMY_ACTORS.set(true);
+                long profRender = System.nanoTime();
                 try {
                     carriageRenderer.render(carrier, 0.0F, 1.0F, actorPose, counting,
                             farLight(level, pose.position));
                 } finally {
                     FORCING_DUMMY_ACTORS.set(false);
                     IN_ACTOR_RENDERING.set(false);
+                    FarTrainProfiler.record(FarTrainProfiler.ACTOR_RENDER, System.nanoTime() - profRender);
                 }
                 if (diagActors) {
                     LOGGER.info("[FarTrainDiag][actors] AFTER train={} idx={} called=true bufferRequests={} vertices={}",
@@ -2086,13 +2121,162 @@ public final class FarTrainRenderer {
                 }
             }
         }
-        if (renderedAny) {
+        long profCoupling = System.nanoTime();
+        boolean couplingsRendered = renderFarCouplings(level, snapshot, baseModelView, cameraPos,
+                source, now, maxDistanceSqr, takeoverDistanceSqr, farPass);
+        FarTrainProfiler.record(FarTrainProfiler.COUPLING, System.nanoTime() - profCoupling);
+        if (renderedAny || couplingsRendered) {
             source.endBatch();
         }
         } finally {
             RenderSystem.getModelViewMatrix().set(savedModelView);
             RenderSystem.getProjectionMatrix().set(savedProjection);
         }
+    }
+
+    /**
+     * Create's native CarriageCouplingRenderer only draws couplings whose anchor is
+     * within 64 blocks of the camera, and it reads live carriage entities that are
+     * outside tracking range once the far renderer takes over. Draw the couplings
+     * for our delayed-pose carriages here instead, reusing Create's coupling head
+     * and cable models. Called while renderFarActors has RenderSystem's model-view
+     * identity and projection set to this pass, so vertices baked from
+     * baseModelView are not transformed twice.
+     */
+    private static boolean renderFarCouplings(ClientLevel level, FarTrainSync snapshot, Matrix4f baseModelView,
+                                              Vec3 cameraPos, MultiBufferSource.BufferSource source, long now,
+                                              double maxDistanceSqr, double takeoverDistanceSqr, boolean farPass) {
+        Map<CarriageKey, VisibleCarriage> mine = new HashMap<>();
+        for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
+            CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
+            CachedCarriage cached = CACHE.get(key);
+            if (cached == null) {
+                continue;
+            }
+            boolean actorsNear = cached.readiness == READINESS_NEAR;
+            if (actorsNear == farPass) {
+                continue;
+            }
+            double distanceSqr = view.position().distanceToSqr(cameraPos);
+            if (distanceSqr > maxDistanceSqr) {
+                continue;
+            }
+            if (liveEntity(view) != null && distanceSqr < takeoverDistanceSqr) {
+                continue;
+            }
+            mine.put(key, new VisibleCarriage(view, cached, cached.pose.sample(now)));
+        }
+        if (mine.size() < 2) {
+            return false;
+        }
+        // Refresh coupling anchors from the same delayed pose used to draw the
+        // carriages, including carriages that were only included in this pass.
+        for (VisibleCarriage entry : mine.values()) {
+            PoseSample pose = entry.pose();
+            for (BogeyModel bogey : entry.cached().model.bogeys) {
+                bogey.applyAngles(now);
+                bogey.bogey.updateCouplingAnchor(pose.position, pose.pitch, pose.yaw,
+                        entry.view().bogeySpacing(), 1.0F, bogey.index == 0);
+            }
+        }
+        PoseStack ms = new PoseStack();
+        ms.mulPose(baseModelView);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        VertexConsumer vertexConsumer = null;
+        boolean rendered = false;
+        float margin = 3.0F / 16.0F;
+        for (VisibleCarriage entry : mine.values()) {
+            FarTrainSync.CarriageSnapshot view = entry.view();
+            VisibleCarriage next = mine.get(new CarriageKey(view.trainId(), view.carriageIndex() + 1));
+            if (next == null) {
+                continue;
+            }
+            List<BogeyModel> firstBogeys = entry.cached().model.bogeys;
+            List<BogeyModel> secondBogeys = next.cached().model.bogeys;
+            if (firstBogeys.isEmpty() || secondBogeys.isEmpty()) {
+                continue;
+            }
+            CarriageBogey bogey1 = firstBogeys.get(firstBogeys.size() - 1).bogey;
+            CarriageBogey bogey2 = secondBogeys.get(0).bogey;
+            Vec3 anchor = bogey1.couplingAnchors.getSecond();
+            Vec3 anchor2 = bogey2.couplingAnchors.getFirst();
+            if (anchor == null || anchor2 == null) {
+                continue;
+            }
+            // Create's own renderer still draws this coupling when the anchor is
+            // within 64 blocks of the camera and the live entity is present.
+            if (anchor.closerThan(cameraPos, 64.0) && liveEntity(view) != null) {
+                continue;
+            }
+            double diffX = anchor2.x - anchor.x;
+            double diffY = anchor2.y - anchor.y;
+            double diffZ = anchor2.z - anchor.z;
+            float yRot = (float) (Math.atan2(diffZ, diffX) * 180.0 / Math.PI) + 90.0F;
+            float xRot = (float) (Math.atan2(diffY, Math.sqrt(diffX * diffX + diffZ * diffZ))
+                    * 180.0 / Math.PI);
+            double offsetZ1 = 0.0;
+            double offsetZ2 = 0.0;
+            Object type1 = railwaysField(bogey1, bogey1.getClass(), "type");
+            if (type1 instanceof AbstractBogeyBlock<?> block1) {
+                offsetZ1 = block1.getConnectorAnchorOffset(bogey1.isUpsideDown()).z;
+            }
+            Object type2 = railwaysField(bogey2, bogey2.getClass(), "type");
+            if (type2 instanceof AbstractBogeyBlock<?> block2) {
+                offsetZ2 = block2.getConnectorAnchorOffset(bogey2.isUpsideDown()).z;
+            }
+            double anchorDistance = anchor2.distanceTo(anchor);
+            double couplingDistance;
+            Train train = CreateClient.RAILWAYS.trains.get(view.trainId());
+            if (train != null && view.carriageIndex() < train.carriageSpacing.size()) {
+                couplingDistance = train.carriageSpacing.get(view.carriageIndex())
+                        - 2.0 * margin - offsetZ1 - offsetZ2;
+            } else {
+                couplingDistance = anchorDistance - 2.0 * margin;
+            }
+            int couplingSegments = (int) Math.round(couplingDistance * 4.0);
+            if (couplingSegments < 1) {
+                couplingSegments = 1;
+            }
+            double stretch = ((anchorDistance - 2.0 * margin) * 4.0) / couplingSegments;
+            if (!(stretch >= 0.05)) {
+                stretch = 0.05;
+            }
+            int light = farLight(level, entry.pose().position);
+            int light2 = farLight(level, next.pose().position);
+            if (vertexConsumer == null) {
+                vertexConsumer = source.getBuffer(RenderType.solid());
+            }
+            ms.pushPose();
+            ms.pushPose();
+            ms.translate(anchor.x - cameraPos.x, anchor.y - cameraPos.y, anchor.z - cameraPos.z);
+            CachedBuffers.partial(AllPartialModels.TRAIN_COUPLING_HEAD, air)
+                    .rotateYDegrees(-yRot)
+                    .rotateXDegrees(xRot)
+                    .light(light)
+                    .renderInto(ms, vertexConsumer);
+            for (int j = 0; j < couplingSegments; j++) {
+                CachedBuffers.partial(AllPartialModels.TRAIN_COUPLING_CABLE, air)
+                        .rotateYDegrees(-yRot + 180.0F)
+                        .rotateXDegrees(-xRot)
+                        .translate(0.0F, 0.0F, margin + 2.0F / 16.0F)
+                        .scale(1.0F, 1.0F, (float) stretch)
+                        .translate(0.0F, 0.0F, j / 4.0F)
+                        .light(light)
+                        .renderInto(ms, vertexConsumer);
+            }
+            ms.popPose();
+            ms.pushPose();
+            ms.translate(anchor2.x - cameraPos.x, anchor2.y - cameraPos.y, anchor2.z - cameraPos.z);
+            CachedBuffers.partial(AllPartialModels.TRAIN_COUPLING_HEAD, air)
+                    .rotateYDegrees(-yRot + 180.0F)
+                    .rotateXDegrees(-xRot)
+                    .light(light2)
+                    .renderInto(ms, vertexConsumer);
+            ms.popPose();
+            ms.popPose();
+            rendered = true;
+        }
+        return rendered;
     }
 
     private static int computeReadiness(Minecraft mc, ClientLevel level, Vec3 position, double radiusXZ) {
@@ -2136,6 +2320,7 @@ public final class FarTrainRenderer {
 
     private static void drawLayer(Minecraft mc, Layer layer, Matrix4f modelView, Matrix4f projection,
                                   boolean farPass) {
+        long profStart = System.nanoTime();
         RenderType type = layer.type;
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(true);
@@ -2148,6 +2333,7 @@ public final class FarTrainRenderer {
         ShaderInstance shader = RenderSystem.getShader();
         if (shader == null) {
             type.clearRenderState();
+            FarTrainProfiler.record(FarTrainProfiler.LAYER_DRAW, System.nanoTime() - profStart);
             return;
         }
         shader.clear();
@@ -2161,6 +2347,7 @@ public final class FarTrainRenderer {
             shader.clear();
             type.clearRenderState();
         }
+        FarTrainProfiler.record(FarTrainProfiler.LAYER_DRAW, System.nanoTime() - profStart);
     }
 
     private static boolean liveCarriageExists(FarTrainSync.CarriageSnapshot view) {
