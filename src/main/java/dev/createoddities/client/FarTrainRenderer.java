@@ -84,6 +84,7 @@ public final class FarTrainRenderer {
         final CarriageModel model;
         PoseState pose;
         int readiness;
+        long readinessCheckedNanos;
 
         CachedCarriage(int structureHash, CarriageModel model, PoseState pose) {
             this.structureHash = structureHash;
@@ -321,8 +322,7 @@ public final class FarTrainRenderer {
             // Only suppress the native visual when the far VBO will actually
             // own this carriage. In the mixed-chunk case we deliberately fall
             // back to the native renderer, so it must stay visible.
-            if (cached != null && cached.readiness != READINESS_MIXED
-                    && distanceSqr >= takeoverDistanceSqr && distanceSqr <= maxDistanceSqr) {
+            if (cached != null && distanceSqr >= takeoverDistanceSqr && distanceSqr <= maxDistanceSqr) {
                 wanted.add(entity.getUUID());
             }
         }
@@ -442,8 +442,12 @@ public final class FarTrainRenderer {
                     modelBogey.update(view.bogeys().get(modelBogey.index), now);
                 }
             }
-            PoseSample readinessPose = cached.pose.sample(now);
-            cached.readiness = computeReadiness(mc, level, readinessPose.position, cached.model.radiusXZ);
+            if (cached.readinessCheckedNanos == 0L
+                    || now - cached.readinessCheckedNanos >= 100_000_000L) {
+                PoseSample readinessPose = cached.pose.sample(now);
+                cached.readiness = computeReadiness(mc, level, readinessPose.position, cached.model.radiusXZ);
+                cached.readinessCheckedNanos = now;
+            }
         }
         if (!present.isEmpty()) {
             Iterator<Map.Entry<CarriageKey, CachedCarriage>> iterator = CACHE.entrySet().iterator();
@@ -473,14 +477,7 @@ public final class FarTrainRenderer {
             if (cached == null) {
                 continue;
             }
-            int readiness = cached.readiness;
-            if (readiness == READINESS_MIXED) {
-                // The carriage straddles a compiled and an unloaded chunk.
-                // It cannot be placed in either depth buffer as a whole;
-                // leave it to the native CarriageContraptionEntity renderer.
-                continue;
-            }
-            boolean nearReady = readiness == READINESS_NEAR;
+            boolean nearReady = cached.readiness == READINESS_NEAR;
             if (farPass == nearReady) {
                 continue;
             }
@@ -564,10 +561,11 @@ public final class FarTrainRenderer {
                 }
             }
         }
-        if (ready == total) {
-            return READINESS_NEAR;
-        }
-        return ready == 0 ? READINESS_FAR : READINESS_MIXED;
+        // A carriage straddling a compiled and an unloaded chunk is drawn as
+        // one model in the main Near pass. Drawing it in either pass only once
+        // (selected by the sticky readiness flag) avoids both double-draw
+        // ghosts and the native-visual disappearance at chunk boundaries.
+        return ready == 0 ? READINESS_FAR : READINESS_NEAR;
     }
 
     private static PoseStack localTransform(CarriageContraptionEntity carrier, PoseSample view) {
