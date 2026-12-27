@@ -75,10 +75,15 @@ public final class FarTrainRenderer {
     private record CarriageKey(UUID trainId, int carriageIndex) {
     }
 
+    private static final int READINESS_FAR = 0;
+    private static final int READINESS_NEAR = 1;
+    private static final int READINESS_MIXED = 2;
+
     private static final class CachedCarriage {
         final int structureHash;
         final CarriageModel model;
         PoseState pose;
+        int readiness;
 
         CachedCarriage(int structureHash, CarriageModel model, PoseState pose) {
             this.structureHash = structureHash;
@@ -311,12 +316,13 @@ public final class FarTrainRenderer {
                 continue;
             }
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
+            CachedCarriage cached = CACHE.get(key);
             double distanceSqr = view.position().distanceToSqr(cameraPos);
-            // The far model owns the carriage in both Near and Far render
-            // passes once it is inside the takeover distance. Keep the native
-            // entity hidden for the whole frame; do not wait for nearReady or
-            // only suppress during the near pass.
-            if (CACHE.containsKey(key) && distanceSqr >= takeoverDistanceSqr && distanceSqr <= maxDistanceSqr) {
+            // Only suppress the native visual when the far VBO will actually
+            // own this carriage. In the mixed-chunk case we deliberately fall
+            // back to the native renderer, so it must stay visible.
+            if (cached != null && cached.readiness != READINESS_MIXED
+                    && distanceSqr >= takeoverDistanceSqr && distanceSqr <= maxDistanceSqr) {
                 wanted.add(entity.getUUID());
             }
         }
@@ -436,6 +442,8 @@ public final class FarTrainRenderer {
                     modelBogey.update(view.bogeys().get(modelBogey.index), now);
                 }
             }
+            PoseSample readinessPose = cached.pose.sample(now);
+            cached.readiness = computeReadiness(mc, level, readinessPose.position, cached.model.radiusXZ);
         }
         if (!present.isEmpty()) {
             Iterator<Map.Entry<CarriageKey, CachedCarriage>> iterator = CACHE.entrySet().iterator();
@@ -465,7 +473,14 @@ public final class FarTrainRenderer {
             if (cached == null) {
                 continue;
             }
-            boolean nearReady = isNearReady(mc, level, view);
+            int readiness = cached.readiness;
+            if (readiness == READINESS_MIXED) {
+                // The carriage straddles a compiled and an unloaded chunk.
+                // It cannot be placed in either depth buffer as a whole;
+                // leave it to the native CarriageContraptionEntity renderer.
+                continue;
+            }
+            boolean nearReady = readiness == READINESS_NEAR;
             if (farPass == nearReady) {
                 continue;
             }
@@ -531,15 +546,28 @@ public final class FarTrainRenderer {
         }
     }
 
-    private static boolean isNearReady(Minecraft mc, ClientLevel level, FarTrainSync.CarriageSnapshot view) {
-        BlockPos pos = BlockPos.containing(view.position());
-        ChunkPos chunk = new ChunkPos(pos);
-        if (level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) {
-            return false;
-        }
-        int y = Mth.clamp((int) Math.floor(view.position().y),
+    private static int computeReadiness(Minecraft mc, ClientLevel level, Vec3 position, double radiusXZ) {
+        int y = Mth.clamp((int) Math.floor(position.y),
                 level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
-        return mc.levelRenderer.isSectionCompiled(new BlockPos(chunk.getMinBlockX(), y, chunk.getMinBlockZ()));
+        int minChunkX = Mth.floor((position.x - radiusXZ) / 16.0);
+        int maxChunkX = Mth.floor((position.x + radiusXZ) / 16.0);
+        int minChunkZ = Mth.floor((position.z - radiusXZ) / 16.0);
+        int maxChunkZ = Mth.floor((position.z + radiusXZ) / 16.0);
+        int total = 0;
+        int ready = 0;
+        for (int cx = minChunkX; cx <= maxChunkX; cx++) {
+            for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                total++;
+                if (level.getChunkSource().getChunkNow(cx, cz) != null
+                        && mc.levelRenderer.isSectionCompiled(new BlockPos(cx << 4, y, cz << 4))) {
+                    ready++;
+                }
+            }
+        }
+        if (ready == total) {
+            return READINESS_NEAR;
+        }
+        return ready == 0 ? READINESS_FAR : READINESS_MIXED;
     }
 
     private static PoseStack localTransform(CarriageContraptionEntity carrier, PoseSample view) {
