@@ -77,9 +77,9 @@ public final class FarTrainServerSync {
                     // Derive the carriage pose from the live TravellingPoint data
                     // instead of trusting stale rotationAnchors.
                     try {
-                        if (carriage.bogeys.getSecond() != null) {
-                            Vec3 lead = bogeyCenter(carriage.bogeys.getFirst());
-                            Vec3 trail = bogeyCenter(carriage.bogeys.getSecond());
+                        if (train.graph != null) {
+                            Vec3 lead = carriage.getLeadingPoint().getPosition(train.graph);
+                            Vec3 trail = carriage.getTrailingPoint().getPosition(train.graph);
                             if (lead != null && trail != null && lead.distanceToSqr(trail) > 1.0E-8) {
                                 if (posePosition == null) {
                                     posePosition = lead.add(trail).scale(0.5);

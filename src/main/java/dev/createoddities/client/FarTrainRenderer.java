@@ -545,9 +545,10 @@ public final class FarTrainRenderer {
                 if (buffer.isEmpty()) {
                     continue;
                 }
-                buffer.reset().light(LightTexture.FULL_SKY);
                 BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-                buffer.renderInto(poseStack, builder);
+                StaticShadeVertexConsumer shaded = new StaticShadeVertexConsumer(builder);
+                buffer.reset().disableDiffuse().light(LightTexture.FULL_SKY)
+                        .renderInto(poseStack, shaded);
                 MeshData mesh = builder.build();
                 if (mesh == null) {
                     continue;
