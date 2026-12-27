@@ -42,7 +42,7 @@ public final class FarTrainServerSync {
     private record StructureKey(ResourceLocation dimension, UUID trainId, int carriageIndex) {
     }
 
-    private record CachedStructure(int hash, CompoundTag tag, long sampledTick) {
+    private record CachedStructure(int hash, CompoundTag tag, long sampledTick, boolean fromLiveEntity) {
     }
 
     private FarTrainServerSync() {
@@ -198,17 +198,43 @@ public final class FarTrainServerSync {
     private static CachedStructure structureFor(ServerLevel level, Train train, Carriage carriage, int index) {
         StructureKey key = new StructureKey(level.dimension().location(), train.id, index);
         CachedStructure cached = STRUCTURES.get(key);
+        if (cached != null && cached.fromLiveEntity()) {
+            return cached;
+        }
+        CarriageContraptionEntity liveEntity = liveEntity(level, carriage);
+        if (liveEntity != null) {
+            Contraption live = liveEntity.getContraption();
+            if (live != null) {
+                CompoundTag freshTag = live.writeNBT(level.registryAccess(), false);
+                rememberLiveStructure(carriage, liveEntity);
+                int freshHash = freshTag.toString().hashCode();
+                CachedStructure repaired = new CachedStructure(freshHash, freshTag.copy(), serverTicks, true);
+                STRUCTURES.put(key, repaired);
+                return repaired;
+            }
+        }
         if (cached != null) {
             return cached;
         }
         CompoundTag contraption = readContraption(level, carriage);
         if (contraption == null) {
-            return cached;
+            return null;
         }
         int hash = contraption.toString().hashCode();
-        CachedStructure created = new CachedStructure(hash, contraption.copy(), serverTicks);
+        CachedStructure created = new CachedStructure(hash, contraption.copy(), serverTicks, false);
         STRUCTURES.put(key, created);
         return created;
+    }
+
+    private static CarriageContraptionEntity liveEntity(ServerLevel level, Carriage carriage) {
+        try {
+            var dimensional = carriage.getDimensionalIfPresent(level.dimension());
+            if (dimensional != null && dimensional.entity != null) {
+                return dimensional.entity.get();
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static CompoundTag readContraption(ServerLevel level, Carriage carriage) {
