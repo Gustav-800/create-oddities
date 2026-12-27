@@ -339,10 +339,15 @@ public final class FarTrainRenderer {
         if (!wanted.isEmpty()) {
             for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
                 CarriageContraptionEntity entity = liveEntity(view);
-                if (entity != null && wanted.contains(entity.getUUID())
-                        && !SUPPRESSED_VISUALS.containsKey(entity.getUUID())) {
+                if (entity != null && wanted.contains(entity.getUUID())) {
+                    // Re-issue the removal every frame. Flywheel processes the
+                    // transaction asynchronously, and it may create/recreate a
+                    // CarriageContraptionVisual after our first removal (for
+                    // example while crossing chunk/entity load boundaries).
+                    // A one-shot removal can silently miss that visual and let
+                    // the native model reappear beside the far model.
                     removeFlywheelVisual(level, entity);
-                    SUPPRESSED_VISUALS.put(entity.getUUID(), entity);
+                    SUPPRESSED_VISUALS.putIfAbsent(entity.getUUID(), entity);
                 }
             }
         }
