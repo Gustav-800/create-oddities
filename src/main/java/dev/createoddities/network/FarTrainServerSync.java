@@ -184,8 +184,10 @@ public final class FarTrainServerSync {
                 double dx = leading.x - trailing.x;
                 double dy = leading.y - trailing.y;
                 double dz = leading.z - trailing.z;
-                float angle = (float) Math.toDegrees(Math.atan2(dz, dx)) + 90.0F;
-                yaw = -angle;
+                // Same convention as CarriageBogey.updateAngles(): positive
+                // yaw is required by translateBogey; negating it mirrors the
+                // bogey on curves and makes it point away from the rail.
+                yaw = (float) Math.toDegrees(Math.atan2(dz, dx)) + 90.0F;
                 pitch = (float) Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
             }
         } catch (Throwable ignored) {

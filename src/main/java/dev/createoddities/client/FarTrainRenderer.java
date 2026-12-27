@@ -559,7 +559,7 @@ public final class FarTrainRenderer {
                 if (buffer.isEmpty()) {
                     continue;
                 }
-                buffer.reset().light(LightTexture.FULL_BRIGHT);
+                buffer.reset().disableDiffuse().light(LightTexture.FULL_BRIGHT);
                 BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
                 buffer.renderInto(poseStack, builder);
                 MeshData mesh = builder.build();
