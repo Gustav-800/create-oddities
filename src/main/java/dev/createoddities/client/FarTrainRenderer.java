@@ -56,6 +56,9 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
+import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -1207,6 +1210,36 @@ public final class FarTrainRenderer {
         int glAfter = -1;
         try {
             lightTexture.turnOnLightLayer();
+            int diagPixelX = -1;
+            int diagPixelY = -1;
+            String beforePixel = "-";
+            if (smokeDiag) {
+                FarSmokePuff diagPuff2 = puffs.get(0);
+                float diagAlpha2 = -1.0F;
+                for (FarSmokePuff candidate : puffs) {
+                    float ca2 = Math.min(1.0F, Math.max(0.0F, (float) (now - candidate.birthNanos) / (float) candidate.lifetimeNanos));
+                    float a2 = candidate.alpha * (1.0F - ca2 * ca2);
+                    if (a2 > diagAlpha2) {
+                        diagAlpha2 = a2;
+                        diagPuff2 = candidate;
+                    }
+                }
+                double t2 = (now - diagPuff2.birthNanos) * 1.0E-9;
+                Vec3 c2 = diagPuff2.origin.add(diagPuff2.velocity.scale(t2));
+                float rx = (float) (c2.x - cameraPos.x);
+                float ry = (float) (c2.y - cameraPos.y);
+                float rz = (float) (c2.z - cameraPos.z);
+                Vector4f clip2 = new Vector4f(rx, ry, rz, 1.0F).mul(baseModelView).mul(projection);
+                if (clip2.w != 0.0F) {
+                    float nx = clip2.x / clip2.w;
+                    float ny = clip2.y / clip2.w;
+                    int diagFbW = mc.getWindow().getWidth();
+                    int diagFbH = mc.getWindow().getHeight();
+                    diagPixelX = Math.min(diagFbW - 1, Math.max(0, Math.round((nx * 0.5F + 0.5F) * diagFbW)));
+                    diagPixelY = Math.min(diagFbH - 1, Math.max(0, Math.round((ny * 0.5F + 0.5F) * diagFbH)));
+                    beforePixel = readPixelState(diagPixelX, diagPixelY);
+                }
+            }
             RenderSystem.setShader(GameRenderer::getParticleShader);
             RenderSystem.setShaderTexture(0, FAR_SMOKE_TEXTURE);
             shader = RenderSystem.getShader();
@@ -1256,7 +1289,8 @@ public final class FarTrainRenderer {
                 float screenY = (ndcY * 0.5F + 0.5F) * fbH;
                 int[] vpAfter = new int[4];
                 GL11.glGetIntegerv(GL11.GL_VIEWPORT, vpAfter);
-                LOGGER.info("[FarTrainDiag][smoke] render pass={} visible={} puffs={} vertices={} drawn={} shader={} shaderNull={} texture={} textureOk={} glBefore={} glAfter={} fboBefore={} fboAfter={} viewportBefore=[{}] viewportAfter=[{}] depthFunc={} depthMask={} blend={} program={} window=[{},{}] ageRange=[{},{}] alphaRange=[{},{}] carriagePuffs={} clearestPuff[origin={},center={},dist={},age={},size={},alpha={},velocity={},frame={},rel=({},{},{}),clip=({},{},{},{}),ndc=({},{},{}),screen=({},{})]",
+                String afterPixel = diagPixelX >= 0 ? readPixelState(diagPixelX, diagPixelY) : "-";
+                LOGGER.info("[FarTrainDiag][smoke] render pass={} visible={} puffs={} vertices={} drawn={} shader={} shaderNull={} texture={} textureOk={} glBefore={} glAfter={} fboBefore={} fboAfter={} viewportBefore=[{}] viewportAfter=[{}] depthFunc={} depthMask={} blend={} program={} readFbo={} pixelXY=({},{}) pixelBefore=[{}] pixelAfter=[{}] window=[{},{}] ageRange=[{},{}] alphaRange=[{},{}] carriagePuffs={} clearestPuff[origin={},center={},dist={},age={},size={},alpha={},velocity={},frame={},rel=({},{},{}),clip=({},{},{},{}),ndc=({},{},{}),screen=({},{})]",
                         farPass ? "far-after-dh" : "near", visible.size(), puffs.size(),
                         mesh.drawState().vertexCount(), drawn,
                         shader == null ? "null" : shader.getName(), shader == null,
@@ -1265,7 +1299,9 @@ public final class FarTrainRenderer {
                         vpBefore[0] + "," + vpBefore[1] + "," + vpBefore[2] + "," + vpBefore[3],
                         vpAfter[0] + "," + vpAfter[1] + "," + vpAfter[2] + "," + vpAfter[3],
                         GL11.glGetInteger(GL11.GL_DEPTH_FUNC), GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK),
-                        GL11.glIsEnabled(GL11.GL_BLEND), GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM), fbW, fbH,
+                        GL11.glIsEnabled(GL11.GL_BLEND), GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM),
+                        GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING),
+                        diagPixelX, diagPixelY, beforePixel, afterPixel, fbW, fbH,
                         minAge, maxAge, minAlpha, maxAlpha, carriagePuffs, first.origin, firstCenter,
                         firstCenter.distanceTo(cameraPos), age, size, alpha, first.velocity,
                         (int) (Math.min(1.0F, Math.max(0.0F, age)) * 6.0F),
@@ -1290,6 +1326,31 @@ public final class FarTrainRenderer {
             RenderSystem.disableBlend();
             RenderSystem.enableCull();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
+    }
+
+    private static String readPixelState(int x, int y) {
+        if (x < 0 || y < 0) {
+            return "invalid";
+        }
+        int drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        int oldReadFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        ByteBuffer rgba = ByteBuffer.allocateDirect(4);
+        FloatBuffer depth = FloatBuffer.allocate(1);
+        try {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, drawFbo);
+            rgba.clear();
+            GL11.glReadPixels(x, y, 1, 1, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, rgba);
+            int glColorErr = GL11.glGetError();
+            depth.clear();
+            GL11.glReadPixels(x, y, 1, 1, GL11.GL_DEPTH_COMPONENT, GL11.GL_FLOAT, depth);
+            int glDepthErr = GL11.glGetError();
+            return "rgba=" + (rgba.get(0) & 255) + "," + (rgba.get(1) & 255) + "," + (rgba.get(2) & 255) + "," + (rgba.get(3) & 255)
+                    + ",depth=" + depth.get(0) + ",err=" + glColorErr + "/" + glDepthErr;
+        } catch (Throwable throwable) {
+            return "readError=" + throwable;
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFbo);
         }
     }
 
