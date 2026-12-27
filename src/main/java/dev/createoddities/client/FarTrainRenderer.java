@@ -1064,6 +1064,7 @@ public final class FarTrainRenderer {
         long lastPushGameTime = -1000L;
         int lastBurstCount;
         int lastPushCount;
+        int puffCount;
         boolean lastSpawnFasterPuffs;
         boolean lastSpawnSteam;
         boolean dyedLeadEmitted;
@@ -1074,20 +1075,74 @@ public final class FarTrainRenderer {
         }
     }
 
+    private record RailwaysFieldKey(Class<?> type, String name) {
+    }
+
+    private record RailwaysMethodKey(Class<?> type, String name) {
+    }
+
+    private static final Map<RailwaysFieldKey, java.lang.reflect.Field> RAILWAYS_FIELD_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<RailwaysMethodKey, java.lang.reflect.Method> RAILWAYS_METHOD_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static Class<?> railwaysConfigsClass;
+    private static java.lang.reflect.Method railwaysClientConfigMethod;
+
     private static Object railwaysField(Object target, Class<?> type, String name) {
+        RailwaysFieldKey key = new RailwaysFieldKey(type, name);
+        java.lang.reflect.Field field = RAILWAYS_FIELD_CACHE.get(key);
+        if (field == null) {
+            try {
+                field = type.getDeclaredField(name);
+            } catch (Throwable ignored) {
+                try {
+                    field = type.getField(name);
+                } catch (Throwable ignored2) {
+                    return null;
+                }
+            }
+            try {
+                field.setAccessible(true);
+            } catch (Throwable ignored) {
+            }
+            RAILWAYS_FIELD_CACHE.put(key, field);
+        }
         try {
-            var field = type.getDeclaredField(name);
-            field.setAccessible(true);
             return field.get(target);
         } catch (Throwable ignored) {
-            try {
-                var field = type.getField(name);
-                field.setAccessible(true);
-                return field.get(target);
-            } catch (Throwable ignored2) {
-                return null;
-            }
+            return null;
         }
+    }
+
+    private static Object railwaysConfigClient() throws Exception {
+        if (railwaysConfigsClass == null) {
+            Class<?> configs = Class.forName("com.railwayteam.railways.config.CRConfigs");
+            railwaysClientConfigMethod = configs.getMethod("client");
+            railwaysConfigsClass = configs;
+        }
+        return railwaysClientConfigMethod.invoke(null);
+    }
+
+    private static Object railwaysConfigValue(Object config) throws Exception {
+        return railwaysInvoke(config.getClass(), config, "get");
+    }
+
+    private static Object railwaysInvoke(Class<?> type, Object target, String method) throws Exception {
+        RailwaysMethodKey key = new RailwaysMethodKey(type, method);
+        java.lang.reflect.Method invoker = RAILWAYS_METHOD_CACHE.get(key);
+        if (invoker == null) {
+            for (java.lang.reflect.Method candidate : type.getMethods()) {
+                if (candidate.getName().equals(method) && candidate.getParameterCount() == 0) {
+                    invoker = candidate;
+                    break;
+                }
+            }
+            if (invoker == null) {
+                throw new NoSuchMethodException(method);
+            }
+            RAILWAYS_METHOD_CACHE.put(key, invoker);
+        }
+        return invoker.invoke(target);
     }
 
     private static Vec3 railwaysSmokeSpawnOffset(BlockState state) {
@@ -1101,11 +1156,11 @@ public final class FarTrainRenderer {
                 throw new NoSuchFieldException("emissionParams");
             }
             Class<?> type = params.getClass();
-            Vec3 offset = (Vec3) type.getMethod("particleSpawnOffset").invoke(params);
-            Vec3 delta = (Vec3) type.getMethod("particleSpawnDelta").invoke(params);
-            double chance = ((Number) type.getMethod("particleSpawnChance").invoke(params)).doubleValue();
-            int min = ((Number) type.getMethod("minParticles").invoke(params)).intValue();
-            int max = ((Number) type.getMethod("maxParticles").invoke(params)).intValue();
+            Vec3 offset = (Vec3) railwaysInvoke(type, params, "particleSpawnOffset");
+            Vec3 delta = (Vec3) railwaysInvoke(type, params, "particleSpawnDelta");
+            double chance = ((Number) railwaysInvoke(type, params, "particleSpawnChance")).doubleValue();
+            int min = ((Number) railwaysInvoke(type, params, "minParticles")).intValue();
+            int max = ((Number) railwaysInvoke(type, params, "maxParticles")).intValue();
             return new RailwaysSmokeParams(offset, delta, chance, min, max);
         } catch (Throwable ignored) {
             return new RailwaysSmokeParams(new Vec3(0.5, 0.45, 0.5), new Vec3(0.05, 0.05, 0.05), 1.0, 1, 2);
@@ -1114,9 +1169,7 @@ public final class FarTrainRenderer {
 
     private static String railwaysSmokeType() {
         try {
-            Class<?> configs = Class.forName("com.railwayteam.railways.config.CRConfigs");
-            var clientMethod = configs.getMethod("client");
-            Object client = clientMethod.invoke(null);
+            Object client = railwaysConfigClient();
             Object configEnum = railwaysField(client, client.getClass(), "smokeType");
             if (configEnum != null) {
                 Object value = configEnum.getClass().getMethod("get").invoke(configEnum);
@@ -1131,11 +1184,10 @@ public final class FarTrainRenderer {
 
     private static double railwaysSmokePercentage() {
         try {
-            Class<?> configs = Class.forName("com.railwayteam.railways.config.CRConfigs");
-            Object client = configs.getMethod("client").invoke(null);
+            Object client = railwaysConfigClient();
             Object configFloat = railwaysField(client, client.getClass(), "smokePercentage");
             if (configFloat != null) {
-                Object value = configFloat.getClass().getMethod("get").invoke(configFloat);
+                Object value = railwaysConfigValue(configFloat);
                 if (value instanceof Number number) {
                     return number.doubleValue();
                 }
@@ -1147,11 +1199,10 @@ public final class FarTrainRenderer {
 
     private static boolean railwaysConfigBool(String name, boolean fallback) {
         try {
-            Class<?> configs = Class.forName("com.railwayteam.railways.config.CRConfigs");
-            Object client = configs.getMethod("client").invoke(null);
+            Object client = railwaysConfigClient();
             Object configBool = railwaysField(client, client.getClass(), name);
             if (configBool != null) {
-                Object value = configBool.getClass().getMethod("get").invoke(configBool);
+                Object value = railwaysConfigValue(configBool);
                 if (value instanceof Boolean bool) {
                     return bool;
                 }
@@ -1284,26 +1335,26 @@ public final class FarTrainRenderer {
                 motion.x * (push ? 1.5 : 2.4) + (random.nextDouble() - 0.5) * lateral,
                 upwardScale * upward + random.nextDouble() * 0.22,
                 motion.z * (push ? 1.5 : 2.4) + (random.nextDouble() - 0.5) * lateral);
-        int sameEmitter = 0;
-        for (FarSmokePuff existing : cached.farSmokePuffs) {
-            if (existing.emitter == emitter) {
-                sameEmitter++;
-            }
-        }
-        if (sameEmitter >= FAR_SMOKE_MAX_PUFFS_PER_STACK) {
+        if (emitter.puffCount >= FAR_SMOKE_MAX_PUFFS_PER_STACK) {
             for (Iterator<FarSmokePuff> it = cached.farSmokePuffs.iterator(); it.hasNext(); ) {
-                if (it.next().emitter == emitter) {
+                FarSmokePuff existing = it.next();
+                if (existing.emitter == emitter) {
                     it.remove();
+                    emitter.puffCount--;
                     break;
                 }
             }
         }
         if (cached.farSmokePuffs.size() >= FAR_SMOKE_MAX_PUFFS) {
-            cached.farSmokePuffs.remove(0);
+            FarSmokePuff removed = cached.farSmokePuffs.remove(0);
+            if (removed != null) {
+                removed.emitter.puffCount--;
+            }
         }
         cached.farSmokePuffs.add(new FarSmokePuff(spawn, velocity, now, lifetime,
                 startSize, endSize, random.nextFloat() * 6.2831855F, alpha, red, green, blue,
                 texture, frameCount, tracked, localOffset, emitter, aspect));
+        emitter.puffCount++;
     }
 
     private static int tickFarRailwaysSmokeEmitter(CachedCarriage cached, ClientLevel level,
@@ -1560,6 +1611,7 @@ public final class FarTrainRenderer {
             FarSmokePuff puff = iterator.next();
             if (now - puff.birthNanos >= puff.lifetimeNanos) {
                 iterator.remove();
+                puff.emitter.puffCount--;
             }
         }
         long diagMs = System.currentTimeMillis();

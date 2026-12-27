@@ -31,6 +31,17 @@ public final class DistantHorizonsTrackHook {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final long FRAME_WINDOW_NANOS = 100_000_000L;
     private static volatile long lastRenderNanos;
+    // DH renders generic objects twice per frame: first the SSAO-enabled group
+    // pass, then (after the SSAO pass) the ordinary group pass. Both fire
+    // BeforeGenericRenderSetup with identical RenderParams. Draw our far
+    // tracks/trains once, on the second call, so the geometry is present in the
+    // final pass and not drawn twice. (Skipping the second call instead made
+    // the far models flicker because the SSAO pass had already touched the
+    // first draw.)
+    private static int lastDhSetupStamp;
+    private static long lastDhSetupNanos;
+    private static int lastDhDrawnStamp;
+    private static long lastDhDrawnNanos;
     private static boolean registered;
     private static boolean loggedFailure;
 
@@ -141,6 +152,22 @@ public final class DistantHorizonsTrackHook {
                 || !DistantHorizonsTrackLod.isFarRenderingEnabled()) {
             return;
         }
+        long stampNow = System.nanoTime();
+        int stamp = Float.floatToIntBits(parameter.partialTicks);
+        stamp = 31 * stamp + (parameter.renderPass == null ? 0 : parameter.renderPass.ordinal());
+        stamp = 31 * stamp + parameter.worldYOffset;
+        stamp = 31 * stamp + java.util.Arrays.hashCode(parameter.dhModelViewMatrix.getValuesAsArray());
+        stamp = 31 * stamp + java.util.Arrays.hashCode(parameter.dhProjectionMatrix.getValuesAsArray());
+        if (stamp != lastDhSetupStamp || stampNow - lastDhSetupNanos > 100_000_000L) {
+            lastDhSetupStamp = stamp;
+            lastDhSetupNanos = stampNow;
+            return;
+        }
+        if (lastDhDrawnStamp == stamp && stampNow - lastDhDrawnNanos < 100_000_000L) {
+            return;
+        }
+        lastDhDrawnStamp = stamp;
+        lastDhDrawnNanos = stampNow;
         try {
             Matrix4f modelView = new Matrix4f().set(parameter.dhModelViewMatrix.getValuesAsArray()).transpose();
             Matrix4f projection = new Matrix4f().set(parameter.dhProjectionMatrix.getValuesAsArray()).transpose();
