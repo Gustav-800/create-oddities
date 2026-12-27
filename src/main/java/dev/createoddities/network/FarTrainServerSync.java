@@ -75,12 +75,24 @@ public final class FarTrainServerSync {
                     float yaw = 0.0F;
                     float pitch = 0.0F;
                     boolean havePose = false;
-                    // Unloaded bogeys do not receive CarriageBogey.updateAngles()
-                    // because no CarriageContraptionEntity exists to tick them.
-                    // Derive the carriage pose from the live TravellingPoint data
-                    // instead of trusting stale rotationAnchors.
-                    try {
-                        if (carriage.bogeys.getSecond() != null) {
+                    // Prefer Create's already-maintained carriage anchors. The
+                    // live bogey points are only a fallback for cases where
+                    // rotationAnchors have not been initialised yet.
+                    if (dimensional.positionAnchor != null && dimensional.rotationAnchors != null) {
+                        Vec3 first = dimensional.rotationAnchors.getFirst();
+                        Vec3 second = dimensional.rotationAnchors.getSecond();
+                        if (first != null && second != null) {
+                            double dx = first.x - second.x;
+                            double dy = first.y - second.y;
+                            double dz = first.z - second.z;
+                            yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) + 180.0F;
+                            pitch = (float) -(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))
+                                    * 180.0 / Math.PI);
+                            havePose = true;
+                        }
+                    }
+                    if (!havePose && carriage.bogeys.getSecond() != null) {
+                        try {
                             Vec3 lead = bogeyCenter(carriage.bogeys.getFirst());
                             Vec3 trail = bogeyCenter(carriage.bogeys.getSecond());
                             if (lead != null && trail != null && lead.distanceToSqr(trail) > 1.0E-8) {
@@ -95,20 +107,7 @@ public final class FarTrainServerSync {
                                         * 180.0 / Math.PI);
                                 havePose = true;
                             }
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                    if (!havePose && dimensional.positionAnchor != null && dimensional.rotationAnchors != null) {
-                        Vec3 first = dimensional.rotationAnchors.getFirst();
-                        Vec3 second = dimensional.rotationAnchors.getSecond();
-                        if (first != null && second != null) {
-                            double dx = first.x - second.x;
-                            double dy = first.y - second.y;
-                            double dz = first.z - second.z;
-                            yaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) + 180.0F;
-                            pitch = (float) -(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))
-                                    * 180.0 / Math.PI);
-                            havePose = true;
+                        } catch (Throwable ignored) {
                         }
                     }
                     if (!havePose || posePosition == null

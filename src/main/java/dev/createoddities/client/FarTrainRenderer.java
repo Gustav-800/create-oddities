@@ -465,6 +465,10 @@ public final class FarTrainRenderer {
 
     private static PoseStack localTransform(CarriageContraptionEntity carrier, PoseSample view) {
         carrier.setPos(view.position);
+        carrier.yaw = view.yaw;
+        carrier.pitch = view.pitch;
+        carrier.prevYaw = view.yaw;
+        carrier.prevPitch = view.pitch;
         carrier.setYRot(view.yaw);
         carrier.setXRot(view.pitch);
         carrier.setOldPosAndRot();
