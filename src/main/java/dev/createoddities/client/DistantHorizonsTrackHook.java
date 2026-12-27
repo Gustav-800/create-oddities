@@ -57,6 +57,27 @@ public final class DistantHorizonsTrackHook {
     private static int dhPrevWorldY = Integer.MIN_VALUE;
     private static long dhMaxGapNanos;
 
+    // Call-sequence based dedupe. DH always calls the generic-object renderer
+    // twice per frame (first the SSAO-enabled group pass, then after SSAO the
+    // ordinary group pass). partialTicks can repeat across consecutive frames,
+    // so it cannot be used as a frame id; instead:
+    //   * a stamp different from the previous call starts a new pair and is
+    //     skipped (this is the first/SSAO-group call);
+    //   * the next call with the same stamp is drawn (post-SSAO call);
+    //   * a further call with the same stamp must be the first call of the
+    //     next frame when partialTicks repeated across the frame boundary:
+    //     reset and skip it, letting the following call draw.
+    private static int lastRenderSetupStamp = Integer.MIN_VALUE;
+    private static boolean renderSetupDrawnForStamp;
+    private static int renderSetupStamp(DhApiRenderParam parameter) {
+        int stamp = Float.floatToIntBits(parameter.partialTicks);
+        stamp = 31 * stamp + (parameter.renderPass == null ? 0 : parameter.renderPass.ordinal());
+        stamp = 31 * stamp + parameter.worldYOffset;
+        stamp = 31 * stamp + java.util.Arrays.hashCode(parameter.dhModelViewMatrix.getValuesAsArray());
+        stamp = 31 * stamp + java.util.Arrays.hashCode(parameter.dhProjectionMatrix.getValuesAsArray());
+        return stamp;
+    }
+
     private static void diagDhSetup(DhApiRenderParam parameter) {
         long now = System.nanoTime();
         dhDiagWindowCalls++;
@@ -222,6 +243,17 @@ public final class DistantHorizonsTrackHook {
             return;
         }
         diagDhSetup(parameter);
+        int renderStamp = renderSetupStamp(parameter);
+        if (renderStamp != lastRenderSetupStamp) {
+            lastRenderSetupStamp = renderStamp;
+            renderSetupDrawnForStamp = false;
+            return;
+        }
+        if (renderSetupDrawnForStamp) {
+            renderSetupDrawnForStamp = false;
+            return;
+        }
+        renderSetupDrawnForStamp = true;
         try {
             Matrix4f modelView = new Matrix4f().set(parameter.dhModelViewMatrix.getValuesAsArray()).transpose();
             Matrix4f projection = new Matrix4f().set(parameter.dhProjectionMatrix.getValuesAsArray()).transpose();
