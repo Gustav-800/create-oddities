@@ -934,6 +934,17 @@ public final class FarTrainRenderer {
             ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/mediumpuff_soul.png");
     private static final ResourceLocation FAR_SMOKE_TEXTURE_PUSH =
             ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/chimneypush_medium.png");
+    // Railways' dyed particles use the dyeable base textures, tinted by the
+    // DyeColor text color (SmokeEmissionParams.makeParticles computes the RGB
+    // from DyeColor.getTextColor()). The pre-coloured dyed_smoke/ variants
+    // have very dark palettes and read as black at distance, so tint the
+    // neutral dyeable atlas instead.
+    private static final ResourceLocation FAR_SMOKE_TEXTURE_DYEABLE =
+            ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/mediumpuff_dyeable.png");
+    private static final ResourceLocation FAR_SMOKE_TEXTURE_SMALL_DYEABLE =
+            ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/smallpuff_dyeable.png");
+    private static final ResourceLocation FAR_SMOKE_TEXTURE_PUSH_DYEABLE =
+            ResourceLocation.fromNamespaceAndPath("railways", "textures/particle/chimneypush_medium_dyeable.png");
 
     private static final class FarSmokePuff {
         Vec3 origin;
@@ -1156,7 +1167,7 @@ public final class FarTrainRenderer {
         float upward;
         if (push) {
             texture = (dye != null && dye != DyeColor.WHITE)
-                    ? railwaysDyedTexture(dye, false, true) : FAR_SMOKE_TEXTURE_PUSH;
+                    ? FAR_SMOKE_TEXTURE_PUSH_DYEABLE : FAR_SMOKE_TEXTURE_PUSH;
             frameCount = 13;
             startSize = 0.62F;
             endSize = 2.65F;
@@ -1174,7 +1185,7 @@ public final class FarTrainRenderer {
             upward = (fast ? 0.95F : 0.72F) + random.nextFloat() * 0.20F;
         } else if (fast) {
             texture = (dye != null && dye != DyeColor.WHITE)
-                    ? railwaysDyedTexture(dye, true, false) : FAR_SMOKE_TEXTURE_SMALL;
+                    ? FAR_SMOKE_TEXTURE_SMALL_DYEABLE : FAR_SMOKE_TEXTURE_SMALL;
             frameCount = 7;
             startSize = 0.50F + random.nextFloat() * 0.22F;
             endSize = 1.50F + random.nextFloat() * 0.60F;
@@ -1183,7 +1194,7 @@ public final class FarTrainRenderer {
             upward = 0.95F + random.nextFloat() * 0.22F;
         } else {
             texture = (dye != null && dye != DyeColor.WHITE)
-                    ? railwaysDyedTexture(dye, false, false) : FAR_SMOKE_TEXTURE;
+                    ? FAR_SMOKE_TEXTURE_DYEABLE : FAR_SMOKE_TEXTURE;
             frameCount = 6;
             startSize = 1.05F + random.nextFloat() * 0.45F;
             endSize = 3.35F + random.nextFloat() * 1.20F;
@@ -1191,14 +1202,21 @@ public final class FarTrainRenderer {
             alpha = 0.96F * (0.93F + random.nextFloat() * 0.07F);
             upward = 0.72F + random.nextFloat() * 0.20F;
         }
-        // Dyed/soul textures are already coloured in Railways; keep vertex
-        // color white so the texture color survives. Only the neutral base
-        // textures get a contrast-darkening tint.
+        // Dyed smoke: Railways legacy path multiplies the neutral dyeable
+        // texture by DyeColor.getTextColor()'s RGB. Applying the same tint to
+        // the dyeable atlas keeps the hue readable at distance instead of the
+        // very dark pre-coloured dyed_smoke textures. Soul fire keeps the
+        // coloured mediumpuff_soul texture untouched (white vertex colour).
         float red = 1.0F;
         float green = 1.0F;
         float blue = 1.0F;
-        boolean neutralTexture = !soul && (dye == null || dye == DyeColor.WHITE);
-        if (neutralTexture) {
+        boolean dyedColour = !soul && dye != null && dye != DyeColor.WHITE;
+        if (dyedColour) {
+            int textColor = dye.getTextColor();
+            red = ((textColor >> 16) & 255) / 255.0F;
+            green = ((textColor >> 8) & 255) / 255.0F;
+            blue = (textColor & 255) / 255.0F;
+        } else if (!soul) {
             red = 0.78F;
             green = 0.78F;
             blue = 0.78F;
