@@ -1035,6 +1035,12 @@ public final class FarTrainRenderer {
         // the comparator does not recompute distanceToSqr on every comparison.
         double renderSortKey;
 
+        // Lightmap value cached by the block position of the billboard center.
+        // Most puffs drift slowly, so the sampled block rarely changes and the
+        // light query (chunk lookup + brightness) is skipped on most frames.
+        long lightBlockKey = Long.MIN_VALUE;
+        int cachedLight;
+
         FarSmokePuff(Vec3 origin, Vec3 velocity, long birthNanos, long lifetimeNanos,
                      float startSize, float endSize, float seed, float alpha,
                      float red, float green, float blue, ResourceLocation texture, int frameCount,
@@ -1783,7 +1789,15 @@ public final class FarTrainRenderer {
                 centerY = puff.origin.y + puff.velocity.y * time + left.y * bob;
                 centerZ = puff.origin.z + puff.velocity.z * time + left.z * bob;
             }
-            int light = particleFormat ? farLight(level, centerX, centerY, centerZ) : 0;
+            int light = 0;
+            if (particleFormat) {
+                long lightKey = BlockPos.asLong(Mth.floor(centerX), Mth.floor(centerY), Mth.floor(centerZ));
+                if (puff.lightBlockKey != lightKey) {
+                    puff.lightBlockKey = lightKey;
+                    puff.cachedLight = farLight(level, centerX, centerY, centerZ);
+                }
+                light = puff.cachedLight;
+            }
             float cx = (float) (centerX - cameraPos.x);
             float cy = (float) (centerY - cameraPos.y);
             float cz = (float) (centerZ - cameraPos.z);
@@ -1928,6 +1942,7 @@ public final class FarTrainRenderer {
     private static void renderFarSmoke(Minecraft mc, ClientLevel level, List<VisibleCarriage> visible,
                                        Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos,
                                        long now, boolean farPass) {
+        long profCollect = System.nanoTime();
         long diagMs = System.currentTimeMillis();
         boolean smokeDiag = diagMs - lastSmokeRenderDiagMs >= 1000L;
         if (smokeDiag) {
@@ -1965,6 +1980,7 @@ public final class FarTrainRenderer {
         for (FarSmokePuff puff : puffs) {
             groups.computeIfAbsent(puff.texture, key -> new ArrayList<>()).add(puff);
         }
+        FarTrainProfiler.record(FarTrainProfiler.SMOKE_COLLECT, System.nanoTime() - profCollect);
         int glBefore = smokeDiag ? GL11.glGetError() : -1;
         int[] vpBefore = new int[4];
         int fboBefore = -1;
@@ -2005,13 +2021,17 @@ public final class FarTrainRenderer {
             shader = RenderSystem.getShader();
             if (shader != null) {
                 for (var groupEntry : groups.entrySet()) {
+                    long profBuild = System.nanoTime();
                     MeshData groupMesh = buildSmokeMeshForGroup(groupEntry.getValue(), level, left, up, cameraPos, now, true);
+                    FarTrainProfiler.record(FarTrainProfiler.SMOKE_BUILD, System.nanoTime() - profBuild);
                     if (groupMesh == null) {
                         continue;
                     }
                     RenderSystem.setShaderTexture(0, groupEntry.getKey());
                     int groupVertices = groupMesh.drawState().vertexCount();
+                    long profDraw = System.nanoTime();
                     BufferUploader.drawWithShader(groupMesh);
+                    FarTrainProfiler.record(FarTrainProfiler.SMOKE_DRAW, System.nanoTime() - profDraw);
                     totalVertices += groupVertices;
                     drawn = true;
                 }

@@ -33,12 +33,16 @@ public final class FarTrainProfiler {
     public static final int SMOKE_NEAR = 15;
     public static final int SMOKE_FAR = 16;
     public static final int COUPLING = 17;
-    public static final int COUNT = 18;
+    public static final int SMOKE_COLLECT = 18;
+    public static final int SMOKE_BUILD = 19;
+    public static final int SMOKE_DRAW = 20;
+    public static final int COUNT = 21;
 
     private static final String[] NAMES = {
             "nearTotal", "farTotal", "snapshot", "suppression", "select", "visibleLoop",
             "bodyDraw", "bogeyLoop", "layerDraw", "wheelCheck", "wheelRebuild", "actorsTotal",
-            "actorContext", "actorRender", "smokeTick", "smokeNear", "smokeFar", "coupling"
+            "actorContext", "actorRender", "smokeTick", "smokeNear", "smokeFar", "coupling",
+            "smokeCollect", "smokeBuild", "smokeDraw"
     };
     private static final long[] totalNanos = new long[COUNT];
     private static final long[] maxNanos = new long[COUNT];
