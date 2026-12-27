@@ -54,9 +54,9 @@ public final class FarTrainServerSync {
             return;
         }
         serverTicks++;
-        if (serverTicks % 4L != 0L) {
-            return;
-        }
+        // Pose snapshots are tiny (structure NBT is only sent on change).
+        // Send them every tick so the client interpolation does not add a
+        // full 4-tick packet interval of positional lag behind the train.
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ServerLevel level = player.serverLevel();
             Map<String, Integer> sent = SENT_STRUCTURES.computeIfAbsent(player.getUUID(), id -> new HashMap<>());

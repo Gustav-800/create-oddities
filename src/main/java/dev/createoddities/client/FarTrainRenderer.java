@@ -28,6 +28,7 @@ import dev.engine_room.flywheel.api.visualization.VisualizationManager;
 import net.createmod.catnip.render.SuperByteBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -97,7 +98,7 @@ public final class FarTrainRenderer {
     }
 
     private static final class PoseState {
-        private static final long DEFAULT_DURATION_NANOS = 200_000_000L;
+        private static final long DEFAULT_DURATION_NANOS = 50_000_000L;
         Vec3 fromPosition;
         Vec3 toPosition;
         float fromYaw;
@@ -135,7 +136,7 @@ public final class FarTrainRenderer {
             this.toYaw = view.yaw();
             this.toPitch = view.pitch();
             this.startNanos = now;
-            this.durationNanos = Math.max(80_000_000L, Math.min(350_000_000L, interval));
+            this.durationNanos = Math.max(20_000_000L, Math.min(200_000_000L, interval));
             this.lastTargetNanos = now;
         }
 
@@ -518,6 +519,20 @@ public final class FarTrainRenderer {
         return liveEntity(view) != null;
     }
 
+    private static int farLight(ClientLevel level, Vec3 position) {
+        try {
+            BlockPos pos = BlockPos.containing(position);
+            ChunkPos chunk = new ChunkPos(pos);
+            if (level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) {
+                return LightTexture.FULL_SKY;
+            }
+            int light = LevelRenderer.getLightColor(level, pos);
+            return light == 0 ? LightTexture.FULL_SKY : light;
+        } catch (Throwable ignored) {
+            return LightTexture.FULL_SKY;
+        }
+    }
+
     private static CarriageModel buildModel(ClientLevel level, FarTrainSync.CarriageSnapshot view) {
         CompoundTag structure = view.structure();
         if (structure == null) {
@@ -553,15 +568,16 @@ public final class FarTrainRenderer {
         ClientContraption clientContraption = generic.getOrCreateClientContraptionLazy();
         var renderWorld = clientContraption.getRenderLevel();
         PoseStack poseStack = new PoseStack();
+        int modelLight = farLight(level, view.position());
         for (RenderType type : RenderType.chunkBufferLayers()) {
             try {
                 SuperByteBuffer buffer = ContraptionEntityRenderer.getBuffer(generic, renderWorld, type);
                 if (buffer.isEmpty()) {
                     continue;
                 }
-                buffer.reset().disableDiffuse().light(LightTexture.FULL_BRIGHT);
+                buffer.reset().disableDiffuse().light(modelLight);
                 BufferBuilder builder = Tesselator.getInstance().begin(type.mode, type.format);
-                buffer.renderInto(poseStack, builder);
+                buffer.renderInto(poseStack, new StaticShadeVertexConsumer(builder));
                 MeshData mesh = builder.build();
                 if (mesh == null) {
                     continue;
