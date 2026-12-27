@@ -780,6 +780,7 @@ public final class FarTrainRenderer {
         // cleanup path. This keeps medium-distance custom carriages and their
         // smoke on one rendering/compositing chain; native Railways smoke stays
         // active only before custom takeover.
+        if (farPass) {
         List<VisibleCarriage> dhSmokeCarriages = new ArrayList<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey smokeKey = new CarriageKey(view.trainId(), view.carriageIndex());
@@ -804,6 +805,7 @@ public final class FarTrainRenderer {
         }
         pendingFarSmokeAfterDh = dhSmokeCarriages.isEmpty() ? null : new PendingFarSmoke(dhSmokeCarriages,
                 new Matrix4f(baseModelView), new Matrix4f(projection), cameraPos, now);
+        }
         if (!farPass && !visible.isEmpty()) {
             try {
                 long profSmoke = System.nanoTime();
@@ -1808,7 +1810,12 @@ public final class FarTrainRenderer {
         for (FarSmokePuff puff : puffs) {
             groups.computeIfAbsent(puff.texture, key -> new ArrayList<>()).add(puff);
         }
-        int glBefore = GL11.glGetError();
+        long diagMs = System.currentTimeMillis();
+        boolean diag = diagMs - lastSmokeRenderDiagMs >= 1000L;
+        if (diag) {
+            lastSmokeRenderDiagMs = diagMs;
+        }
+        int glBefore = diag ? GL11.glGetError() : -1;
         float savedFogStart = RenderSystem.getShaderFogStart();
         float savedFogEnd = RenderSystem.getShaderFogEnd();
         Matrix4f savedModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
@@ -1851,7 +1858,9 @@ public final class FarTrainRenderer {
                     drawn = true;
                 }
             }
-            glAfter = GL11.glGetError();
+            if (diag) {
+                glAfter = GL11.glGetError();
+            }
         } finally {
             VertexBuffer.unbind();
             vertexBuffer.close();
@@ -1872,10 +1881,7 @@ public final class FarTrainRenderer {
             RenderSystem.enableCull();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
-        long diagMs = System.currentTimeMillis();
-        boolean diag = diagMs - lastSmokeRenderDiagMs >= 1000L;
         if (diag) {
-            lastSmokeRenderDiagMs = diagMs;
             int[] vp = new int[4];
             GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
             int fbo = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
@@ -1923,10 +1929,13 @@ public final class FarTrainRenderer {
         for (FarSmokePuff puff : puffs) {
             groups.computeIfAbsent(puff.texture, key -> new ArrayList<>()).add(puff);
         }
-        int glBefore = GL11.glGetError();
+        int glBefore = smokeDiag ? GL11.glGetError() : -1;
         int[] vpBefore = new int[4];
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, vpBefore);
-        int fboBefore = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+        int fboBefore = -1;
+        if (smokeDiag) {
+            GL11.glGetIntegerv(GL11.GL_VIEWPORT, vpBefore);
+            fboBefore = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING);
+        }
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
@@ -1971,8 +1980,8 @@ public final class FarTrainRenderer {
                     drawn = true;
                 }
             }
-            glAfter = GL11.glGetError();
             if (smokeDiag) {
+                glAfter = GL11.glGetError();
                 FarSmokePuff diagPuff = puffs.get(0);
                 float diagAlpha = -1.0F;
                 float minAlpha = Float.MAX_VALUE;
