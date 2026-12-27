@@ -17,6 +17,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +33,8 @@ import java.util.UUID;
 public final class FarTrainServerSync {
     private static final double RANGE = 4096.0;
     private static final long STRUCTURE_REFRESH_TICKS = 20L;
+    private static final Method CARRIAGE_SERIALIZE = findCarriageSerialize();
+
     private static final Map<StructureKey, CachedStructure> STRUCTURES = new HashMap<>();
     private static final Map<UUID, Map<String, Integer>> SENT_STRUCTURES = new HashMap<>();
     private static long serverTicks;
@@ -137,6 +140,27 @@ public final class FarTrainServerSync {
         }
     }
 
+    private static Method findCarriageSerialize() {
+        try {
+            Method method = Carriage.class.getDeclaredMethod("serialize",
+                    net.minecraft.world.entity.Entity.class);
+            method.setAccessible(true);
+            return method;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static void rememberLiveStructure(Carriage carriage, CarriageContraptionEntity entity) {
+        if (CARRIAGE_SERIALIZE == null) {
+            return;
+        }
+        try {
+            CARRIAGE_SERIALIZE.invoke(carriage, entity);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static Vec3 bogeyCenter(CarriageBogey bogey) {
         if (bogey == null || bogey.carriage == null || bogey.carriage.train == null
                 || bogey.carriage.train.graph == null) {
@@ -195,7 +219,14 @@ public final class FarTrainServerSync {
                 if (entity != null) {
                     Contraption contraption = entity.getContraption();
                     if (contraption != null) {
-                        return contraption.writeNBT(level.registryAccess(), false);
+                        CompoundTag structure = contraption.writeNBT(level.registryAccess(), false);
+                        // Create normally serializes a carriage only when its
+                        // entity is removed. Persist it as soon as we can read
+                        // it, so a later far-away rejoin still has the
+                        // complete Contraption even if the entity never ticked
+                        // again in this session.
+                        rememberLiveStructure(carriage, entity);
+                        return structure;
                     }
                 }
             }
