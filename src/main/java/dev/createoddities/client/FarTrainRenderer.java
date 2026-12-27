@@ -184,13 +184,64 @@ public final class FarTrainRenderer {
 
     private static final class BogeyModel {
         final CarriageBogey bogey;
-        final FarTrainSync.BogeySnapshot state;
+        final int index;
         final List<Layer> layers;
+        float fromYaw;
+        float toYaw;
+        float fromPitch;
+        float toPitch;
+        float fromWheel;
+        float toWheel;
+        long startNanos;
+        long durationNanos;
+        long lastTargetNanos;
 
-        BogeyModel(CarriageBogey bogey, FarTrainSync.BogeySnapshot state, List<Layer> layers) {
+        BogeyModel(CarriageBogey bogey, int index, FarTrainSync.BogeySnapshot state, List<Layer> layers, long now) {
             this.bogey = bogey;
-            this.state = state;
+            this.index = index;
             this.layers = layers;
+            this.fromYaw = this.toYaw = state.yaw();
+            this.fromPitch = this.toPitch = state.pitch();
+            this.fromWheel = this.toWheel = state.wheelAngle();
+            this.startNanos = this.lastTargetNanos = now;
+            this.durationNanos = 50_000_000L;
+        }
+
+        void update(FarTrainSync.BogeySnapshot state, long now) {
+            boolean changed = Math.abs(Math.toRadians(Mth.wrapDegrees(state.yaw() - toYaw))) > 1.0E-4
+                    || Math.abs(state.pitch() - toPitch) > 1.0E-3
+                    || Math.abs(Mth.wrapDegrees(state.wheelAngle() - toWheel)) > 0.05F;
+            if (!changed) {
+                return;
+            }
+            float progress = durationNanos <= 0L ? 1.0F
+                    : Math.max(0.0F, Math.min(1.0F, (float) (now - startNanos) / durationNanos));
+            float yaw = Mth.wrapDegrees(fromYaw + (float) Mth.wrapDegrees(toYaw - fromYaw) * progress);
+            float pitch = fromPitch + (toPitch - fromPitch) * progress;
+            float wheel = fromWheel + Mth.wrapDegrees(toWheel - fromWheel) * progress;
+            long interval = now - lastTargetNanos;
+            this.fromYaw = yaw;
+            this.fromPitch = pitch;
+            this.fromWheel = wheel;
+            this.toYaw = state.yaw();
+            this.toPitch = state.pitch();
+            this.toWheel = state.wheelAngle();
+            this.startNanos = now;
+            this.durationNanos = Math.max(20_000_000L, Math.min(200_000_000L, interval));
+            this.lastTargetNanos = now;
+        }
+
+        void applyAngles(long now) {
+            float progress = durationNanos <= 0L ? 1.0F
+                    : Math.max(0.0F, Math.min(1.0F, (float) (now - startNanos) / durationNanos));
+            float yaw = Mth.wrapDegrees(fromYaw + (float) Mth.wrapDegrees(toYaw - fromYaw) * progress);
+            float pitch = fromPitch + (toPitch - fromPitch) * progress;
+            float wheel = fromWheel + Mth.wrapDegrees(toWheel - fromWheel) * progress;
+            if (bogey instanceof BogeyAngles angles) {
+                angles.createoddities$getYaw().setValue(yaw);
+                angles.createoddities$getPitch().setValue(pitch);
+                angles.createoddities$getWheelAngle().setValue(wheel);
+            }
         }
     }
 
@@ -376,6 +427,11 @@ public final class FarTrainRenderer {
                 }
             }
             cached.pose.update(view, now);
+            for (BogeyModel modelBogey : cached.model.bogeys) {
+                if (modelBogey.index < view.bogeys().size()) {
+                    modelBogey.update(view.bogeys().get(modelBogey.index), now);
+                }
+            }
         }
         if (!present.isEmpty()) {
             Iterator<Map.Entry<CarriageKey, CachedCarriage>> iterator = CACHE.entrySet().iterator();
@@ -464,7 +520,7 @@ public final class FarTrainRenderer {
                 drawLayer(mc, layer, modelView, projection, farPass);
             }
             for (BogeyModel bogey : cached.model.bogeys) {
-                applyBogeyAngles(bogey.bogey, bogey.state);
+                bogey.applyAngles(now);
                 PoseStack bogeyPose = new PoseStack();
                 CarriageContraptionEntityRenderer.translateBogey(bogeyPose, bogey.bogey,
                         cached.model.bogeySpacing, cached.model.carrier.getViewYRot(1.0F),
@@ -532,14 +588,6 @@ public final class FarTrainRenderer {
             VertexBuffer.unbind();
             shader.clear();
             type.clearRenderState();
-        }
-    }
-
-    private static void applyBogeyAngles(CarriageBogey bogey, FarTrainSync.BogeySnapshot state) {
-        if (bogey instanceof BogeyAngles angles) {
-            angles.createoddities$getYaw().setValue(state.yaw());
-            angles.createoddities$getPitch().setValue(state.pitch());
-            angles.createoddities$getWheelAngle().setValue(state.wheelAngle());
         }
     }
 
@@ -670,12 +718,12 @@ public final class FarTrainRenderer {
                 // The bogey VBO is stored in carriage-local coordinates. Its
                 // position/rotation is applied at draw time, exactly like the
                 // real CarriageContraptionEntityRenderer does.
-                bogey.getStyle().render(bogey.getSize(), 0.0F, poseStack, capture,
-                        farLight(level, view.position()), OverlayTexture.NO_OVERLAY, 1.0F,
+                bogey.getStyle().render(bogey.getSize(), 1.0F, poseStack, capture,
+                        farLight(level, view.position()), OverlayTexture.NO_OVERLAY, 0.0F,
                         bogey.bogeyData, bogey.isUpsideDown());
                 List<Layer> layers = capture.finish();
                 if (!layers.isEmpty()) {
-                    model.bogeys.add(new BogeyModel(bogey, view.bogeys().get(bogeyIndex), layers));
+                    model.bogeys.add(new BogeyModel(bogey, bogeyIndex, view.bogeys().get(bogeyIndex), layers, System.nanoTime()));
                 }
             } catch (Throwable throwable) {
                 if (!loggedFailure) {
