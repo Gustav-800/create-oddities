@@ -1974,6 +1974,7 @@ public final class FarTrainRenderer {
             GL11.glEnable(GL11.GL_DEPTH_TEST);
             GL11.glDepthFunc(GL11.GL_GEQUAL);
             GL11.glDepthMask(false);
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
         } else {
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
