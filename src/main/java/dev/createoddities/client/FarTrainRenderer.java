@@ -1175,23 +1175,23 @@ public final class FarTrainRenderer {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
+        // DH's track helpers use raw GL. Raw GL does not update RenderSystem's
+        // cached blend/depth state, so RenderSystem.enableBlend()/depthMask()
+        // can silently become no-ops after applyNearTrackGlState() disabled
+        // blending. Force the smoke GL state directly with raw GL calls.
+        GL11.glDisable(GL11.GL_CULL_FACE);
         if (farPass) {
             RenderSystem.enableDepthTest();
             DistantHorizonsTrackHook.applyDepthStateForDh();
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         } else {
             DistantHorizonsTrackHook.applyNearTrackGlState();
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            // The near custom carriage is drawn in the main pass while DH can
-            // leave a depth layout at these pixels that rejects the smoke quad
-            // (the far DH FBO uses the inverse depth convention). Smoke from
-            // the far dummy is drawn after the opaque custom body and before
-            // vanilla particles, so render its translucent quads without a
-            // depth test instead of leaving medium-distance carriages smokeless.
-            RenderSystem.disableDepthTest();
+            GL11.glEnable(GL11.GL_BLEND);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
         }
-        RenderSystem.depthMask(false);
+        GL11.glDepthMask(false);
         // BufferUploader.drawWithShader() re-reads RenderSystem's cached
         // model-view/projection matrices and VertexBuffer.drawWithShader()
         // re-applies them, overwriting any uniforms set directly on the
@@ -1279,6 +1279,12 @@ public final class FarTrainRenderer {
             if (shader != null) {
                 shader.clear();
             }
+            GL11.glDepthMask(true);
+            GL11.glEnable(GL11.GL_DEPTH_TEST);
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_CULL_FACE);
+            // Keep RenderSystem's state cache synchronized with raw GL so the
+            // next Minecraft pass re-applies its own blend/depth state.
             RenderSystem.depthMask(true);
             RenderSystem.enableDepthTest();
             RenderSystem.disableBlend();
