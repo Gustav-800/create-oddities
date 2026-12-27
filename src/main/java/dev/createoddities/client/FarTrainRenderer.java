@@ -767,6 +767,7 @@ public final class FarTrainRenderer {
                                         .append(",world=").append(entry.getRight().world != null)
                                         .append(",pos=").append(entry.getRight().position)
                                         .append(",blockEntity=").append(entry.getRight().blockEntityData != null)
+                                        .append(",tempData=").append(entry.getRight().temporaryData == null ? "null" : entry.getRight().temporaryData.getClass().getSimpleName())
                                         .append(",hidden=").append(carrier.getContraption().isHiddenInPortal(entry.getLeft().pos()))
                                         .append("]");
                             }
@@ -926,6 +927,21 @@ public final class FarTrainRenderer {
         for (var actorEntry : carriageContraption.getActors()) {
             if (actorEntry.getRight() != null) {
                 actorEntry.getRight().world = level;
+                var actorBehaviour = com.simibubi.create.api.behaviour.movement.MovementBehaviour.REGISTRY
+                        .get(actorEntry.getLeft().state());
+                if (actorBehaviour != null) {
+                    try {
+                        // ControlsMovementBehaviour creates its LeverAngles in tick();
+                        // the dummy carrier is never ticked by the world, so do the
+                        // one-time initialization here.
+                        actorBehaviour.tick(actorEntry.getRight());
+                    } catch (Throwable throwable) {
+                        if (!loggedFailure) {
+                            loggedFailure = true;
+                            LOGGER.warn("Could not initialize far carriage actor {}: {}", actorEntry.getLeft().state(), throwable.toString());
+                        }
+                    }
+                }
             }
         }
         double radiusXZ = 12.0;
