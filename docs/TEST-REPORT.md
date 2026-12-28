@@ -1,20 +1,23 @@
 # Test report / 测试记录
 
-## 0.3.2 beta candidate build
+## 0.3.2 release build
 
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar` |
-| Size | 363,251 bytes |
-| SHA-256 | `15D1F3B92DE7676B6CD1FBE99AEDDFC4141D8EFADA95388856EF98BF0D9CE338` |
-| Built with | Gradle `clean build` in ASCII path; Java 21 |
-| Status | Build and tests passed; candidate package installed for final in-game checks |
+| Size | 362,722 bytes |
+| SHA-256 | `68E4918214AA800E9F9A7BD41F35393E2A460A074D1A8E9A52613D308B1E1371` |
+| Built with | GitHub Actions release workflow (`./gradlew clean build`, Linux LF checkout); Java 21 |
+| Status | Build, unit tests and contract tests passed; in-game checks completed during development |
+| CurseForge | Beta upload accepted; file ID `10682923` |
 
 ### Automated
 
-- `./gradlew clean build` passed: 17 tests across 4 suites (packaging contract, speed unit, cable wire-node transform, long-track contract)
+- Local Gradle `clean build` in ASCII path (Windows checkout) passed: 17 tests across 4 suites (packaging contract, speed unit, cable wire-node transform, long-track contract)
 - Forced test rerun (`./gradlew test --rerun-tasks`) passed: 17 tests, 0 failures, 0 errors
-- Local jar: `Implementation-Version: 0.3.2`; sources jar also built
+- GitHub Actions release workflow run [52338125190](https://github.com/Gustav-800/create-oddities/actions/runs/52338125190) succeeded: Build and test, Verify tag and version, Create GitHub release
+- Release assets: `create-oddities-0.3.2.jar` (362,722 bytes) and `create-oddities-0.3.2-sources.jar` (205,703 bytes); local Windows jar is 363,251 bytes because of CRLF/LF differences
+- Jar manifest `Implementation-Version: 0.3.2`
 
 ### Manual checks during 0.3.2 development
 

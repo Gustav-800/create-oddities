@@ -67,10 +67,10 @@ build/libs/create-oddities-<version>-sources.jar
 
 Gradle 和 `build.ps1` 都关闭了可变时间戳，并对 jar 条目排序；相同源码、相同依赖的重复构建应得到相同 SHA-256。
 
-0.3.2 的候选包 SHA-256：
+0.3.2 的 GitHub Actions 发布包 SHA-256：
 
 ```
-15D1F3B92DE7676B6CD1FBE99AEDDFC4141D8EFADA95388856EF98BF0D9CE338
+68E4918214AA800E9F9A7BD41F35393E2A460A074D1A8E9A52613D308B1E1371
 ```
 
 > 当前仓库的文本资源在 Windows 工作区可能被检成 CRLF；本地构建得到的行尾字节可能与 Linux CI 不同，从而产生不同哈希。发布记录以 GitHub Actions 的 LF 检出产物为准。若要跨平台比对本地构建哈希，需要统一使用 LF 检出。
