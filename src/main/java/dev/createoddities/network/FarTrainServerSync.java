@@ -19,8 +19,6 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.lang.reflect.Method;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,7 +34,6 @@ import java.util.UUID;
 public final class FarTrainServerSync {
     private static final double RANGE = 4096.0;
     private static final long STRUCTURE_REFRESH_TICKS = 20L;
-    private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final Method CARRIAGE_SERIALIZE = findCarriageSerialize();
 
     private static final Map<StructureKey, CachedStructure> STRUCTURES = new HashMap<>();
@@ -148,15 +145,6 @@ public final class FarTrainServerSync {
                     snapshots.add(new FarTrainSync.CarriageSnapshot(train.id, index,
                             posePosition, yaw, pitch, structure.hash(), structureTag,
                             carriage.bogeySpacing, List.copyOf(bogeys)));
-                    if (serverTicks % 20L == 0L) {
-                        CarriageContraptionEntity live = liveEntity(level, carriage);
-                        Vec3 livePos = live == null ? null : live.position();
-                        Vec3 delta = livePos == null ? null : posePosition.subtract(livePos);
-                        LOGGER.info("[FarTrainDiag][server] train={} idx={} anchor={} livePos={} anchorMinusLive={} yaw={} pitch={} liveYaw={} livePitch={} structureSent={}",
-                                train.id, index, posePosition, livePos, delta, yaw, pitch,
-                                live == null ? null : live.yaw, live == null ? null : live.pitch,
-                                structureTag != null);
-                    }
                 }
             }
             PacketDistributor.sendToPlayer(player,
