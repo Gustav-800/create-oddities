@@ -246,14 +246,21 @@ public final class WrenchTrackRemoval {
         List<CurveOutlineBox> curveOutlines = new ArrayList<>();
         List<BezierConnection> removalCurves = new ArrayList<>();
         boolean singleSelection = selection.second() == null;
+        RemovalPlan plan = null;
         if (selection.second() != null) {
-            RemovalPlan plan = createoddities$findRemovalPlan(level, selection.first(), selection.second());
+            plan = createoddities$findRemovalPlan(level, selection.first(), selection.second());
             if (plan != null) {
                 blocks.addAll(plan.blocks);
                 int curveGroup = 0;
                 for (BezierConnection curve : plan.curves.values()) {
                     removalCurves.add(curve);
-                    createoddities$addCurveHighlight(curve, curveOutlines, true, curveGroup++);
+                    // Close the highlighted path at a curve end that is not
+                    // attached to a removed block (a curve pointing outside the
+                    // selected range); ends touching removed blocks stay open.
+                    boolean capBack = !plan.blocks.contains(curve.bePositions.getFirst());
+                    boolean capForward = !plan.blocks.contains(curve.bePositions.getSecond());
+                    createoddities$addCurveHighlight(curve, curveOutlines, curveGroup++,
+                            capBack, capForward);
                 }
             }
         }
@@ -277,7 +284,8 @@ public final class WrenchTrackRemoval {
                 outlineModes.add(0);
                 innerX.add(0.0F);
                 innerZ.add(0.0F);
-            } else if (pos.equals(selection.first()) || pos.equals(selection.second())) {
+            } else if ((pos.equals(selection.first()) || pos.equals(selection.second()))
+                    && (plan == null || !createoddities$isCurveJunction(pos, plan, selectedBlocks))) {
                 // A selected block keeps only its outer-facing crossbar/vertical
                 // segments. A non-selected block inside the range (including a
                 // curve endpoint inside the range) is handled by the mode-1
@@ -298,6 +306,27 @@ public final class WrenchTrackRemoval {
                         List.copyOf(blocks), List.copyOf(blockStates),
                         List.copyOf(outlineModes), List.copyOf(innerX), List.copyOf(innerZ),
                         List.copyOf(curveOutlines)));
+    }
+
+    /**
+     * A selected block that is an endpoint of a highlighted curve leading
+     * outside the removed block set is an interior junction of the drawn path
+     * (the curve continues through it), so all its transverse lines are hidden
+     * and the far end of that curve closes the path instead.
+     */
+    private static boolean createoddities$isCurveJunction(BlockPos pos, RemovalPlan plan,
+                                                          Set<BlockPos> selectedBlocks) {
+        for (BezierConnection curve : plan.curves.values()) {
+            BlockPos start = curve.bePositions.getFirst();
+            BlockPos end = curve.bePositions.getSecond();
+            if (pos.equals(start) && !selectedBlocks.contains(end)) {
+                return true;
+            }
+            if (pos.equals(end) && !selectedBlocks.contains(start)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Vec3 createoddities$inwardDirection(BlockPos pos, BlockPos first, BlockPos second,
@@ -375,7 +404,8 @@ public final class WrenchTrackRemoval {
 
     private static void createoddities$addCurveHighlight(BezierConnection curve,
                                                          List<CurveOutlineBox> outlines,
-                                                         boolean removeAllTransverse, int curveGroup) {
+                                                         int curveGroup,
+                                                         boolean capBack, boolean capForward) {
         BezierConnection.SegmentAngles segments = curve.getBakedSegments();
         int length = segments.length;
         if (length <= 1) {
@@ -384,19 +414,18 @@ public final class WrenchTrackRemoval {
         int samples = Math.min(length - 1, MAX_CURVE_BOX_SAMPLES);
         float stride = samples <= 1 ? 1.0F : (float) (length - 2) / (samples - 1);
         Vec3 origin = Vec3.atLowerCornerOf(curve.bePositions.getFirst());
-        boolean keepAll = !removeAllTransverse;
         for (int sample = 0; sample < samples; sample++) {
             int index = samples == 1 ? 1
                     : 1 + Math.round(sample * (length - 2.0F) / (samples - 1));
             addOrientedBox(outlines, segments.tieTransform[index], TIE_MIN, TIE_MAX, stride, origin,
-                    curveGroup, 0, keepAll);
+                    curveGroup, 0, capBack && sample == 0, capForward && sample == samples - 1);
         }
     }
 
     private static void addOrientedBox(List<CurveOutlineBox> boxes,
                                        com.mojang.blaze3d.vertex.PoseStack.Pose pose,
                                        float[] min, float[] max, float stride, Vec3 origin,
-                                       int curveGroup, int part, boolean keepAll) {
+                                       int curveGroup, int part, boolean capBack, boolean capForward) {
         Matrix4f matrix = pose.pose();
         Vector3f localCenter = new Vector3f(
                 (min[0] + max[0]) * 0.5F, (min[1] + max[1]) * 0.5F, (min[2] + max[2]) * 0.5F);
@@ -417,7 +446,7 @@ public final class WrenchTrackRemoval {
                 axisX.x, axisX.y, axisX.z,
                 axisY.x, axisY.y, axisY.z,
                 axisZ.x, axisZ.y, axisZ.z,
-                curveGroup, part, keepAll));
+                curveGroup, part, capBack, capForward));
     }
 
     private static int createoddities$execute(ServerLevel level, ServerPlayer player, RemovalPlan plan) {

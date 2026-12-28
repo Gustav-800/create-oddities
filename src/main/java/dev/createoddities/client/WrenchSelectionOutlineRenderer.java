@@ -186,16 +186,22 @@ public final class WrenchSelectionOutlineRenderer {
                     drawThickLine(quads, prior[i], back[i], false);
                 }
             }
-            if (box.keepAll()) {
-                // Full box: draw the two end-face perimeters. The four
-                // longitudinal edges were already drawn above.
+            if (box.capBack()) {
                 for (int i = 0; i < 4; i++) {
                     if ((i & 1) == 0) {
                         drawThickLine(quads, back[i], back[i | 1], false);
-                        drawThickLine(quads, forward[i], forward[i | 1], false);
                     }
                     if ((i & 2) == 0) {
                         drawThickLine(quads, back[i], back[i | 2], false);
+                    }
+                }
+            }
+            if (box.capForward()) {
+                for (int i = 0; i < 4; i++) {
+                    if ((i & 1) == 0) {
+                        drawThickLine(quads, forward[i], forward[i | 1], false);
+                    }
+                    if ((i & 2) == 0) {
                         drawThickLine(quads, forward[i], forward[i | 2], false);
                     }
                 }

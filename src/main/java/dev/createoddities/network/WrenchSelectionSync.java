@@ -61,7 +61,8 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
             buf.writeFloat(box.axisZz());
             buf.writeVarInt(box.curveGroup());
             buf.writeVarInt(box.part());
-            buf.writeBoolean(box.keepAll());
+            buf.writeBoolean(box.capBack());
+            buf.writeBoolean(box.capForward());
         }
     }
 
@@ -99,7 +100,7 @@ public record WrenchSelectionSync(ResourceLocation dimension, BlockPos first, Bl
                     buf.readFloat(), buf.readFloat(), buf.readFloat(),
                     buf.readFloat(), buf.readFloat(), buf.readFloat(),
                     buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readVarInt(), buf.readVarInt(), buf.readBoolean()));
+                    buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean()));
         }
         return new WrenchSelectionSync(dimension, first, second, blocks, blockStates,
                 blockOutlineModes, List.copyOf(blockInnerX), List.copyOf(blockInnerZ),
