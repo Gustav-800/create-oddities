@@ -97,14 +97,29 @@ public final class WrenchTrackRemoval {
         event.setCancellationResult(InteractionResult.SUCCESS);
 
         Selection current = SELECTIONS.get(player.getUUID());
+        if (current != null && level.dimension().equals(current.dimension())
+                && (pos.equals(current.first()) || pos.equals(current.second()))) {
+            // Right-clicking an already selected track toggles it off. If two
+            // tracks were selected, the other one stays as the first point so
+            // a new second point can be picked without losing the first.
+            BlockPos remaining = pos.equals(current.first()) ? current.second() : current.first();
+            if (remaining == null) {
+                SELECTIONS.remove(player.getUUID());
+                createoddities$sendClear(level, player);
+            } else {
+                Selection selection = new Selection(current.dimension(), remaining, null);
+                SELECTIONS.put(player.getUUID(), selection);
+                createoddities$sendPreview(level, player, selection);
+            }
+            createoddities$tell(player, "deselected");
+            return;
+        }
         if (current == null || current.second() != null
                 || !level.dimension().equals(current.dimension())) {
             Selection selection = new Selection(level.dimension(), pos, null);
             SELECTIONS.put(player.getUUID(), selection);
             createoddities$tell(player, "first");
             createoddities$sendPreview(level, player, selection);
-        } else if (current.first().equals(pos)) {
-            createoddities$tell(player, "same");
         } else {
             Selection selection = new Selection(level.dimension(), current.first(), pos);
             SELECTIONS.put(player.getUUID(), selection);
@@ -152,10 +167,17 @@ public final class WrenchTrackRemoval {
             createoddities$tell(player, "no_path");
             return;
         }
+        int equivalentTracks = plan.blocks.size();
+        for (BezierConnection curve : plan.curves.values()) {
+            // A Bezier curve counts as its span in track blocks (at least 1),
+            // so a long curve cannot hide between two cheap endpoint blocks.
+            equivalentTracks += Math.max(1, (int) Math.ceil(curve.getLength()));
+        }
         int maxRemovedBlocks = OdditiesServerConfig.wrenchBatchRemovalMaxBlocks();
-        if (plan.blocks.size() > maxRemovedBlocks) {
+        if (equivalentTracks > maxRemovedBlocks) {
             player.displayClientMessage(Component.translatable(MESSAGE_PREFIX + "too_many",
-                    plan.blocks.size(), maxRemovedBlocks).withStyle(ChatFormatting.RED), true);
+                    plan.blocks.size(), plan.curves.size(), equivalentTracks, maxRemovedBlocks)
+                    .withStyle(ChatFormatting.RED), true);
             return;
         }
         for (BlockPos pos : plan.blocks) {

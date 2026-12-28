@@ -64,5 +64,6 @@
   "create_oddities.configuration.modules.train_track_editing_experience.wrench_batch_removal.enabled": "Enable Wrench Batch Removal",
   "create_oddities.config.modules.train_track_editing_experience.wrench_batch_removal.max_removed_blocks": "Max Removed Blocks per Removal",
   "create_oddities.configuration.modules.train_track_editing_experience.wrench_batch_removal.max_removed_blocks": "Max Removed Blocks per Removal",
-  "create_oddities.wrench_track_removal.too_many": "This path contains %s track blocks, exceeding the current limit of %s"
+  "create_oddities.wrench_track_removal.too_many": "This path contains %s track blocks and %s curves (%s equivalent tracks), exceeding the current limit of %s",
+  "create_oddities.wrench_track_removal.deselected": "Deselected that track block"
 }

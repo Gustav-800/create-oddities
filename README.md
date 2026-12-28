@@ -144,7 +144,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | `modules.train_track_editing_experience.aligned_track_count_hud.enabled` | `true` | **列车轨道编辑体验优化**·客户端：对齐轨道数量 HUD |
 | `modules.train_track_editing_experience.keep_start_chunk_loaded.enabled` | `true` | **列车轨道编辑体验优化**·服务端：保持起点区块加载 |
 | `modules.train_track_editing_experience.wrench_batch_removal.enabled` | `true` | **列车轨道编辑体验优化**·服务端：扳手批量拆除 |
-| `modules.train_track_editing_experience.wrench_batch_removal.max_removed_blocks` | `64` | **列车轨道编辑体验优化**·服务端：单次批量拆除数量上限（`0`–`128`，整数；`0` 表示不允许拆除） |
+| `modules.train_track_editing_experience.wrench_batch_removal.max_removed_blocks` | `64` | **列车轨道编辑体验优化**·服务端：单次批量拆除的等效轨道数量上限（轨道方块各计 1，贝塞尔弯道按长度折算，至少 1；`0`–`128`，整数；`0` 表示不允许拆除） |
 
 每个传感器的单位保存在方块实体 NBT 中，由侧面选择行为同步；全局配置只提供默认值。配置在游戏启动时加载，模块缺失对应附属时自动禁用。
 

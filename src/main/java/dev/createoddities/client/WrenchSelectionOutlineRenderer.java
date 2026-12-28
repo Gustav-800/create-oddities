@@ -93,6 +93,7 @@ public final class WrenchSelectionOutlineRenderer {
         List<Integer> states = snapshot.blockStates();
         for (int i = 0; i < blocks.size(); i++) {
             BlockPos pos = blocks.get(i);
+            boolean selected = pos.equals(snapshot.first()) || pos.equals(snapshot.second());
             BlockState state = i < states.size() ? Block.stateById(states.get(i)) : null;
             List<Integer> modes = snapshot.blockOutlineModes();
             List<Float> innerXs = snapshot.blockInnerX();
@@ -110,16 +111,17 @@ public final class WrenchSelectionOutlineRenderer {
                     ms.mulPose(Axis.YP.rotation(LongTrainTrackBlock.getOutlineRotation(state)));
                     ms.translate(-0.5, 0.0, -0.5);
                     renderShapeLocal(ms, lines, LongTrainTrackBlock.getOutlineShape(), transverseMode,
-                            true, innerX, innerZ, centerX, centerZ);
+                            true, innerX, innerZ, centerX, centerZ, selected);
                 } else {
                     renderCreateTrackShape(ms, lines, state.getValue(TrackBlock.SHAPE), transverseMode,
-                            innerX, innerZ, centerX, centerZ);
+                            innerX, innerZ, centerX, centerZ, selected);
                 }
                 ms.popPose();
                 continue;
             }
             LevelRenderer.renderLineBox(ms, lines, new AABB(pos).inflate(0.06),
-                    1.0F, 0.12F, 0.12F, 1.0F);
+                    selected ? 0.55F : 1.0F, selected ? 0.02F : 0.12F,
+                    selected ? 0.02F : 0.12F, 1.0F);
         }
         renderCurveBoxes(lines, snapshot.curveOutlines(), camera);
         ms.popPose();
@@ -176,12 +178,12 @@ public final class WrenchSelectionOutlineRenderer {
                 }
                 back[i] = new Vector3f(base).sub(az);
                 forward[i] = new Vector3f(base).add(az);
-                drawThickLine(quads, back[i], forward[i]);
+                drawThickLine(quads, back[i], forward[i], false);
             }
             Vector3f[] prior = previousForward.get(key);
             if (prior != null) {
                 for (int i = 0; i < 4; i++) {
-                    drawThickLine(quads, prior[i], back[i]);
+                    drawThickLine(quads, prior[i], back[i], false);
                 }
             }
             if (box.keepAll()) {
@@ -189,12 +191,12 @@ public final class WrenchSelectionOutlineRenderer {
                 // longitudinal edges were already drawn above.
                 for (int i = 0; i < 4; i++) {
                     if ((i & 1) == 0) {
-                        drawThickLine(quads, back[i], back[i | 1]);
-                        drawThickLine(quads, forward[i], forward[i | 1]);
+                        drawThickLine(quads, back[i], back[i | 1], false);
+                        drawThickLine(quads, forward[i], forward[i | 1], false);
                     }
                     if ((i & 2) == 0) {
-                        drawThickLine(quads, back[i], back[i | 2]);
-                        drawThickLine(quads, forward[i], forward[i | 2]);
+                        drawThickLine(quads, back[i], back[i | 2], false);
+                        drawThickLine(quads, forward[i], forward[i | 2], false);
                     }
                 }
             }
@@ -209,41 +211,42 @@ public final class WrenchSelectionOutlineRenderer {
 
     private static void renderCreateTrackShape(PoseStack ms, VertexConsumer lines, TrackShape shape,
                                                 int transverseMode, float innerX, float innerZ,
-                                                double centerX, double centerZ) {
+                                                double centerX, double centerZ, boolean selected) {
         float angle45 = Mth.PI / 4;
         TransformStack<?> msr = TransformStack.of(ms);
         if (shape == TrackShape.XO || shape == TrackShape.CR_NDX || shape == TrackShape.CR_PDX) {
             renderShapeLocal(ms, lines, AllShapes.TRACK_ORTHO.get(Direction.EAST), transverseMode,
-                    true, innerX, innerZ, centerX, centerZ);
+                    true, innerX, innerZ, centerX, centerZ, selected);
         } else if (shape == TrackShape.ZO || shape == TrackShape.CR_NDZ || shape == TrackShape.CR_PDZ) {
             renderShapeLocal(ms, lines, AllShapes.TRACK_ORTHO.get(Direction.SOUTH), transverseMode,
-                    false, innerX, innerZ, centerX, centerZ);
+                    false, innerX, innerZ, centerX, centerZ, selected);
         }
         if (shape == TrackShape.PD || shape == TrackShape.CR_PDX || shape == TrackShape.CR_PDZ) {
             msr.rotateCentered(angle45, Direction.UP);
-            renderShapeLocal(ms, lines, LONG_ORTHO, transverseMode, false, innerX, innerZ, centerX, centerZ);
+            renderShapeLocal(ms, lines, LONG_ORTHO, transverseMode, false, innerX, innerZ, centerX, centerZ, selected);
         } else if (shape == TrackShape.ND || shape == TrackShape.CR_NDX || shape == TrackShape.CR_NDZ) {
             msr.rotateCentered((float) (-Math.PI / 4), Direction.UP);
-            renderShapeLocal(ms, lines, LONG_ORTHO, transverseMode, false, innerX, innerZ, centerX, centerZ);
+            renderShapeLocal(ms, lines, LONG_ORTHO, transverseMode, false, innerX, innerZ, centerX, centerZ, selected);
         }
         if (shape == TrackShape.CR_O) {
-            renderShapeLocal(ms, lines, AllShapes.TRACK_CROSS, 0, false, 0.0F, 0.0F, 0.0, 0.0);
+            renderShapeLocal(ms, lines, AllShapes.TRACK_CROSS, 0, false, 0.0F, 0.0F, 0.0, 0.0, selected);
         } else if (shape == TrackShape.CR_D) {
             msr.rotateCentered(angle45, Direction.UP);
-            renderShapeLocal(ms, lines, LONG_CROSS, 0, false, 0.0F, 0.0F, 0.0, 0.0);
+            renderShapeLocal(ms, lines, LONG_CROSS, 0, false, 0.0F, 0.0F, 0.0, 0.0, selected);
         }
         if (shape == TrackShape.AE || shape == TrackShape.AN || shape == TrackShape.AW || shape == TrackShape.AS) {
             msr.translate(0, 1, 0);
             msr.rotateCentered(Mth.PI - AngleHelper.rad(shape.getModelRotation()), Direction.UP);
             msr.rotateX(angle45);
             msr.translate(0, -3 / 16f, 1 / 16f);
-            renderShapeLocal(ms, lines, LONG_ORTHO, transverseMode, false, innerX, innerZ, centerX, centerZ);
+            renderShapeLocal(ms, lines, LONG_ORTHO, transverseMode, false, innerX, innerZ, centerX, centerZ, selected);
         }
     }
 
     private static void renderShapeLocal(PoseStack ms, VertexConsumer quads, VoxelShape shape,
                                          int transverseMode, boolean longitudinalIsX,
-                                         float innerX, float innerZ, double centerX, double centerZ) {
+                                         float innerX, float innerZ, double centerX, double centerZ,
+                                         boolean selected) {
         Matrix4f transform = ms.last().pose();
         double shapeMinY = shape.bounds().minY;
         shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
@@ -276,7 +279,7 @@ public final class WrenchSelectionOutlineRenderer {
                     return;
                 }
             }
-            drawThickLine(quads, a, b);
+            drawThickLine(quads, a, b, selected);
         });
     }
 
@@ -286,7 +289,7 @@ public final class WrenchSelectionOutlineRenderer {
      * camera-relative world space, independent of view direction, so it looks
      * the same at all angles and remains visible from both sides.
      */
-    private static void drawThickLine(VertexConsumer quads, Vector3f a, Vector3f b) {
+    private static void drawThickLine(VertexConsumer quads, Vector3f a, Vector3f b, boolean selected) {
         Vector3f direction = new Vector3f(b).sub(a);
         float length = direction.length();
         if (length < 1.0E-5F) {
@@ -311,23 +314,24 @@ public final class WrenchSelectionOutlineRenderer {
         Vector3f bPN = new Vector3f(end).add(u).sub(v);
         Vector3f bNN = new Vector3f(end).sub(u).sub(v);
         Vector3f bNP = new Vector3f(end).sub(u).add(v);
-        emitQuad(quads, aPP, bPP, bPN, aPN);
-        emitQuad(quads, aPN, bPN, bNN, aNN);
-        emitQuad(quads, aNN, bNN, bNP, aNP);
-        emitQuad(quads, aNP, bNP, bPP, aPP);
+        emitQuad(quads, aPP, bPP, bPN, aPN, selected);
+        emitQuad(quads, aPN, bPN, bNN, aNN, selected);
+        emitQuad(quads, aNN, bNN, bNP, aNP, selected);
+        emitQuad(quads, aNP, bNP, bPP, aPP, selected);
     }
 
     private static void emitQuad(VertexConsumer quads, Vector3f p1, Vector3f p2,
-                                 Vector3f p3, Vector3f p4) {
-        emit(quads, p1);
-        emit(quads, p2);
-        emit(quads, p3);
-        emit(quads, p4);
+                                 Vector3f p3, Vector3f p4, boolean selected) {
+        emit(quads, p1, selected);
+        emit(quads, p2, selected);
+        emit(quads, p3, selected);
+        emit(quads, p4, selected);
     }
 
-    private static void emit(VertexConsumer quads, Vector3f point) {
+    private static void emit(VertexConsumer quads, Vector3f point, boolean selected) {
         quads.addVertex(IDENTITY_POSE, point.x, point.y, point.z)
-                .setColor(1.0F, 0.08F, 0.08F, 1.0F);
+                .setColor(selected ? 0.55F : 1.0F, selected ? 0.02F : 0.08F,
+                        selected ? 0.02F : 0.08F, 1.0F);
     }
 
     @SubscribeEvent

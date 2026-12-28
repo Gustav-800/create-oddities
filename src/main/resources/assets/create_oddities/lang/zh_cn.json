@@ -67,5 +67,6 @@
   "create_oddities.configuration.modules.train_track_editing_experience.wrench_batch_removal.enabled": "启用扳手批量拆除",
   "create_oddities.config.modules.train_track_editing_experience.wrench_batch_removal.max_removed_blocks": "单次批量拆除数量上限",
   "create_oddities.configuration.modules.train_track_editing_experience.wrench_batch_removal.max_removed_blocks": "单次批量拆除数量上限",
-  "create_oddities.wrench_track_removal.too_many": "所选路径包含 %s 个轨道方块，超过当前上限 %s，无法拆除"
+  "create_oddities.wrench_track_removal.too_many": "所选路径包含 %s 个轨道方块、%s 段弯道（等效 %s 个轨道），超过当前上限 %s，无法拆除",
+  "create_oddities.wrench_track_removal.deselected": "已取消该轨道的选中状态"
 }

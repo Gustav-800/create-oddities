@@ -72,8 +72,8 @@ public final class OdditiesServerConfig {
                 .define("enabled", true);
         WRENCH_BATCH_REMOVAL_MAX_BLOCKS = builder
                 .comment(
-                        "Maximum number of track blocks a single wrench batch removal may remove. Range 0-128; 0 forbids any wrench batch removal.",
-                        "单次扳手批量拆除允许拆除的最大轨道方块数量。范围 0-128；设为 0 时禁止扳手批量拆除。",
+                        "Maximum number of equivalent tracks a single wrench batch removal may remove: each track block counts 1, each Bezier curve counts its length in blocks (minimum 1). Range 0-128; 0 forbids any wrench batch removal.",
+                        "单次扳手批量拆除允许拆除的最大等效轨道数量：每个轨道方块计 1，每条贝塞尔弯道按长度折算为轨道方块数（至少 1）。范围 0-128；设为 0 时禁止扳手批量拆除。",
                         "Must be an integer.",
                         "必须为整数。"
                 )

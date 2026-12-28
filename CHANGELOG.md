@@ -13,7 +13,7 @@
   - `modules.train_track_editing_experience.placement_preview.enabled`：轨道放置预览线优化（贝塞尔预览着色、隐藏曲线端点色帽）。
   - `modules.train_track_editing_experience.aligned_track_count_hud.enabled`：对齐轨道数量 HUD。
   - `modules.train_track_editing_experience.keep_start_chunk_loaded.enabled`：保持起点 3x3 区块加载（含客户端缺失区块的预览回退）。
-  - `modules.train_track_editing_experience.wrench_batch_removal.enabled`：扳手批量拆除轨道；`max_removed_blocks` 限制单次拆除的轨道方块数量（整数，0–128，默认 64，0 表示禁止拆除）。
+  - `modules.train_track_editing_experience.wrench_batch_removal.enabled`：扳手批量拆除轨道；`max_removed_blocks` 限制单次拆除的等效轨道数量（轨道方块各计 1，贝塞尔弯道按长度折算、至少 1；整数 0–128，默认 64，0 表示禁止拆除）。再次右键已选中的轨道可取消该轨道的选中状态（保留另一端作为起点），选中的轨道框以更深的红色显示。
 - 0.3.2 性能与稳定性工作：远景渲染视锥剔除、远景烟雾独立渲染并修复与 DH 云/地平线的遮挡关系（深度足迹）、烟雾与轮子层 VBO 复用、轮子重建节流、反射与排序缓存等。
 
 ### Notes
