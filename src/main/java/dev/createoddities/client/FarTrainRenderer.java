@@ -96,6 +96,16 @@ public final class FarTrainRenderer {
     //   -Dcreateoddities.smoke.diag.lequal=true  -> draw far smoke with LEQUAL instead of GEQUAL
     private static final boolean SMOKE_DIAG_NODEPTH = Boolean.getBoolean("createoddities.smoke.diag.nodepth");
     private static final boolean SMOKE_DIAG_LEQUAL = Boolean.getBoolean("createoddities.smoke.diag.lequal");
+    // Write a depth-only footprint for far smoke after the colour pass. DH's
+    // apply/fog shaders consider a pixel "drawn" only when its depth is
+    // non-zero (reverse-Z), and DH clouds / buckets depth-test against it.
+    // Purely colour-blended smoke leaves the depth at the sky value (0), so
+    // DH post-processing drops the smoke colour. A second depth-only pass with
+    // the same billboard geometry gives the smoke a proper footprint without
+    // making particles occlude each other during the colour pass.
+    // Disable with -Dcreateoddities.smoke.depthfootprint=false.
+    private static final boolean SMOKE_DEPTH_FOOTPRINT =
+            !"false".equalsIgnoreCase(System.getProperty("createoddities.smoke.depthfootprint", "true"));
     // Reused per-frame collection buffers for smoke rendering (render thread only).
     private static final List<FarSmokePuff> NEAR_SMOKE_PUFFS = new ArrayList<>();
     private static final List<FarSmokePuff> FAR_SMOKE_PUFFS = new ArrayList<>();
@@ -2010,6 +2020,8 @@ public final class FarTrainRenderer {
             lightTexture.turnOnLightLayer();
             RenderSystem.setShader(GameRenderer::getParticleShader);
             shader = RenderSystem.getShader();
+            List<MeshData> footprintMeshes = farPass && SMOKE_DEPTH_FOOTPRINT ? new ArrayList<>() : null;
+            List<ResourceLocation> footprintTextures = farPass && SMOKE_DEPTH_FOOTPRINT ? new ArrayList<>() : null;
             if (shader != null) {
                 for (var groupEntry : groups.entrySet()) {
                     long profBuild = System.nanoTime();
@@ -2023,9 +2035,32 @@ public final class FarTrainRenderer {
                     long profDraw = System.nanoTime();
                     BufferUploader.drawWithShader(groupMesh);
                     FarTrainProfiler.record(FarTrainProfiler.SMOKE_DRAW, System.nanoTime() - profDraw);
+                    if (footprintMeshes != null) {
+                        footprintMeshes.add(groupMesh);
+                        footprintTextures.add(groupEntry.getKey());
+                    }
                     totalVertices += groupVertices;
                     drawn = true;
                 }
+            }
+            if (footprintMeshes != null && !footprintMeshes.isEmpty()) {
+                // Depth-only footprint pass: write the nearest smoke depth so
+                // DH's later cloud/transparent/fog/apply passes see the smoke
+                // pixels as real drawn geometry. Colour is masked off, so this
+                // pass is invisible.
+                long profFootprint = System.nanoTime();
+                GL11.glColorMask(false, false, false, false);
+                GL11.glDepthMask(true);
+                GL11.glDepthFunc(GL11.GL_GEQUAL);
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
+                for (int footprintIndex = 0; footprintIndex < footprintMeshes.size(); footprintIndex++) {
+                    RenderSystem.setShaderTexture(0, footprintTextures.get(footprintIndex));
+                    BufferUploader.drawWithShader(footprintMeshes.get(footprintIndex));
+                }
+                GL11.glColorMask(true, true, true, true);
+                GL11.glDepthMask(false);
+                GL11.glDepthFunc(GL11.GL_GEQUAL);
+                FarTrainProfiler.record(FarTrainProfiler.SMOKE_DRAW, System.nanoTime() - profFootprint);
             }
             if (smokeDiag) {
                 glAfter = GL11.glGetError();
@@ -2091,7 +2126,7 @@ public final class FarTrainRenderer {
                 GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewportOccl);
                 float[] depthRange = new float[2];
                 GL11.glGetFloatv(GL11.GL_DEPTH_RANGE, depthRange);
-                LOGGER.info("[FarTrainDiag][smoke-occlusion] pass={} fbo={} viewport=[{}] scissorEnabled={} scissor=[{}] depthTest={} depthFunc={} depthMask={} depthRange=[{},{}] blend={} blendSrc={} blendDst={} cull={} cullMode={} frontFace={} polyOffsetFill={} program={} shader={} diagNoDepth={} diagLequal={} dh[{}] dhConfig={} samples={} timeline={}",
+                LOGGER.info("[FarTrainDiag][smoke-occlusion] pass={} fbo={} viewport=[{}] scissorEnabled={} scissor=[{}] depthTest={} depthFunc={} depthMask={} depthRange=[{},{}] blend={} blendSrc={} blendDst={} cull={} cullMode={} frontFace={} polyOffsetFill={} program={} shader={} diagNoDepth={} diagLequal={} depthFootprint={} dh[{}] dhConfig={} samples={} timeline={}",
                         farPass ? "far-before-clouds" : "near",
                         GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING),
                         viewportOccl[0] + "," + viewportOccl[1] + "," + viewportOccl[2] + "," + viewportOccl[3],
@@ -2110,7 +2145,7 @@ public final class FarTrainRenderer {
                         GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL),
                         GL20.glGetInteger(GL20.GL_CURRENT_PROGRAM),
                         shader == null ? "null" : shader.getName(),
-                        SMOKE_DIAG_NODEPTH, SMOKE_DIAG_LEQUAL,
+                        SMOKE_DIAG_NODEPTH, SMOKE_DIAG_LEQUAL, SMOKE_DEPTH_FOOTPRINT,
                         DistantHorizonsTrackHook.dhParamSummary(),
                         DistantHorizonsTrackHook.dhGraphicsConfigSummary(),
                         smokeSampleSummary(puffs, cameraPos, baseModelView, projection, now),
