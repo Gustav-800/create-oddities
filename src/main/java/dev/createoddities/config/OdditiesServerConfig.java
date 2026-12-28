@@ -5,6 +5,10 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 /**
  * Server-side configuration (synced to clients on join): server-authoritative
  * mechanics and limits.
+ *
+ * Single-switch modules are plain booleans under their parent group, so
+ * Catnip's config screen renders them as inline toggles; modules with extra
+ * options (speed_display, wrench_batch_removal) keep a sub-section.
  */
 public final class OdditiesServerConfig {
     public static final ModConfigSpec SPEC;
@@ -20,6 +24,22 @@ public final class OdditiesServerConfig {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
         builder.push("modules");
+        FENCE_ENCASED_SHAFT_ENABLED = builder
+                .comment(
+                        "Allow right-clicking vanilla fences/bars or Create metal bars with a shaft to create an encased shaft.",
+                        "允许手持传动杆右键原版栅栏/栏杆或机械动力的金属栏杆，生成包壳传动杆。",
+                        "The technical block does not appear in the creative inventory.",
+                        "该技术方块不会出现在创造模式物品栏中。"
+                )
+                .define("fence_encased_shaft", true);
+        CABLE_BLUEPRINT_ENABLED = builder
+                .comment(
+                        "Keep Create: Crafts & Additions wire nodes when printing Create blueprints.",
+                        "在使用 Create 蓝图打印时保留机械动力：创想附加的电线节点。",
+                        "Requires Create: Crafts & Additions. If it is absent, this module stays inactive.",
+                        "需要机械动力：创想附加；缺失时该模块自动停用。"
+                )
+                .define("cable_blueprint", true);
         builder.push("speed_display");
         SPEED_DISPLAY_ENABLED = builder
                 .comment(
@@ -39,30 +59,9 @@ public final class OdditiesServerConfig {
                 .defineEnum("default_unit", SpeedUnit.METERS_PER_SECOND);
         builder.pop();
 
-        builder.push("fence_encased_shaft");
-        FENCE_ENCASED_SHAFT_ENABLED = builder
-                .comment(
-                        "Allow right-clicking vanilla fences/bars or Create metal bars with a shaft to create an encased shaft.",
-                        "允许手持传动杆右键原版栅栏/栏杆或机械动力的金属栏杆，生成包壳传动杆。",
-                        "The technical block does not appear in the creative inventory.",
-                        "该技术方块不会出现在创造模式物品栏中。"
-                )
-                .define("enabled", true);
-        builder.pop();
 
-        builder.push("cable_blueprint");
-        CABLE_BLUEPRINT_ENABLED = builder
-                .comment(
-                        "Keep Create: Crafts & Additions wire nodes when printing Create blueprints.",
-                        "在使用 Create 蓝图打印时保留机械动力：创想附加的电线节点。",
-                        "Requires Create: Crafts & Additions. If it is absent, this module stays inactive.",
-                        "需要机械动力：创想附加；缺失时该模块自动停用。"
-                )
-                .define("enabled", true);
-        builder.pop();
 
         builder.push("train_track_editing_experience");
-        builder.push("keep_start_chunk_loaded");
         KEEP_START_CHUNK_LOADED_ENABLED = builder
                 .comment(
                         "Keep a 3x3 chunk area around the selected track start block loaded while connecting a track.",
@@ -70,8 +69,7 @@ public final class OdditiesServerConfig {
                         "Server-side chunk tickets; the client preview also uses a fallback when those chunks are outside its view distance.",
                         "服务端区块票据；客户端预览也会在这些区块超出视距时使用回退处理。"
                 )
-                .define("enabled", true);
-        builder.pop();
+                .define("keep_start_chunk_loaded", true);
 
         builder.push("wrench_batch_removal");
         WRENCH_BATCH_REMOVAL_ENABLED = builder

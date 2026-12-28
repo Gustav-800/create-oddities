@@ -4,15 +4,15 @@
 
 ### Added
 
-- **DH远距离列车渲染优化**（`modules.distant_horizons_far_train_rendering.enabled`，CLIENT 客户端配置，默认启用）：一个客户端开关统一控制整条 DH 远景渲染系统；客户端向服务端订阅快照，服务端只向开启该开关的客户端发送快照。
+- **DH远距离列车渲染优化**（`modules.distant_horizons_far_train_rendering`，CLIENT 客户端配置，默认启用）：一个客户端开关统一控制整条 DH 远景渲染系统；客户端向服务端订阅快照，服务端只向开启该开关的客户端发送快照。
   - 远景轨道：对齐轨道、2:1 长轨与贝塞尔弯道使用 Create 原版模型/纹理绘制，覆盖 DH 的 LOD 视距。
   - 远距列车：车厢、转向架（轮子/活塞动画）、机械结构、连接索与远景烟雾。
   - 服务端列车快照：为 DH 远景区域的车厢提供位置/姿态/结构/转向架数据。
   - 禁用时：停止渲染与快照发送、释放全部临时状态，并恢复 DH 原生轨道渲染/原版车厢渲染。
 - **列车轨道编辑体验优化**（按 Create 惯例按职责拆分：预览线与 HUD 为 CLIENT 客户端配置；起点区块加载、扳手批量拆除及其上限为 SERVER 服务端配置；四项各自独立开关）：
-  - `modules.train_track_editing_experience.placement_preview.enabled`：轨道放置预览线优化（贝塞尔预览着色、隐藏曲线端点色帽）。
-  - `modules.train_track_editing_experience.aligned_track_count_hud.enabled`：对齐轨道数量 HUD。
-  - `modules.train_track_editing_experience.keep_start_chunk_loaded.enabled`：保持起点 3x3 区块加载（含客户端缺失区块的预览回退）。
+  - `modules.train_track_editing_experience.placement_preview`：轨道放置预览线优化（贝塞尔预览着色、隐藏曲线端点色帽）。
+  - `modules.train_track_editing_experience.aligned_track_count_hud`：对齐轨道数量 HUD。
+  - `modules.train_track_editing_experience.keep_start_chunk_loaded`：保持起点 3x3 区块加载（含客户端缺失区块的预览回退）。
   - `modules.train_track_editing_experience.wrench_batch_removal.enabled`：扳手批量拆除轨道；`max_removed_blocks` 限制单次拆除的等效轨道数量（轨道方块各计 1，贝塞尔弯道按长度折算、至少 1；整数 0–128，默认 64，0 表示禁止拆除）。再次右键已选中的轨道可取消该轨道的选中状态（保留另一端作为起点），选中的轨道框以更深的红色显示。当选中方块为某段走向选中范围外的弯道端点时，该方块隐藏横向描线，弯道位于范围外的终点绘制外侧横向端帽。
 - 0.3.2 性能与稳定性工作：远景渲染视锥剔除、远景烟雾独立渲染并修复与 DH 云/地平线的遮挡关系（深度足迹）、烟雾与轮子层 VBO 复用、轮子重建节流、反射与排序缓存等。
 
@@ -20,8 +20,9 @@
 
 - 0.3.2 新增的配置项统一到上述两个模块名下；0.3.1 及更早开发版中的 `modules.distant_horizons_track_lod`、`modules.wrench_track_removal` 等旧配置键已被移除。
 - 两个新模块都是行为开关：禁用即时生效，不涉及注册表内容。
-- `modules.distant_horizons_far_train_rendering.enabled` 为 CLIENT 客户端配置：控制本客户端是否渲染远景并向服务端订阅列车快照；关闭后不渲染并通知服务端停止向该客户端发送快照；若客户端收不到新快照，2 秒内自动清除旧快照并恢复原版显示。服务端不设独立开关，只向已订阅的客户端发送快照。远景轨道由客户端轨道图独立绘制，不依赖快照。
-- 配置布局按 Create 本体原则重排：只保留 CLIENT（渲染/界面类）与 SERVER（玩法规则、限制与服务端行为）两个配置文件，移除 COMMON 配置；原先位于 COMMON 的 `modules.cable_blueprint.enabled` 移入 SERVER 配置（键名不变，旧 COMMON 文件不再生成）。
+- `modules.distant_horizons_far_train_rendering` 为 CLIENT 客户端配置：控制本客户端是否渲染远景并向服务端订阅列车快照；关闭后不渲染并通知服务端停止向该客户端发送快照；若客户端收不到新快照，2 秒内自动清除旧快照并恢复原版显示。服务端不设独立开关，只向已订阅的客户端发送快照。远景轨道由客户端轨道图独立绘制，不依赖快照。
+- 配置布局按 Create 本体原则重排：只保留 CLIENT（渲染/界面类）与 SERVER（玩法规则、限制与服务端行为）两个配置文件，移除 COMMON 配置；原先位于 COMMON 的 `modules.cable_blueprint` 移入 SERVER 配置（键名不变，旧 COMMON 文件不再生成）。
+- 配置界面优化（Catnip）：只有一个开关的模块改为所属分组下的布尔值（去掉一层 `enabled` 子键），在 Create 配置界面中直接显示为开关，不再需要点进子界面；只有带附加选项的模块（`modules.speed_display` 的默认单位、`modules.train_track_editing_experience.wrench_batch_removal` 的数量上限）保留子界面。
 - 伺服传动器仍延后到 0.3.3。
 
 ## 0.3.1 — 2026-12-26

@@ -4,6 +4,9 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * Client-only configuration: rendering, HUD and client preferences.
+ *
+ * Single-switch modules are plain booleans under their parent group, so
+ * Catnip's config screen renders them as inline toggles instead of sub-menus.
  */
 public final class OdditiesConfig {
     public static final ModConfigSpec SPEC;
@@ -16,7 +19,6 @@ public final class OdditiesConfig {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
         builder.push("modules");
-        builder.push("typewriter_keyguard");
         TYPEWRITER_ENABLED = builder
                 .comment(
                         "Enable the wireless typewriter keyguard module.",
@@ -24,10 +26,8 @@ public final class OdditiesConfig {
                         "Requires Create: Aeronautics / Simulated. If Simulated is absent, this module stays inactive.",
                         "需要 Create: Aeronautics / Simulated；缺失时该模块自动停用。"
                 )
-                .define("enabled", true);
-        builder.pop();
+                .define("typewriter_keyguard", true);
 
-        builder.push("distant_horizons_far_train_rendering");
         DISTANT_HORIZONS_FAR_TRAIN_RENDERING_ENABLED = builder
                 .comment(
                         "Client-side render switch for the DH far-distance train rendering optimization system.",
@@ -37,11 +37,9 @@ public final class OdditiesConfig {
                         "Far tracks come from this client's own Create track graph and need no server data; far trains additionally need server snapshots. Requires Distant Horizons 3.3.3+ on the client.",
                         "远景轨道来自客户端自身的 Create 轨道图、不依赖服务端数据；远距列车还需要服务端快照。客户端需要 Distant Horizons 3.3.3 或更高版本。"
                 )
-                .define("enabled", true);
-        builder.pop();
+                .define("distant_horizons_far_train_rendering", true);
 
         builder.push("train_track_editing_experience");
-        builder.push("placement_preview");
         PLACEMENT_PREVIEW_OPTIMIZATION_ENABLED = builder
                 .comment(
                         "Recolour the unaligned Bezier part of Create's assisted track placement preview and hide the overlapping endpoint caps at curve ends.",
@@ -49,10 +47,8 @@ public final class OdditiesConfig {
                         "Client-side rendering only.",
                         "仅在客户端渲染生效。"
                 )
-                .define("enabled", true);
-        builder.pop();
+                .define("placement_preview", true);
 
-        builder.push("aligned_track_count_hud");
         ALIGNED_TRACK_COUNT_HUD_ENABLED = builder
                 .comment(
                         "Show the number of aligned track blocks in the current assisted placement preview above the hotbar.",
@@ -60,8 +56,7 @@ public final class OdditiesConfig {
                         "Client-side only.",
                         "仅在客户端生效。"
                 )
-                .define("enabled", true);
-        builder.pop();
+                .define("aligned_track_count_hud", true);
         builder.pop();
         builder.pop();
 

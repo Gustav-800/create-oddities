@@ -67,8 +67,8 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 
 | 模块 | 状态 | 前置 | 说明 |
 | --- | --- | --- | --- |
-| **Typewriter Keyguard** | ✅ 1.0.0（旧名）/ 0.2.0 当前 / 客户端 | Create + 可选 Simulated | 打字机激活时接管键盘；68 个可绑定键之外放行，F3 组合键可用，Esc 退出，F11 全屏；`modules.typewriter_keyguard.enabled` |
-| **Cable Blueprint Fix** | 🟢 0.2.1 | Create + 可选 Create: Crafts & Additions | 让 CCA 电线在 Create 蓝图打印后保留，并支持旋转/镜像；开关为服务端配置 `modules.cable_blueprint.enabled`（同步给客户端用于预览） |
+| **Typewriter Keyguard** | ✅ 1.0.0（旧名）/ 0.2.0 当前 / 客户端 | Create + 可选 Simulated | 打字机激活时接管键盘；68 个可绑定键之外放行，F3 组合键可用，Esc 退出，F11 全屏；`modules.typewriter_keyguard` |
+| **Cable Blueprint Fix** | 🟢 0.2.1 | Create + 可选 Create: Crafts & Additions | 让 CCA 电线在 Create 蓝图打印后保留，并支持旋转/镜像；开关为服务端配置 `modules.cable_blueprint`（同步给客户端用于预览） |
 | **Fence Encased Shaft** | ✅ 0.2.2 | Create | 手持传动杆右键原版栅栏/栏杆或 Create 金属栏杆，生成可传动的包壳方块；无物品，扳手只拆回传动杆，栅栏保留 |
 | **Soft Kinetics** | 🟡 研究 | Create | 把应力网络的硬过载改为连续降速；早期实验见 [create-mechanical-principles](https://github.com/Gustav-800/create-mechanical-principles) |
 | **Speed Display** | 🟢 0.2.0 / 双端 | Create + 可选 Aeronautics | 每个速度传感器可在侧面切换 m/s、km/h、节；最大速度设置上限分别为 50 / 180 / 100；显示链接和护目镜同步 |
@@ -131,17 +131,19 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 - `config/create_oddities-client.toml`：客户端渲染/界面开关（打字机按键保护、DH远距离列车渲染优化、列车轨道编辑体验优化的预览线与 HUD）
 - `config/create_oddities-server.toml`：服务端规则与限制（速度传感器、包壳传动杆、CCA 线缆蓝图、列车轨道编辑体验优化的起点区块加载与扳手批量拆除）；SERVER 配置会同步给客户端
 
+只有一个开关的模块在配置文件中是所属分组下的布尔值，在 Create 配置界面里会直接在右侧显示开关；带附加选项的模块（速度单位显示的默认单位、扳手批量拆除的数量上限）仍保留子界面。
+
 | 配置项 | 默认 | 说明 |
 | --- | --- | --- |
-| `modules.typewriter_keyguard.enabled` | `true` | 打字机按键保护 |
-| `modules.distant_horizons_far_train_rendering.enabled` | `true` | **DH远距离列车渲染优化**客户端渲染开关（CLIENT）：控制本客户端是否渲染远景轨道、远距车厢/转向架/机械结构、连接索与烟雾，并向服务端声明是否需要列车快照；服务端只向开启的客户端发送快照 |
+| `modules.typewriter_keyguard` | `true` | 打字机按键保护 |
+| `modules.distant_horizons_far_train_rendering` | `true` | **DH远距离列车渲染优化**客户端渲染开关（CLIENT）：控制本客户端是否渲染远景轨道、远距车厢/转向架/机械结构、连接索与烟雾，并向服务端声明是否需要列车快照；服务端只向开启的客户端发送快照 |
 | `modules.speed_display.enabled` | `true` | 服务端启用速度传感器单位选择 |
 | `modules.speed_display.default_unit` | `METERS_PER_SECOND` | 新放置传感器的默认单位；可选 `KILOMETERS_PER_HOUR`、`KNOTS` |
-| `modules.fence_encased_shaft.enabled` | `true` | 允许传动杆与栅栏/栏杆包壳 |
-| `modules.cable_blueprint.enabled` | `true` | **服务端**：蓝图打印保留 CCA 电线节点（配置同步给客户端用于预览） |
-| `modules.train_track_editing_experience.placement_preview.enabled` | `true` | **列车轨道编辑体验优化**·客户端：轨道放置预览线优化 |
-| `modules.train_track_editing_experience.aligned_track_count_hud.enabled` | `true` | **列车轨道编辑体验优化**·客户端：对齐轨道数量 HUD |
-| `modules.train_track_editing_experience.keep_start_chunk_loaded.enabled` | `true` | **列车轨道编辑体验优化**·服务端：保持起点区块加载 |
+| `modules.fence_encased_shaft` | `true` | 允许传动杆与栅栏/栏杆包壳 |
+| `modules.cable_blueprint` | `true` | **服务端**：蓝图打印保留 CCA 电线节点（配置同步给客户端用于预览） |
+| `modules.train_track_editing_experience.placement_preview` | `true` | **列车轨道编辑体验优化**·客户端：轨道放置预览线优化 |
+| `modules.train_track_editing_experience.aligned_track_count_hud` | `true` | **列车轨道编辑体验优化**·客户端：对齐轨道数量 HUD |
+| `modules.train_track_editing_experience.keep_start_chunk_loaded` | `true` | **列车轨道编辑体验优化**·服务端：保持起点区块加载 |
 | `modules.train_track_editing_experience.wrench_batch_removal.enabled` | `true` | **列车轨道编辑体验优化**·服务端：扳手批量拆除 |
 | `modules.train_track_editing_experience.wrench_batch_removal.max_removed_blocks` | `64` | **列车轨道编辑体验优化**·服务端：单次批量拆除的等效轨道数量上限（轨道方块各计 1，贝塞尔弯道按长度折算，至少 1；`0`–`128`，整数；`0` 表示不允许拆除） |
 

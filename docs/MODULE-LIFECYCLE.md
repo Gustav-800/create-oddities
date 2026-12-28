@@ -31,7 +31,7 @@ Minecraft 的注册表在游戏启动后不能安全地注销物品/方块，所
 
 - 注册 `fence_encased_shaft` 与 `bar_encased_shaft` 技术方块。
 - 方块始终注册，不会在运行中注销。
-- 配置 `modules.fence_encased_shaft.enabled` 只控制能否新建包壳传动杆；已有的包壳方块继续正常工作。
+- 配置 `modules.fence_encased_shaft` 只控制能否新建包壳传动杆；已有的包壳方块继续正常工作。
 - 没有物品和创造模式入口。
 - 因此不要求世界重载，`requiresWorldReload()` 使用默认的 `false`。
 
