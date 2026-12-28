@@ -44,6 +44,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.util.Mth;
@@ -62,6 +63,7 @@ import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -917,10 +919,6 @@ public final class FarTrainRenderer {
         final FarSmokeEmitter emitter;
         final float aspect;
 
-        // Per-frame sort key (far-to-near). Filled once per smoke render pass so
-        // the comparator does not recompute distanceToSqr on every comparison.
-        double renderSortKey;
-
         // Lightmap value cached by the block position of the billboard center.
         // Most puffs drift slowly, so the sampled block rarely changes and the
         // light query (chunk lookup + brightness) is skipped on most frames.
@@ -1064,9 +1062,19 @@ public final class FarTrainRenderer {
         return railwaysSmokeParams(state).offset();
     }
 
+    // Emission params live on the Railways smokestack block instance and do not
+    // depend on the block state, so resolve them once per block instead of
+    // reflecting for every smoke actor on every frame and every tick.
+    private static final Map<Block, RailwaysSmokeParams> RAILWAYS_SMOKE_PARAMS_CACHE = new HashMap<>();
+
     private static RailwaysSmokeParams railwaysSmokeParams(BlockState state) {
+        Block block = state.getBlock();
+        RailwaysSmokeParams cached = RAILWAYS_SMOKE_PARAMS_CACHE.get(block);
+        if (cached != null) {
+            return cached;
+        }
         try {
-            Object params = railwaysField(state.getBlock(), state.getBlock().getClass(), "emissionParams");
+            Object params = railwaysField(block, block.getClass(), "emissionParams");
             if (params == null) {
                 throw new NoSuchFieldException("emissionParams");
             }
@@ -1076,7 +1084,9 @@ public final class FarTrainRenderer {
             double chance = ((Number) railwaysInvoke(type, params, "particleSpawnChance")).doubleValue();
             int min = ((Number) railwaysInvoke(type, params, "minParticles")).intValue();
             int max = ((Number) railwaysInvoke(type, params, "maxParticles")).intValue();
-            return new RailwaysSmokeParams(offset, delta, chance, min, max);
+            RailwaysSmokeParams resolved = new RailwaysSmokeParams(offset, delta, chance, min, max);
+            RAILWAYS_SMOKE_PARAMS_CACHE.put(block, resolved);
+            return resolved;
         } catch (Throwable ignored) {
             return new RailwaysSmokeParams(new Vec3(0.5, 0.45, 0.5), new Vec3(0.05, 0.05, 0.05), 1.0, 1, 2);
         }
@@ -1577,15 +1587,33 @@ public final class FarTrainRenderer {
      * uniform / VertexBuffer.draw pattern as drawLayer (proven visible in the
      * near main pass); BufferUploader particle draws proved invisible here.
      */
-    private static void fillSmokeGroups(List<FarSmokePuff> puffs,
-                                        LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups,
-                                        List<List<FarSmokePuff>> pool) {
+    // Reusable primitive-key buffer for sorting smoke puffs far -> near.
+    // The low 20 mantissa bits of the (non-negative) distance are replaced by
+    // the puff index; that keeps the ordering monotonic in distance while
+    // allowing Arrays.sort(long[]) instead of a comparator-based object sort.
+    private static long[] SMOKE_SORT_KEYS = new long[0];
+
+    private static void fillSmokeGroupsSorted(List<FarSmokePuff> puffs, Vec3 cameraPos,
+                                              LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups,
+                                              List<List<FarSmokePuff>> pool) {
+        int count = puffs.size();
+        long[] keys = SMOKE_SORT_KEYS;
+        if (keys.length < count) {
+            keys = new long[count];
+            SMOKE_SORT_KEYS = keys;
+        }
+        for (int i = 0; i < count; i++) {
+            long bits = Double.doubleToRawLongBits(puffs.get(i).origin.distanceToSqr(cameraPos));
+            keys[i] = (bits & ~0xFFFFFL) | (i & 0xFFFFFL);
+        }
+        Arrays.sort(keys, 0, count);
         for (List<FarSmokePuff> previous : groups.values()) {
             previous.clear();
         }
         groups.clear();
         int poolIndex = 0;
-        for (FarSmokePuff puff : puffs) {
+        for (int k = count - 1; k >= 0; k--) {
+            FarSmokePuff puff = puffs.get((int) (keys[k] & 0xFFFFFL));
             List<FarSmokePuff> group = groups.get(puff.texture);
             if (group == null) {
                 if (poolIndex < pool.size()) {
@@ -1684,14 +1712,10 @@ public final class FarTrainRenderer {
         if (puffs.isEmpty()) {
             return;
         }
-        for (FarSmokePuff puff : puffs) {
-            puff.renderSortKey = puff.origin.distanceToSqr(cameraPos);
-        }
-        puffs.sort((a, b) -> Double.compare(b.renderSortKey, a.renderSortKey));
         Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
         Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
         LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups = NEAR_SMOKE_GROUPS;
-        fillSmokeGroups(puffs, groups, NEAR_SMOKE_GROUP_POOL);
+        fillSmokeGroupsSorted(puffs, cameraPos, groups, NEAR_SMOKE_GROUP_POOL);
         float savedFogStart = RenderSystem.getShaderFogStart();
         float savedFogEnd = RenderSystem.getShaderFogEnd();
         Matrix4f savedModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
@@ -1766,14 +1790,10 @@ public final class FarTrainRenderer {
         if (puffs.isEmpty()) {
             return;
         }
-        for (FarSmokePuff puff : puffs) {
-            puff.renderSortKey = puff.origin.distanceToSqr(cameraPos);
-        }
-        puffs.sort((a, b) -> Double.compare(b.renderSortKey, a.renderSortKey));
         Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
         Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
         LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups = FAR_SMOKE_GROUPS;
-        fillSmokeGroups(puffs, groups, FAR_SMOKE_GROUP_POOL);
+        fillSmokeGroupsSorted(puffs, cameraPos, groups, FAR_SMOKE_GROUP_POOL);
         FarTrainProfiler.record(FarTrainProfiler.SMOKE_COLLECT, System.nanoTime() - profCollect);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         if (farPass) {
