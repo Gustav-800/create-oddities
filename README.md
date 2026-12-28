@@ -129,13 +129,13 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 当前使用三个 NeoForge 配置：
 
 - `config/create_oddities-client.toml`：客户端渲染类开关（打字机按键保护）
-- `config/create_oddities-common.toml`：双端共用行为模块（CCA 线缆蓝图、列车轨道编辑体验优化）
-- `config/create_oddities-server.toml`：服务端配置（速度传感器、包壳传动杆、DH远距离列车渲染优化）；SERVER 配置会同步给客户端
+- `config/create_oddities-common.toml`：双端共用行为模块（CCA 线缆蓝图、DH远距离列车渲染优化、列车轨道编辑体验优化）
+- `config/create_oddities-server.toml`：服务端配置（速度传感器、包壳传动杆）；SERVER 配置会同步给客户端
 
 | 配置项 | 默认 | 说明 |
 | --- | --- | --- |
 | `modules.typewriter_keyguard.enabled` | `true` | 打字机按键保护 |
-| `modules.distant_horizons_far_train_rendering.enabled` | `true` | **DH远距离列车渲染优化**总开关（服务端同步）：统一控制远景轨道、远距车厢/转向架/机械结构、连接索、烟雾和服务端列车快照；禁用后整套系统停止并恢复原版渲染 |
+| `modules.distant_horizons_far_train_rendering.enabled` | `true` | **DH远距离列车渲染优化**总开关（COMMON 通用配置）：统一控制远景轨道、远距车厢/转向架/机械结构、连接索、烟雾和服务端列车快照；禁用后整套系统停止并恢复原版渲染 |
 | `modules.speed_display.enabled` | `true` | 服务端启用速度传感器单位选择 |
 | `modules.speed_display.default_unit` | `METERS_PER_SECOND` | 新放置传感器的默认单位；可选 `KILOMETERS_PER_HOUR`、`KNOTS` |
 | `modules.fence_encased_shaft.enabled` | `true` | 允许传动杆与栅栏/栏杆包壳 |

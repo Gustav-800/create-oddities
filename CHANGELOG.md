@@ -4,7 +4,7 @@
 
 ### Added
 
-- **DH远距离列车渲染优化**（`modules.distant_horizons_far_train_rendering.enabled`，SERVER 配置并同步客户端，默认启用）：一个总开关统一控制整条 DH 远景渲染系统。
+- **DH远距离列车渲染优化**（`modules.distant_horizons_far_train_rendering.enabled`，COMMON 通用配置，默认启用）：一个总开关统一控制整条 DH 远景渲染系统。
   - 远景轨道：对齐轨道、2:1 长轨与贝塞尔弯道使用 Create 原版模型/纹理绘制，覆盖 DH 的 LOD 视距。
   - 远距列车：车厢、转向架（轮子/活塞动画）、机械结构、连接索与远景烟雾。
   - 服务端列车快照：为 DH 远景区域的车厢提供位置/姿态/结构/转向架数据。

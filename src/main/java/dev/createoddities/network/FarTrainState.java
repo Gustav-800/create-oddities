@@ -1,6 +1,6 @@
 package dev.createoddities.network;
 
-import dev.createoddities.config.OdditiesServerConfig;
+import dev.createoddities.config.OdditiesCommonConfig;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,7 +18,7 @@ public final class FarTrainState {
     }
 
     public static void accept(FarTrainSync payload) {
-        if (!OdditiesServerConfig.isFarTrainRenderingEnabled()) {
+        if (!OdditiesCommonConfig.isFarTrainRenderingEnabled()) {
             clear();
             return;
         }

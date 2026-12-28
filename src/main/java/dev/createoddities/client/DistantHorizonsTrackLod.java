@@ -3,7 +3,7 @@ package dev.createoddities.client;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.rendering.EDhApiRendererMode;
 import com.simibubi.create.content.trains.track.TrackBlock;
-import dev.createoddities.config.OdditiesServerConfig;
+import dev.createoddities.config.OdditiesCommonConfig;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.fml.ModList;
@@ -48,7 +48,7 @@ public final class DistantHorizonsTrackLod {
      */
     public static boolean isFarRenderingEnabled() {
         if (!ModList.get().isLoaded("distanthorizons")
-                || !OdditiesServerConfig.isFarTrainRenderingEnabled()) {
+                || !OdditiesCommonConfig.isFarTrainRenderingEnabled()) {
             return false;
         }
         try {
