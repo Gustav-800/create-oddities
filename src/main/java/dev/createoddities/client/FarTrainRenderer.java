@@ -98,6 +98,13 @@ public final class FarTrainRenderer {
     // Reused per-frame collection buffers for smoke rendering (render thread only).
     private static final List<FarSmokePuff> NEAR_SMOKE_PUFFS = new ArrayList<>();
     private static final List<FarSmokePuff> FAR_SMOKE_PUFFS = new ArrayList<>();
+    // Reused per-texture-group containers for smoke drawing (render thread only).
+    // Entries are cleared and refilled each pass, so grouping a few hundred puffs
+    // every frame no longer allocates a map plus one list per texture group.
+    private static final LinkedHashMap<ResourceLocation, List<FarSmokePuff>> NEAR_SMOKE_GROUPS = new LinkedHashMap<>();
+    private static final LinkedHashMap<ResourceLocation, List<FarSmokePuff>> FAR_SMOKE_GROUPS = new LinkedHashMap<>();
+    private static final List<List<FarSmokePuff>> NEAR_SMOKE_GROUP_POOL = new ArrayList<>();
+    private static final List<List<FarSmokePuff>> FAR_SMOKE_GROUP_POOL = new ArrayList<>();
     private static final ThreadLocal<Boolean> FORCING_DUMMY_ACTORS = ThreadLocal.withInitial(() -> false);
     private static final ThreadLocal<Boolean> IN_ACTOR_RENDERING = ThreadLocal.withInitial(() -> false);
     private static net.minecraft.resources.ResourceLocation activeDimension;
@@ -1564,6 +1571,30 @@ public final class FarTrainRenderer {
      * uniform / VertexBuffer.draw pattern as drawLayer (proven visible in the
      * near main pass); BufferUploader particle draws proved invisible here.
      */
+    private static void fillSmokeGroups(List<FarSmokePuff> puffs,
+                                        LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups,
+                                        List<List<FarSmokePuff>> pool) {
+        for (List<FarSmokePuff> previous : groups.values()) {
+            previous.clear();
+        }
+        groups.clear();
+        int poolIndex = 0;
+        for (FarSmokePuff puff : puffs) {
+            List<FarSmokePuff> group = groups.get(puff.texture);
+            if (group == null) {
+                if (poolIndex < pool.size()) {
+                    group = pool.get(poolIndex);
+                } else {
+                    group = new ArrayList<>();
+                    pool.add(group);
+                }
+                poolIndex++;
+                groups.put(puff.texture, group);
+            }
+            group.add(puff);
+        }
+    }
+
     private static MeshData buildSmokeMeshForGroup(List<FarSmokePuff> puffs, ClientLevel level,
                                                     Vector3f left, Vector3f up, Vec3 cameraPos,
                                                     long now, boolean particleFormat) {
@@ -1653,10 +1684,8 @@ public final class FarTrainRenderer {
         puffs.sort((a, b) -> Double.compare(b.renderSortKey, a.renderSortKey));
         Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
         Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
-        LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups = new LinkedHashMap<>();
-        for (FarSmokePuff puff : puffs) {
-            groups.computeIfAbsent(puff.texture, key -> new ArrayList<>()).add(puff);
-        }
+        LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups = NEAR_SMOKE_GROUPS;
+        fillSmokeGroups(puffs, groups, NEAR_SMOKE_GROUP_POOL);
         float savedFogStart = RenderSystem.getShaderFogStart();
         float savedFogEnd = RenderSystem.getShaderFogEnd();
         Matrix4f savedModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
@@ -1737,10 +1766,8 @@ public final class FarTrainRenderer {
         puffs.sort((a, b) -> Double.compare(b.renderSortKey, a.renderSortKey));
         Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
         Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
-        LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups = new LinkedHashMap<>();
-        for (FarSmokePuff puff : puffs) {
-            groups.computeIfAbsent(puff.texture, key -> new ArrayList<>()).add(puff);
-        }
+        LinkedHashMap<ResourceLocation, List<FarSmokePuff>> groups = FAR_SMOKE_GROUPS;
+        fillSmokeGroups(puffs, groups, FAR_SMOKE_GROUP_POOL);
         FarTrainProfiler.record(FarTrainProfiler.SMOKE_COLLECT, System.nanoTime() - profCollect);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         if (farPass) {
