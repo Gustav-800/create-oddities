@@ -7,6 +7,7 @@ import com.simibubi.create.content.trains.entity.CarriageBogey;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.graph.DimensionPalette;
+import dev.createoddities.config.OdditiesServerConfig;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -63,6 +64,15 @@ public final class FarTrainServerSync {
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         if (server == null) {
+            return;
+        }
+        if (!OdditiesServerConfig.isFarTrainRenderingEnabled()) {
+            // Switching the system off must leave no cached train data behind.
+            if (!STRUCTURES.isEmpty() || !SENT_STRUCTURES.isEmpty() || !WHEEL_STATES.isEmpty()) {
+                STRUCTURES.clear();
+                SENT_STRUCTURES.clear();
+                WHEEL_STATES.clear();
+            }
             return;
         }
         serverTicks++;

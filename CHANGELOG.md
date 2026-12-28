@@ -4,19 +4,23 @@
 
 ### Added
 
-- Optional Distant Horizons integration: when Distant Horizons is installed, simplified track-graph geometry is rendered as custom DH LOD boxes beyond the normal client view distance. This covers aligned tracks, 2:1 Long Train Tracks and Bezier curves from the synced client track graph.
-- Client config `modules.distant_horizons_track_lod.enabled` can disable the DH track LOD integration.
-- Replaced the DH box LOD for straight tracks with a custom far-track renderer that reuses Create's original 	ie/leftSegment/
-ightSegment models and textures; broken/old DH box groups are no longer built.
-- Distant Horizons is an optional client-side dependency; the module is skipped when DH is absent or incompatible.
-- When the module is enabled, DH's native voxel LOD is told to ignore all Create `TrackBlock` entries (including Long Train Track), so aligned and curved tracks are rendered only by the custom LOD geometry.
-
-- Added an independent server-side wrench module: right-click two aligned track blocks with Create's wrench, then sneak-right-click air to remove both blocks and the aligned/Bezier track between them; items and curve/girder items are returned to the inventory. On loops the shortest physical arc is selected. Controlled by `modules.wrench_track_removal.enabled`.
+- **DH远距离列车渲染优化**（`modules.distant_horizons_far_train_rendering.enabled`，SERVER 配置并同步客户端，默认启用）：一个总开关统一控制整条 DH 远景渲染系统。
+  - 远景轨道：对齐轨道、2:1 长轨与贝塞尔弯道使用 Create 原版模型/纹理绘制，覆盖 DH 的 LOD 视距。
+  - 远距列车：车厢、转向架（轮子/活塞动画）、机械结构、连接索与远景烟雾。
+  - 服务端列车快照：为 DH 远景区域的车厢提供位置/姿态/结构/转向架数据。
+  - 禁用时：停止渲染与快照发送、释放全部临时状态，并恢复 DH 原生轨道渲染/原版车厢渲染。
+- **列车轨道编辑体验优化**（COMMON 配置，四项独立开关）：
+  - `modules.train_track_editing_experience.placement_preview.enabled`：轨道放置预览线优化（贝塞尔预览着色、隐藏曲线端点色帽）。
+  - `modules.train_track_editing_experience.aligned_track_count_hud.enabled`：对齐轨道数量 HUD。
+  - `modules.train_track_editing_experience.keep_start_chunk_loaded.enabled`：保持起点 3x3 区块加载（含客户端缺失区块的预览回退）。
+  - `modules.train_track_editing_experience.wrench_batch_removal.enabled`：扳手批量拆除轨道；`max_removed_blocks` 限制单次拆除的轨道方块数量（整数，0–128，默认 64，0 表示禁止拆除）。
+- 0.3.2 性能与稳定性工作：远景渲染视锥剔除、远景烟雾独立渲染并修复与 DH 云/地平线的遮挡关系（深度足迹）、烟雾与轮子层 VBO 复用、轮子重建节流、反射与排序缓存等。
 
 ### Notes
 
-- The 0.3.2 scope is the Distant Horizons far-track rendering work only. The servo transmission is deferred to 0.3.3.
-- Performance work for 0.3.2: the client track-graph curve renderer now submits only visible curve segments, and DH track LOD density/cache work is tracked as part of the same release.
+- 0.3.2 新增的配置项统一到上述两个模块名下；0.3.1 及更早开发版中的 `modules.distant_horizons_track_lod`、`modules.wrench_track_removal` 等旧配置键已被移除。
+- 两个新模块都是行为开关：禁用即时生效，不涉及注册表内容。
+- 伺服传动器仍延后到 0.3.3。
 
 ## 0.3.1 — 2026-12-26
 

@@ -1,6 +1,6 @@
 # 模块生命周期 / Module lifecycle
 
-模块体系从 0.2.0 开始，按“是否注册或控制游戏内容”分为行为模块、内容模块和常驻核心内容。当前状态更新到 0.3.1。
+模块体系从 0.2.0 开始，按“是否注册或控制游戏内容”分为行为模块、内容模块和常驻核心内容。当前状态更新到 0.3.2。
 
 ## 行为模块
 
@@ -53,13 +53,16 @@ Minecraft 的注册表在游戏启动后不能安全地注销物品/方块，所
 - 如果关闭模块会影响已有方块/物品的行为，配置项应标注“进入世界后生效”，并实现 `requiresWorldReload()`。
 - 关闭内容模块后，已存在的物品/方块不应导致崩溃；相关逻辑必须 fail-open（检测不到注册内容时直接跳过）。
 
-## 当前状态（0.3.1）
+## 当前状态（0.3.2）
 
 | 类别 | 内容 |
 | --- | --- |
 | 行为模块 | `typewriter_keyguard`、`speed_display`、`cable_blueprint` |
 | 内容模块 | `fence_encased_shaft`（0.2.2，配置即时生效，仅控制新转换） |
 | 常驻核心内容 | `long_train_track`（0.3.0，无模块开关） |
-| 客户端/临时行为 | 铺轨预览颜色与 HUD、起点区块临时票据、弯道客户端轨道图渲染（0.3.1，无持久配置状态） |
+| 系统模块 | `distant_horizons_far_train_rendering`（0.3.2，SERVER 配置并同步客户端，**单总开关**统一控制远景轨道、远距车厢/转向架/机械结构、连接索、烟雾和服务端列车快照；需要客户端安装 DH；禁用时停止所有子路径并恢复原版/DH 原生渲染） |
+| 编辑体验模块 | `train_track_editing_experience`（0.3.2，COMMON 配置）：`placement_preview`、`aligned_track_count_hud`、`keep_start_chunk_loaded`、`wrench_batch_removal` 各有独立开关；批量拆除另有整数上限 `max_removed_blocks`（0–128，默认 64）；禁用时清理临时票据、选择与预览等状态 |
+
+0.3.1 的铺轨预览颜色/HUD、起点区块临时票据与弯道客户端轨道图渲染，在 0.3.2 中归入 `train_track_editing_experience` 与 `distant_horizons_far_train_rendering` 两个可配置模块。
 
 0.2.0 时还没有内容模块；当时这条约束只记录在接口和文档中。0.2.2 的 `fence_encased_shaft` 是第一个可开关的内容模块，0.3.0 的 `long_train_track` 则是第一个常驻核心内容。

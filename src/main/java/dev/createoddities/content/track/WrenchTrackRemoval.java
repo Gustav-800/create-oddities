@@ -12,7 +12,7 @@ import com.simibubi.create.content.trains.track.TrackBlockEntity;
 import com.simibubi.create.content.trains.track.TrackRenderer;
 import com.simibubi.create.content.trains.track.TrackShape;
 import dev.createoddities.CreateOddities;
-import dev.createoddities.config.OdditiesServerConfig;
+import dev.createoddities.config.OdditiesCommonConfig;
 import dev.createoddities.network.CurveOutlineBox;
 import dev.createoddities.network.WrenchSelectionSync;
 import net.minecraft.ChatFormatting;
@@ -81,7 +81,7 @@ public final class WrenchTrackRemoval {
         if (!(event.getLevel() instanceof ServerLevel level)
                 || event.getHand() != InteractionHand.MAIN_HAND
                 || !(event.getItemStack().getItem() instanceof WrenchItem)
-                || !OdditiesServerConfig.isWrenchTrackRemovalEnabled()) {
+                || !OdditiesCommonConfig.isWrenchBatchRemovalEnabled()) {
             return;
         }
         ServerPlayer player = (ServerPlayer) event.getEntity();
@@ -118,7 +118,7 @@ public final class WrenchTrackRemoval {
         if (!(event.getLevel() instanceof ServerLevel level)
                 || event.getHand() != InteractionHand.MAIN_HAND
                 || !(event.getItemStack().getItem() instanceof WrenchItem)
-                || !OdditiesServerConfig.isWrenchTrackRemovalEnabled()) {
+                || !OdditiesCommonConfig.isWrenchBatchRemovalEnabled()) {
             return;
         }
         ServerPlayer player = (ServerPlayer) event.getEntity();
@@ -150,6 +150,12 @@ public final class WrenchTrackRemoval {
         RemovalPlan plan = createoddities$findRemovalPlan(level, selection.first(), selection.second());
         if (plan == null) {
             createoddities$tell(player, "no_path");
+            return;
+        }
+        int maxRemovedBlocks = OdditiesCommonConfig.wrenchBatchRemovalMaxBlocks();
+        if (plan.blocks.size() > maxRemovedBlocks) {
+            player.displayClientMessage(Component.translatable(MESSAGE_PREFIX + "too_many",
+                    plan.blocks.size(), maxRemovedBlocks).withStyle(ChatFormatting.RED), true);
             return;
         }
         for (BlockPos pos : plan.blocks) {
@@ -187,7 +193,7 @@ public final class WrenchTrackRemoval {
         if (selection == null) {
             return;
         }
-        if (!OdditiesServerConfig.isWrenchTrackRemovalEnabled()
+        if (!OdditiesCommonConfig.isWrenchBatchRemovalEnabled()
                 || !player.level().dimension().equals(selection.dimension())
                 || !(player.getMainHandItem().getItem() instanceof WrenchItem)) {
             SELECTIONS.remove(player.getUUID());

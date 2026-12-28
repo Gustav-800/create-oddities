@@ -5,9 +5,9 @@
 | | |
 | --- | --- |
 | Artifact | `create-oddities-0.3.2.jar`（开发原型） |
-| Size | 369986 bytes |
-| SHA-256 | `1B600CEE93AC199DE0A9434CA5E4CF725DC173B7F7812BE7DA1FC0DB2AFC6F3B` |
-| Status | Compile and existing tests passed; waiting for in-game verification |
+| Size | 360315 bytes |
+| SHA-256 | `9666CF991F2F8E9896D86D2315964C449486567389DBD17B6E82D82DFE1F790F` |
+| Status | 0.3.2 wrap-up: compile and existing tests passed; awaiting in-game config-switch confirmation |
 
 - `TrackGraphStraightRenderer` added for unloaded straight track edges
 - Static far tracks now render their real block models (straight, 45-degree diagonal, long 2:1 and slope); far culling follows DH render distance and uses the track block midpoint for chunk ownership

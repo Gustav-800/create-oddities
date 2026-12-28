@@ -64,6 +64,10 @@ public final class WrenchSelectionOutlineRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             return;
         }
+        if (!dev.createoddities.config.OdditiesCommonConfig.isWrenchBatchRemovalEnabled()) {
+            WrenchSelectionState.clear();
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) {
@@ -328,7 +332,8 @@ public final class WrenchSelectionOutlineRenderer {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
-        if (Minecraft.getInstance().level == null) {
+        if (Minecraft.getInstance().level == null
+                || !dev.createoddities.config.OdditiesCommonConfig.isWrenchBatchRemovalEnabled()) {
             WrenchSelectionState.clear();
         }
     }

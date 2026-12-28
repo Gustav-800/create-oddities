@@ -1,6 +1,6 @@
-# 扳手连续轨道拆除
+# 扳手批量拆除轨道
 
-独立的服务端功能，默认启用，与 Distant Horizons 轨道远景渲染无关。
+属于“列车轨道编辑体验优化”模块（COMMON 配置），与 Distant Horizons 无关。
 
 ## 使用方式
 
@@ -32,11 +32,14 @@
 
 ## 配置
 
-`config/create_oddities-server.toml`
+`config/create_oddities-common.toml`
 
 ```toml
-[modules.wrench_track_removal]
+[modules.train_track_editing_experience.wrench_batch_removal]
 enabled = true
+max_removed_blocks = 64
 ```
 
-关闭后右键行为完全交还给 Create 原版扳手。
+`max_removed_blocks` 为整数，范围 0–128，默认 64；单次拆除的轨道方块数量超过上限时不会拆除任何方块并给出提示，0 表示禁止扳手批量拆除。
+
+关闭开关后右键行为完全交还给 Create 原版扳手，当前选择与客户端预览会被清理。

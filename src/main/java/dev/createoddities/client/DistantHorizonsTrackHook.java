@@ -27,8 +27,6 @@ import org.slf4j.LoggerFactory;
  */
 public final class DistantHorizonsTrackHook {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
-    private static final long FRAME_WINDOW_NANOS = 100_000_000L;
-    private static volatile long lastRenderNanos;
     private static boolean registered;
     private static boolean loggedFailure;
 
@@ -54,10 +52,6 @@ public final class DistantHorizonsTrackHook {
     }
 
     private DistantHorizonsTrackHook() {
-    }
-
-    public static boolean hasRenderedThisFrame() {
-        return System.nanoTime() - lastRenderNanos < FRAME_WINDOW_NANOS;
     }
 
     public static void register() {
@@ -160,7 +154,6 @@ public final class DistantHorizonsTrackHook {
                 RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
                 snapshot.restore();
             }
-            lastRenderNanos = System.nanoTime();
         } catch (Throwable throwable) {
             if (!loggedFailure) {
                 loggedFailure = true;

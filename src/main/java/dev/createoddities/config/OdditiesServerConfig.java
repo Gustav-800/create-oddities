@@ -3,14 +3,14 @@ package dev.createoddities.config;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
- * Server-side configuration for the velocity sensor unit behaviour.
+ * Server-side configuration (synced to clients on join).
  */
 public final class OdditiesServerConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue SPEED_DISPLAY_ENABLED;
     public static final ModConfigSpec.EnumValue<SpeedUnit> SPEED_UNIT;
     public static final ModConfigSpec.BooleanValue FENCE_ENCASED_SHAFT_ENABLED;
-    public static final ModConfigSpec.BooleanValue WRENCH_TRACK_REMOVAL_ENABLED;
+    public static final ModConfigSpec.BooleanValue DISTANT_HORIZONS_FAR_TRAIN_RENDERING_ENABLED;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -46,13 +46,15 @@ public final class OdditiesServerConfig {
                 .define("enabled", true);
         builder.pop();
 
-        builder.push("wrench_track_removal");
-        WRENCH_TRACK_REMOVAL_ENABLED = builder
+        builder.push("distant_horizons_far_train_rendering");
+        DISTANT_HORIZONS_FAR_TRAIN_RENDERING_ENABLED = builder
                 .comment(
-                        "Allow selecting two aligned track blocks with Create's wrench, then sneak-right-clicking air to remove both blocks and every aligned/Bezier track between them, returning items to the inventory.",
-                        "允许手持机械动力扳手右键两段对齐轨道，再蹲下对着空气右键，拆除两段轨道以及中间的所有对齐/贝塞尔轨道，并将物品返还背包。",
-                        "Server-side and independent from Distant Horizons.",
-                        "服务端功能，与 Distant Horizons 无关。"
+                        "Master switch for the DH far-distance train rendering optimization system.",
+                        "DH远距离列车渲染优化系统的总开关。",
+                        "One switch controls the whole system: Distant Horizons far tracks, far carriages/bogeys/actors, couplings and smoke, plus the server-side train snapshots that feed the client renderers. When disabled, every part stops and restores native rendering.",
+                        "一个开关控制整套系统：Distant Horizons 远景轨道、远距车厢/转向架/机械结构、连接索与烟雾，以及为客户端渲染提供数据的服务端列车快照。禁用后所有部分停止运行并恢复原版渲染。",
+                        "Server-side and synced to clients; requires Distant Horizons 3.3.3+ on the client.",
+                        "服务端配置并同步到客户端；客户端需要 Distant Horizons 3.3.3 或更高版本。"
                 )
                 .define("enabled", true);
         builder.pop();
@@ -77,14 +79,6 @@ public final class OdditiesServerConfig {
         }
     }
 
-    public static boolean isWrenchTrackRemovalEnabled() {
-        try {
-            return WRENCH_TRACK_REMOVAL_ENABLED.get();
-        } catch (RuntimeException ignored) {
-            return false;
-        }
-    }
-
     public static boolean isSpeedDisplayEnabled() {
         try {
             return SPEED_DISPLAY_ENABLED.get();
@@ -93,7 +87,13 @@ public final class OdditiesServerConfig {
         }
     }
 
-
+    public static boolean isFarTrainRenderingEnabled() {
+        try {
+            return DISTANT_HORIZONS_FAR_TRAIN_RENDERING_ENABLED.get();
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
 
     private OdditiesServerConfig() {
     }

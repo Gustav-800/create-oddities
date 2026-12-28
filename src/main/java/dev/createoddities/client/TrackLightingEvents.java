@@ -36,6 +36,9 @@ public final class TrackLightingEvents {
     }
 
     public static void onBlockChanged(BlockPos pos) {
+        if (!DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+            return;
+        }
         int centerX = pos.getX() >> 4;
         int centerZ = pos.getZ() >> 4;
         for (int dx = -1; dx <= 1; dx++) {
@@ -54,6 +57,9 @@ public final class TrackLightingEvents {
      * the normal local dirty-chunk path, never a full cache rebuild.
      */
     public static void requestChunkLoadRebuild(ChunkPos chunk) {
+        if (!DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+            return;
+        }
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 LOAD_SETTLE.add(new ChunkPos(chunk.x + dx, chunk.z + dz));
@@ -63,6 +69,9 @@ public final class TrackLightingEvents {
     }
 
     public static void tickDelayed() {
+        if (!DistantHorizonsTrackLod.isFarRenderingEnabled()) {
+            return;
+        }
         long now = System.nanoTime();
         long deadline = loadSettleDeadlineNanos;
         if (deadline == 0L || now < deadline) {
@@ -110,6 +119,14 @@ public final class TrackLightingEvents {
 
     public static void clearStraight() {
         STRAIGHT_DIRTY.clear();
+    }
+
+    /** Drops all pending dirty/rebuild work when the far-render system is off. */
+    public static void clearPending() {
+        STRAIGHT_DIRTY.clear();
+        CURVE_DIRTY.clear();
+        LOAD_SETTLE.clear();
+        loadSettleDeadlineNanos = 0L;
     }
 
     public static void clearCurve() {

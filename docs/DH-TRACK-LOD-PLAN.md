@@ -100,7 +100,7 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 ## 当前原型
 
 - 客户端类：`TrackGraphCurveRenderer`（弯道）、`TrackGraphStraightRenderer`（直轨）、`DistantHorizonsTrackLod`（仅负责 DH 原生轨道排除）
-- 配置：`modules.distant_horizons_track_lod.enabled`（默认启用）
+- 配置：`modules.distant_horizons_far_train_rendering.enabled`（默认启用，属于统一的“DH远距离列车渲染优化”系统，同时控制远景列车、连接索、烟雾与服务端快照）
 - 可选依赖：仅 `DistantHorizonsApi 7.2.0` 编译时依赖；DH 本体不打包
 - 数据源：客户端 `CreateClient.RAILWAYS` 轨道图（直轨与 `BezierConnection` 弯道）
 - 弯道：沿贝塞尔曲线分段渲染，段距离以 DH LOD 范围为界；使用 Create 的 `tie`/`leftSegment`/`rightSegment` 原版模型与纹理
@@ -111,7 +111,7 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 - 启用条件：仅当 DH 已安装、本模块配置启用、DH LOD 渲染启用且渲染距离有效时启用；否则恢复 Create 原生主端点曲线渲染
 - 区块边界：按轨道方块中心所在区块判断，避免长轨在区块边界被整段截断
 - 原生去重：DH 的 `ignoredRenderBlockCsv` 使用方块 ID；启用时写入所有继承 `TrackBlock` 的方块 ID 并清除 DH 缓存，配置关闭时移除
-- 旧版 92,068 盒子的 DH 盒子 LOD 已停用，代码保留为历史回退参考
+- 旧版 92,068 盒子的 DH 盒子 LOD 原型代码已移除；现由自定义远距轨道渲染器接管
 - 不放置代理方块、不额外加载区块；DH 未安装或 API 不兼容时自动跳过
 
 ### 待验证

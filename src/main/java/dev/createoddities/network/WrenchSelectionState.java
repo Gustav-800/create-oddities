@@ -1,5 +1,6 @@
 package dev.createoddities.network;
 
+import dev.createoddities.config.OdditiesCommonConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 
@@ -17,6 +18,10 @@ public final class WrenchSelectionState {
     }
 
     public static void accept(WrenchSelectionSync payload) {
+        if (!OdditiesCommonConfig.isWrenchBatchRemovalEnabled()) {
+            clear();
+            return;
+        }
         snapshot = new Snapshot(payload.dimension(), payload.first(), payload.second(),
                 payload.blocks(), payload.blockStates(), payload.blockOutlineModes(),
                 payload.blockInnerX(), payload.blockInnerZ(), payload.curveOutlines());

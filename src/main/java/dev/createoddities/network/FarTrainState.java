@@ -1,5 +1,7 @@
 package dev.createoddities.network;
 
+import dev.createoddities.config.OdditiesServerConfig;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -16,6 +18,10 @@ public final class FarTrainState {
     }
 
     public static void accept(FarTrainSync payload) {
+        if (!OdditiesServerConfig.isFarTrainRenderingEnabled()) {
+            clear();
+            return;
+        }
         // Structure NBT is sent only with the first/changed snapshot. A later
         // pose-only snapshot for the same structure must not erase it before
         // the render thread has built the model.

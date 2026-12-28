@@ -131,16 +131,21 @@ public final class OdditiesClientEvents {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
-        TrackLightingEvents.tickDelayed();
+        boolean farRenderingActive = DistantHorizonsTrackLod.isFarRenderingEnabled();
+        if (farRenderingActive) {
+            TrackLightingEvents.tickDelayed();
+        } else {
+            TrackLightingEvents.clearPending();
+        }
+        // Always tick restore: queued Flywheel re-adds must finish even after
+        // the far-rendering system is switched off.
         FarTrainRenderer.tickVisualRestore();
-        boolean trackSuppressionActive = ModList.get().isLoaded("distanthorizons")
-                && DistantHorizonsTrackLod.isFarRenderingEnabled();
-        TrackRenderSuppression.setFarActive(trackSuppressionActive);
-        if (trackSuppressionActive != createoddities$lastTrackSuppressionActive) {
-            createoddities$lastTrackSuppressionActive = trackSuppressionActive;
+        TrackRenderSuppression.setFarActive(farRenderingActive);
+        if (farRenderingActive != createoddities$lastTrackSuppressionActive) {
+            createoddities$lastTrackSuppressionActive = farRenderingActive;
             FarTrainRenderer.releaseSuppressedVisuals();
             Minecraft mc = Minecraft.getInstance();
-            if (trackSuppressionActive) {
+            if (farRenderingActive) {
                 // Tracks may have been laid while this feature was disabled;
                 // Create's version or chunk events are not guaranteed to make
                 // our cache aware of the re-enable transition.
@@ -150,6 +155,9 @@ public final class OdditiesClientEvents {
             if (mc.levelRenderer != null) {
                 mc.levelRenderer.allChanged();
             }
+        }
+        if (!farRenderingActive) {
+            dev.createoddities.network.FarTrainState.clear();
         }
         if (ModList.get().isLoaded("distanthorizons")) {
             DistantHorizonsTrackHook.register();

@@ -32,7 +32,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | 版本 | 状态 | 内容 |
 | --- | --- | --- |
 | **1.0.0** | 已发布（旧名 *Create: Every Key a Gem* / *机械动力：字字珠玑*） | 打字机按键保护。客户端模组，需要 Simulated |
-| **0.3.2** | 开发中 | 安装 Distant Horizons 时，使用真实轨道模型渲染远景对齐轨道与弯道，并包含性能优化；另有独立扳手连续拆除轨道模块 |
+| **0.3.2** | 开发中（未发布，待确认） | **DH远距离列车渲染优化**（统一开关：远景轨道、远距车厢/转向架/机械结构、连接索、烟雾及服务端快照）；**列车轨道编辑体验优化**（放置预览线、对齐轨道数量 HUD、起点区块加载、扳手批量拆除，各自独立开关）；性能优化 |
 | **0.3.1** | Beta（GitHub Release；CurseForge Beta，文件 ID 10604695） | 辅助铺轨预览：绿色/粉色渐变、对齐轨道数量 HUD；起点周围 3×3 区块临时加载；所有弯道统一由客户端轨道图渲染；Xaero/Create 列车地图按真实斜率绘制长轨直线 |
 | **0.3.0** | Beta（GitHub Release；CurseForge Beta，文件 ID 10448312） | 八方向 2:1 长列车轨道、批量放置、弯道/列车/站点兼容、掉落与工具标签 |
 | **0.2.2** | Beta（GitHub Release；CurseForge Beta） | 传动杆包壳栅栏/栏杆、图标/封面、构建与测试基础设施 |
@@ -128,18 +128,23 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 
 当前使用三个 NeoForge 配置：
 
-- `config/create_oddities-client.toml`：打字机模块、Distant Horizons 轨道 LOD
-- `config/create_oddities-common.toml`：CCA 线缆蓝图模块（`modules.cable_blueprint.enabled`）
-- `config/create_oddities-server.toml`：速度传感器单位和包壳传动杆模块
+- `config/create_oddities-client.toml`：客户端渲染类开关（打字机按键保护）
+- `config/create_oddities-common.toml`：双端共用行为模块（CCA 线缆蓝图、列车轨道编辑体验优化）
+- `config/create_oddities-server.toml`：服务端配置（速度传感器、包壳传动杆、DH远距离列车渲染优化）；SERVER 配置会同步给客户端
 
 | 配置项 | 默认 | 说明 |
 | --- | --- | --- |
 | `modules.typewriter_keyguard.enabled` | `true` | 打字机按键保护 |
-| `modules.distant_horizons_track_lod.enabled` | `true` | 安装 Distant Horizons 时启用轨道远景渲染 |
-| `modules.wrench_track_removal.enabled` | `true` | 启用扳手连续拆除轨道（独立服务端功能） |
+| `modules.distant_horizons_far_train_rendering.enabled` | `true` | **DH远距离列车渲染优化**总开关（服务端同步）：统一控制远景轨道、远距车厢/转向架/机械结构、连接索、烟雾和服务端列车快照；禁用后整套系统停止并恢复原版渲染 |
 | `modules.speed_display.enabled` | `true` | 服务端启用速度传感器单位选择 |
 | `modules.speed_display.default_unit` | `METERS_PER_SECOND` | 新放置传感器的默认单位；可选 `KILOMETERS_PER_HOUR`、`KNOTS` |
 | `modules.fence_encased_shaft.enabled` | `true` | 允许传动杆与栅栏/栏杆包壳 |
+| `modules.cable_blueprint.enabled` | `true` | 蓝图打印保留 CCA 电线节点 |
+| `modules.train_track_editing_experience.placement_preview.enabled` | `true` | **列车轨道编辑体验优化**：轨道放置预览线优化 |
+| `modules.train_track_editing_experience.aligned_track_count_hud.enabled` | `true` | 对齐轨道数量 HUD |
+| `modules.train_track_editing_experience.keep_start_chunk_loaded.enabled` | `true` | 保持起点区块加载 |
+| `modules.train_track_editing_experience.wrench_batch_removal.enabled` | `true` | 扳手批量拆除 |
+| `modules.train_track_editing_experience.wrench_batch_removal.max_removed_blocks` | `64` | 单次批量拆除数量上限（`0`–`128`，整数；`0` 表示不允许拆除） |
 
 每个传感器的单位保存在方块实体 NBT 中，由侧面选择行为同步；全局配置只提供默认值。配置在游戏启动时加载，模块缺失对应附属时自动禁用。
 
