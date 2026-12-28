@@ -103,6 +103,13 @@ public final class OdditiesClientEvents {
     }
 
     @SubscribeEvent
+    public static void recordRenderStageTimeline(RenderLevelStageEvent event) {
+        if (DistantHorizonsTrackHook.smokeDiagEnabled()) {
+            DistantHorizonsTrackHook.noteTimeline("mc-" + event.getStage());
+        }
+    }
+
+    @SubscribeEvent
     public static void onModelsBaked(ModelEvent.BakingCompleted event) {
         TrackGraphCurveRenderer.invalidateGeometry();
         TrackGraphStraightRenderer.invalidateGeometry();

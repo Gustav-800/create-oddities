@@ -58,6 +58,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
@@ -90,6 +91,11 @@ public final class FarTrainRenderer {
     private static final Map<CarriageKey, Long> SMOKE_DIAG_LAST = new HashMap<>();
     private static final Map<UUID, Long> REAL_SMOKE_CANCEL_DIAG_LAST = new HashMap<>();
     private static long lastSmokeRenderDiagMs;
+    // Temporary occlusion-investigation switches. Default path is unchanged.
+    //   -Dcreateoddities.smoke.diag.nodepth=true -> draw far smoke with depth test ALWAYS
+    //   -Dcreateoddities.smoke.diag.lequal=true  -> draw far smoke with LEQUAL instead of GEQUAL
+    private static final boolean SMOKE_DIAG_NODEPTH = Boolean.getBoolean("createoddities.smoke.diag.nodepth");
+    private static final boolean SMOKE_DIAG_LEQUAL = Boolean.getBoolean("createoddities.smoke.diag.lequal");
     // Reused per-frame collection buffers for smoke rendering (render thread only).
     private static final List<FarSmokePuff> NEAR_SMOKE_PUFFS = new ArrayList<>();
     private static final List<FarSmokePuff> FAR_SMOKE_PUFFS = new ArrayList<>();
@@ -1972,7 +1978,8 @@ public final class FarTrainRenderer {
             GL11.glEnable(GL11.GL_BLEND);
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
             GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthFunc(GL11.GL_GEQUAL);
+            GL11.glDepthFunc(SMOKE_DIAG_NODEPTH ? GL11.GL_ALWAYS
+                    : (SMOKE_DIAG_LEQUAL ? GL11.GL_LEQUAL : GL11.GL_GEQUAL));
             GL11.glDepthMask(false);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
         } else {
@@ -2077,6 +2084,37 @@ public final class FarTrainRenderer {
                         (int) (Math.min(1.0F, Math.max(0.0F, age)) * 6.0F),
                         rcx, rcy, rcz, clip.x, clip.y, clip.z, clip.w,
                         ndcX, ndcY, ndcZ, screenX, screenY);
+                // ---- smoke occlusion diagnostics (1Hz) ----
+                int[] scissorBox = new int[4];
+                GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox);
+                int[] viewportOccl = new int[4];
+                GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewportOccl);
+                float[] depthRange = new float[2];
+                GL11.glGetFloatv(GL11.GL_DEPTH_RANGE, depthRange);
+                LOGGER.info("[FarTrainDiag][smoke-occlusion] pass={} fbo={} viewport=[{}] scissorEnabled={} scissor=[{}] depthTest={} depthFunc={} depthMask={} depthRange=[{},{}] blend={} blendSrc={} blendDst={} cull={} cullMode={} frontFace={} polyOffsetFill={} program={} shader={} diagNoDepth={} diagLequal={} dh[{}] dhConfig={} samples={} timeline={}",
+                        farPass ? "far-before-clouds" : "near",
+                        GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING),
+                        viewportOccl[0] + "," + viewportOccl[1] + "," + viewportOccl[2] + "," + viewportOccl[3],
+                        GL11.glIsEnabled(GL11.GL_SCISSOR_TEST),
+                        scissorBox[0] + "," + scissorBox[1] + "," + scissorBox[2] + "," + scissorBox[3],
+                        GL11.glIsEnabled(GL11.GL_DEPTH_TEST),
+                        GL11.glGetInteger(GL11.GL_DEPTH_FUNC),
+                        GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK),
+                        depthRange[0], depthRange[1],
+                        GL11.glIsEnabled(GL11.GL_BLEND),
+                        GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB),
+                        GL11.glGetInteger(GL14.GL_BLEND_DST_RGB),
+                        GL11.glIsEnabled(GL11.GL_CULL_FACE),
+                        GL11.glGetInteger(GL11.GL_CULL_FACE_MODE),
+                        GL11.glGetInteger(GL11.GL_FRONT_FACE),
+                        GL11.glIsEnabled(GL11.GL_POLYGON_OFFSET_FILL),
+                        GL20.glGetInteger(GL20.GL_CURRENT_PROGRAM),
+                        shader == null ? "null" : shader.getName(),
+                        SMOKE_DIAG_NODEPTH, SMOKE_DIAG_LEQUAL,
+                        DistantHorizonsTrackHook.dhParamSummary(),
+                        DistantHorizonsTrackHook.dhGraphicsConfigSummary(),
+                        smokeSampleSummary(puffs, cameraPos, baseModelView, projection, now),
+                        DistantHorizonsTrackHook.timelineSummary());
             }
         } finally {
             lightTexture.turnOffLightLayer();
@@ -2090,6 +2128,62 @@ public final class FarTrainRenderer {
             RenderSystem.enableCull();
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         }
+    }
+
+    private static String smokeSampleSummary(List<FarSmokePuff> puffs, Vec3 cameraPos,
+                                             Matrix4f baseModelView, Matrix4f projection, long now) {
+        if (puffs.isEmpty()) {
+            return "[]";
+        }
+        // puffs is sorted far -> near at this point.
+        FarSmokePuff farthest = puffs.get(0);
+        FarSmokePuff nearest = puffs.get(puffs.size() - 1);
+        FarSmokePuff brightest = farthest;
+        float bestAlpha = -1.0F;
+        for (FarSmokePuff puff : puffs) {
+            float age = Math.min(1.0F, Math.max(0.0F, (now - puff.birthNanos) / (float) puff.lifetimeNanos));
+            float alpha = puff.alpha * (1.0F - age * age);
+            if (alpha > bestAlpha) {
+                bestAlpha = alpha;
+                brightest = puff;
+            }
+        }
+        return "farthest=" + smokeSample(farthest, cameraPos, baseModelView, projection, now)
+                + " nearest=" + smokeSample(nearest, cameraPos, baseModelView, projection, now)
+                + " brightest=" + smokeSample(brightest, cameraPos, baseModelView, projection, now);
+    }
+
+    private static String smokeSample(FarSmokePuff puff, Vec3 cameraPos,
+                                      Matrix4f baseModelView, Matrix4f projection, long now) {
+        double time = (now - puff.birthNanos) * 1.0E-9;
+        double cx = puff.origin.x;
+        double cy = puff.origin.y;
+        double cz = puff.origin.z;
+        if (!puff.tracked) {
+            cx += puff.velocity.x * time;
+            cy += puff.velocity.y * time;
+            cz += puff.velocity.z * time;
+        }
+        float rx = (float) (cx - cameraPos.x);
+        float ry = (float) (cy - cameraPos.y);
+        float rz = (float) (cz - cameraPos.z);
+        Vector4f clip = new Vector4f(rx, ry, rz, 1.0F);
+        clip.mul(baseModelView);
+        clip.mul(projection);
+        float ndcX = clip.w != 0.0F ? clip.x / clip.w : Float.NaN;
+        float ndcY = clip.w != 0.0F ? clip.y / clip.w : Float.NaN;
+        float ndcZ = clip.w != 0.0F ? clip.z / clip.w : Float.NaN;
+        float windowZ = ndcZ * 0.5F + 0.5F;
+        return "[tex=" + puff.texture.getPath()
+                + " world=(" + occlFmt(cx) + "," + occlFmt(cy) + "," + occlFmt(cz) + ")"
+                + " rel=(" + occlFmt(rx) + "," + occlFmt(ry) + "," + occlFmt(rz) + ")"
+                + " clip=(" + occlFmt(clip.x) + "," + occlFmt(clip.y) + "," + occlFmt(clip.z) + "," + occlFmt(clip.w) + ")"
+                + " ndc=(" + occlFmt(ndcX) + "," + occlFmt(ndcY) + "," + occlFmt(ndcZ) + ")"
+                + " windowZ=" + occlFmt(windowZ) + "]";
+    }
+
+    private static String occlFmt(double value) {
+        return String.format(java.util.Locale.ROOT, "%.4f", value);
     }
 
     private static void addNearSmokeVertex(BufferBuilder builder, float x, float y, float z,

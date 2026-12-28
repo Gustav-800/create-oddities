@@ -3,6 +3,8 @@ package dev.createoddities.client;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.seibel.distanthorizons.api.DhApi;
+import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiAfterRenderEvent;
+import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeGenericRenderCleanupEvent;
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeGenericRenderSetupEvent;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiEventParam;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam;
@@ -32,6 +34,85 @@ public final class DistantHorizonsTrackHook {
     private static volatile long lastRenderNanos;
     private static boolean registered;
     private static boolean loggedFailure;
+
+    // ------------------------------------------------------------------
+    // Smoke occlusion diagnostics (temporary investigation aid).
+    // Records a short timeline of render callbacks (vanilla
+    // RenderLevelStageEvent stages + DH callbacks) and the last DH render
+    // parameters so the per-second smoke diagnostic can show what runs
+    // before/after the far-smoke draw. Disable with
+    // -Dcreateoddities.smoke.diag=false.
+    // ------------------------------------------------------------------
+    private static final boolean SMOKE_DIAG_ENABLED =
+            !"false".equalsIgnoreCase(System.getProperty("createoddities.smoke.diag", "true"));
+    private static final int TIMELINE_CAPACITY = 64;
+    private static final String[] TIMELINE_NAMES = new String[TIMELINE_CAPACITY];
+    private static final long[] TIMELINE_NANOS = new long[TIMELINE_CAPACITY];
+    private static int timelineHead;
+    private static int timelineCount;
+    private static volatile String dhParamSummary = "(none)";
+    private static volatile String dhGraphicsConfigSummary = "(not sampled)";
+
+    public static boolean smokeDiagEnabled() {
+        return SMOKE_DIAG_ENABLED;
+    }
+
+    public static void noteTimeline(String name) {
+        if (!SMOKE_DIAG_ENABLED) {
+            return;
+        }
+        long now = System.nanoTime();
+        int idx = (timelineHead + timelineCount) % TIMELINE_CAPACITY;
+        TIMELINE_NAMES[idx] = name;
+        TIMELINE_NANOS[idx] = now;
+        if (timelineCount < TIMELINE_CAPACITY) {
+            timelineCount++;
+        } else {
+            timelineHead = (timelineHead + 1) % TIMELINE_CAPACITY;
+        }
+    }
+
+    public static String timelineSummary() {
+        if (timelineCount == 0) {
+            return "[]";
+        }
+        long base = TIMELINE_NANOS[timelineHead];
+        StringBuilder sb = new StringBuilder(512);
+        sb.append('[');
+        for (int i = 0; i < timelineCount; i++) {
+            int idx = (timelineHead + i) % TIMELINE_CAPACITY;
+            if (i > 0) {
+                sb.append(" > ");
+            }
+            sb.append(TIMELINE_NAMES[idx]).append('@')
+                    .append(String.format(java.util.Locale.ROOT, "%.2f", (TIMELINE_NANOS[idx] - base) / 1_000_000.0))
+                    .append("ms");
+        }
+        sb.append(']');
+        return sb.toString();
+    }
+
+    public static String dhParamSummary() {
+        return dhParamSummary;
+    }
+
+    public static String dhGraphicsConfigSummary() {
+        if (!"(not sampled)".equals(dhGraphicsConfigSummary)) {
+            return dhGraphicsConfigSummary;
+        }
+        try {
+            Class<?> gr = Class.forName(
+                    "com.seibel.distanthorizons.core.config.Config$Client$Advanced$Graphics$GenericRendering");
+            Object cloud = gr.getField("enableCloudRendering").get(null);
+            Object generic = gr.getField("enableGenericRendering").get(null);
+            java.lang.reflect.Method get = cloud.getClass().getMethod("get");
+            dhGraphicsConfigSummary = "enableCloudRendering=" + get.invoke(cloud)
+                    + " enableGenericRendering=" + get.invoke(generic);
+        } catch (Throwable throwable) {
+            dhGraphicsConfigSummary = "(unavailable: " + throwable + ")";
+        }
+        return dhGraphicsConfigSummary;
+    }
 
     // One-per-second diagnostic for the DH generic-object renderer call
     // sequence. It answers whether the two BeforeGenericRenderSetup calls in
@@ -152,6 +233,21 @@ public final class DistantHorizonsTrackHook {
                             renderTracks(event.value);
                         }
                     });
+            // Timeline-only diagnostics: these callbacks no longer draw anything.
+            DhApi.events.bind(DhApiBeforeGenericRenderCleanupEvent.class,
+                    new DhApiBeforeGenericRenderCleanupEvent() {
+                        @Override
+                        public void beforeCleanup(DhApiEventParam<DhApiRenderParam> event) {
+                            noteTimeline("dh-cleanup");
+                        }
+                    });
+            DhApi.events.bind(DhApiAfterRenderEvent.class,
+                    new DhApiAfterRenderEvent() {
+                        @Override
+                        public void afterRender(DhApiEventParam<Void> event) {
+                            noteTimeline("dh-afterRender");
+                        }
+                    });
             registered = true;
         } catch (Throwable throwable) {
             if (!loggedFailure) {
@@ -197,17 +293,23 @@ public final class DistantHorizonsTrackHook {
             return;
         }
         diagDhSetup(parameter);
+        dhParamSummary = "partialTicks=" + parameter.partialTicks
+                + " renderPass=" + parameter.renderPass
+                + " worldYOffset=" + parameter.worldYOffset;
         int renderStamp = renderSetupStamp(parameter);
         if (renderStamp != lastRenderSetupStamp) {
             lastRenderSetupStamp = renderStamp;
             renderSetupDrawnForStamp = false;
+            noteTimeline("dh-setup1-skip");
             return;
         }
         if (renderSetupDrawnForStamp) {
             renderSetupDrawnForStamp = false;
+            noteTimeline("dh-setupC-skip");
             return;
         }
         renderSetupDrawnForStamp = true;
+        noteTimeline("dh-setup2-draw");
         try {
             Matrix4f modelView = new Matrix4f().set(parameter.dhModelViewMatrix.getValuesAsArray()).transpose();
             Matrix4f projection = new Matrix4f().set(parameter.dhProjectionMatrix.getValuesAsArray()).transpose();
