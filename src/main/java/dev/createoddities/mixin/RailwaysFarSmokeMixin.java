@@ -24,7 +24,6 @@ public abstract class RailwaysFarSmokeMixin {
                 && context.contraption != null
                 && context.contraption.entity instanceof CarriageContraptionEntity carriage
                 && FarTrainRenderer.isLiveEntitySuppressed(carriage)) {
-            FarTrainRenderer.onRealRailwaysSmokeCancelled(carriage);
             ci.cancel();
         }
     }
