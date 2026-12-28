@@ -345,26 +345,49 @@ public final class FarTrainRenderer {
             }
         }
 
-        void rebuildWheelLayersIfNeeded(ClientLevel level, FarTrainSync.CarriageSnapshot view, int light) {
+        void rebuildWheelLayersIfNeeded(ClientLevel level, FarTrainSync.CarriageSnapshot view, int light,
+                                        boolean farPass) {
             long profStart = System.nanoTime();
             if (Math.abs(Mth.wrapDegrees(currentWheelAngle - bakedWheelAngle)) < 0.05F) {
                 FarTrainProfiler.record(FarTrainProfiler.WHEEL_CHECK, System.nanoTime() - profStart);
                 return;
             }
             long wheelNow = System.nanoTime();
-            if (wheelNow - lastWheelRebuildNanos < 50_000_000L) {
+            // Carriages owned by the DH far pass are beyond the compiled vanilla
+            // chunks, where the wheel mesh is only a few pixels tall: rebuilding
+            // at 10 Hz instead of 20 Hz is visually equivalent and halves the
+            // re-bake/upload cost. Near chunk-owned carriages keep 20 Hz.
+            long minIntervalNanos = farPass ? 100_000_000L : 50_000_000L;
+            if (wheelNow - lastWheelRebuildNanos < minIntervalNanos) {
                 FarTrainProfiler.record(FarTrainProfiler.WHEEL_CHECK, System.nanoTime() - profStart);
                 return;
             }
             lastWheelRebuildNanos = wheelNow;
             try {
-                CaptureSource capture = new CaptureSource();
+                // Reuse the existing per-RenderType GL buffers instead of
+                // creating and deleting a fresh VertexBuffer set on every rebuild.
+                CaptureSource capture = new CaptureSource(layers);
                 PoseStack poseStack = new PoseStack();
                 bogey.getStyle().render(bogey.getSize(), 1.0F, poseStack, capture, light,
                         OverlayTexture.NO_OVERLAY, currentWheelAngle, bogey.bogeyData, bogey.isUpsideDown());
                 List<Layer> fresh = capture.finish();
                 if (!fresh.isEmpty()) {
-                    closeLayers(layers);
+                    for (Layer old : layers) {
+                        boolean reused = false;
+                        for (Layer replacement : fresh) {
+                            if (replacement.buffer() == old.buffer()) {
+                                reused = true;
+                                break;
+                            }
+                        }
+                        if (!reused) {
+                            try {
+                                old.buffer().close();
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }
+                    layers.clear();
                     layers.addAll(fresh);
                     bakedWheelAngle = currentWheelAngle;
                 } else {
@@ -703,7 +726,7 @@ public final class FarTrainRenderer {
             long profBogey = System.nanoTime();
             for (BogeyModel bogey : cached.model.bogeys) {
                 bogey.applyAngles(now);
-                bogey.rebuildWheelLayersIfNeeded(level, view, bogeyLight);
+                bogey.rebuildWheelLayersIfNeeded(level, view, bogeyLight, farPass);
                 PoseStack bogeyPose = new PoseStack();
                 CarriageContraptionEntityRenderer.translateBogey(bogeyPose, bogey.bogey,
                         cached.model.bogeySpacing, cached.model.carrier.getViewYRot(1.0F),
@@ -2419,8 +2442,17 @@ public final class FarTrainRenderer {
     }
 
     private static final class CaptureSource implements MultiBufferSource {
+        private final List<Layer> reuse;
         private final Map<RenderType, BufferBuilder> builders = new LinkedHashMap<>();
         private final Map<RenderType, VertexConsumer> wrappers = new LinkedHashMap<>();
+
+        CaptureSource() {
+            this(null);
+        }
+
+        CaptureSource(List<Layer> reuse) {
+            this.reuse = reuse;
+        }
 
         @Override
         public VertexConsumer getBuffer(RenderType type) {
@@ -2438,7 +2470,18 @@ public final class FarTrainRenderer {
                 if (mesh == null) {
                     continue;
                 }
-                VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                VertexBuffer buffer = null;
+                if (reuse != null) {
+                    for (Layer old : reuse) {
+                        if (old.type() == entry.getKey()) {
+                            buffer = old.buffer();
+                            break;
+                        }
+                    }
+                }
+                if (buffer == null) {
+                    buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+                }
                 buffer.bind();
                 buffer.upload(mesh);
                 VertexBuffer.unbind();
