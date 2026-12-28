@@ -105,6 +105,12 @@ public final class FarTrainRenderer {
     private static final LinkedHashMap<ResourceLocation, List<FarSmokePuff>> FAR_SMOKE_GROUPS = new LinkedHashMap<>();
     private static final List<List<FarSmokePuff>> NEAR_SMOKE_GROUP_POOL = new ArrayList<>();
     private static final List<List<FarSmokePuff>> FAR_SMOKE_GROUP_POOL = new ArrayList<>();
+    // Reused per-group VBOs for far smoke. One mesh build serves both the
+    // colour pass and the depth-footprint pass. VertexBuffer.upload() releases
+    // the MeshData, so the uploaded buffer is what we keep for the second draw.
+    private static final List<VertexBuffer> FAR_SMOKE_VBO_POOL = new ArrayList<>();
+    private static final List<VertexBuffer> FAR_SMOKE_USED_VBOS = new ArrayList<>();
+    private static final List<ResourceLocation> FAR_SMOKE_USED_TEXTURES = new ArrayList<>();
     private static final ThreadLocal<Boolean> FORCING_DUMMY_ACTORS = ThreadLocal.withInitial(() -> false);
     private static final ThreadLocal<Boolean> IN_ACTOR_RENDERING = ThreadLocal.withInitial(() -> false);
     private static net.minecraft.resources.ResourceLocation activeDimension;
@@ -1808,6 +1814,9 @@ public final class FarTrainRenderer {
             RenderSystem.setShader(GameRenderer::getParticleShader);
             shader = RenderSystem.getShader();
             if (shader != null) {
+                FAR_SMOKE_USED_VBOS.clear();
+                FAR_SMOKE_USED_TEXTURES.clear();
+                int vboIndex = 0;
                 for (var groupEntry : groups.entrySet()) {
                     long profBuild = System.nanoTime();
                     MeshData groupMesh = buildSmokeMeshForGroup(groupEntry.getValue(), level, left, up, cameraPos, now, true);
@@ -1815,37 +1824,44 @@ public final class FarTrainRenderer {
                     if (groupMesh == null) {
                         continue;
                     }
+                    VertexBuffer groupBuffer;
+                    if (vboIndex < FAR_SMOKE_VBO_POOL.size()) {
+                        groupBuffer = FAR_SMOKE_VBO_POOL.get(vboIndex);
+                    } else {
+                        groupBuffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
+                        FAR_SMOKE_VBO_POOL.add(groupBuffer);
+                    }
+                    vboIndex++;
                     RenderSystem.setShaderTexture(0, groupEntry.getKey());
                     long profDraw = System.nanoTime();
-                    BufferUploader.drawWithShader(groupMesh);
+                    groupBuffer.bind();
+                    groupBuffer.upload(groupMesh);
+                    groupBuffer.drawWithShader(baseModelView, projection, shader);
                     FarTrainProfiler.record(FarTrainProfiler.SMOKE_DRAW, System.nanoTime() - profDraw);
+                    FAR_SMOKE_USED_VBOS.add(groupBuffer);
+                    FAR_SMOKE_USED_TEXTURES.add(groupEntry.getKey());
                     drawn = true;
                 }
             }
             if (farPass && SMOKE_DEPTH_FOOTPRINT && shader != null && drawn) {
-                // Depth-only footprint pass: write the nearest smoke depth so
-                // DH's later cloud/transparent/fog/apply passes see the smoke
-                // pixels as real drawn geometry. Colour is masked off, so this
-                // pass is invisible. The mesh is rebuilt because
-                // BufferUploader.drawWithShader() releases the MeshData buffer
-                // it was handed (reusing it throws "Buffer is no longer valid").
+                // Depth-only footprint pass: reuse the VBOs uploaded for the
+                // colour pass (no second mesh build). Write the nearest smoke
+                // depth so DH's later cloud/transparent/fog/apply passes see the
+                // smoke pixels as real drawn geometry. Colour is masked off.
                 long profFootprint = System.nanoTime();
                 GL11.glColorMask(false, false, false, false);
                 GL11.glDepthMask(true);
                 GL11.glDepthFunc(GL11.GL_GEQUAL);
                 GL11.glEnable(GL11.GL_DEPTH_TEST);
-                for (var groupEntry : groups.entrySet()) {
-                    RenderSystem.setShaderTexture(0, groupEntry.getKey());
-                    MeshData footprintMesh = buildSmokeMeshForGroup(groupEntry.getValue(), level, left, up, cameraPos, now, true);
-                    if (footprintMesh == null) {
-                        continue;
-                    }
-                    FarTrainProfiler.record(FarTrainProfiler.SMOKE_BUILD, System.nanoTime() - profFootprint);
-                    profFootprint = System.nanoTime();
-                    BufferUploader.drawWithShader(footprintMesh);
+                for (int footprintIndex = 0; footprintIndex < FAR_SMOKE_USED_VBOS.size(); footprintIndex++) {
+                    RenderSystem.setShaderTexture(0, FAR_SMOKE_USED_TEXTURES.get(footprintIndex));
+                    VertexBuffer footprintBuffer = FAR_SMOKE_USED_VBOS.get(footprintIndex);
+                    footprintBuffer.bind();
+                    footprintBuffer.drawWithShader(baseModelView, projection, shader);
                     FarTrainProfiler.record(FarTrainProfiler.SMOKE_DRAW, System.nanoTime() - profFootprint);
                     profFootprint = System.nanoTime();
                 }
+                VertexBuffer.unbind();
                 GL11.glColorMask(true, true, true, true);
                 GL11.glDepthMask(false);
                 GL11.glDepthFunc(GL11.GL_GEQUAL);
