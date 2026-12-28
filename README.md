@@ -32,7 +32,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | 版本 | 状态 | 内容 |
 | --- | --- | --- |
 | **1.0.0** | 已发布（旧名 *Create: Every Key a Gem* / *机械动力：字字珠玑*） | 打字机按键保护。客户端模组，需要 Simulated |
-| **0.3.2** | 开发中（未发布，待确认） | **DH远距离列车渲染优化**（统一开关：远景轨道、远距车厢/转向架/机械结构、连接索、烟雾及服务端快照）；**列车轨道编辑体验优化**（放置预览线、对齐轨道数量 HUD、起点区块加载、扳手批量拆除，各自独立开关）；性能优化 |
+| **0.3.2** | Beta 候选（GitHub Release 准备中） | **DH远距离列车渲染优化**（客户端统一开关：远景轨道、远距车厢/转向架/机械结构、连接索、烟雾及服务端快照订阅）；**列车轨道编辑体验优化**（放置预览线、对齐轨道数量 HUD、起点区块保持加载、扳手批量拆除及各功能独立开关）；性能优化 |
 | **0.3.1** | Beta（GitHub Release；CurseForge Beta，文件 ID 10604695） | 辅助铺轨预览：绿色/粉色渐变、对齐轨道数量 HUD；起点周围 3×3 区块临时加载；所有弯道统一由客户端轨道图渲染；Xaero/Create 列车地图按真实斜率绘制长轨直线 |
 | **0.3.0** | Beta（GitHub Release；CurseForge Beta，文件 ID 10448312） | 八方向 2:1 长列车轨道、批量放置、弯道/列车/站点兼容、掉落与工具标签 |
 | **0.2.2** | Beta（GitHub Release；CurseForge Beta） | 传动杆包壳栅栏/栏杆、图标/封面、构建与测试基础设施 |
@@ -42,7 +42,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | **0.1.1** | 已发布 | 修复 F11 键码；Esc/F3/F11 放行；内部 id `create_oddities`、仅 Create 前置、Simulated 可选 |
 | **0.1.0** | 早期开发版 | 首个 Create Oddities 构建：更名、内部 id 迁移、依赖调整 |
 
-> **重要**：1.0.0 的 jar 仍然是旧名字、旧依赖（需要 Simulated）。它不是完整的 Create Oddities。0.1.1 与 0.1.2 均已发布；0.2.0、0.2.1 和 0.2.2 已在 GitHub 发布，并已上传 CurseForge。0.3.0 已发布 GitHub Release，并已上传 CurseForge Beta（文件 ID `10448312`）；0.3.1 已发布 GitHub Release，并已上传 CurseForge Beta（文件 ID `10604695`）。
+> **重要**：1.0.0 的 jar 仍然是旧名字、旧依赖（需要 Simulated）。它不是完整的 Create Oddities。0.1.1 与 0.1.2 均已发布；0.2.0、0.2.1 和 0.2.2 已在 GitHub 发布，并已上传 CurseForge。0.3.0 已发布 GitHub Release，并已上传 CurseForge Beta（文件 ID `10448312`）；0.3.1 已发布 GitHub Release，并已上传 CurseForge Beta（文件 ID `10604695`）；0.3.2 正在准备发布。
 >
 > 0.1.x 起内部 mod id 改为 `create_oddities`。它和 1.0.0 的 `every_key_a_gem` 会被加载器视为两个不同模组；升级时必须先移除旧 jar，不能同时安装。
 
@@ -55,7 +55,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
    对应附属不存在时，相关模块自动禁用；其余模块照常工作。
 
 3. **一切可配置。**  
-   每个模块都有启用/禁用开关和参数；默认值安全。计划接入 Create 的配置菜单，让玩家在游戏内调整，而不必手改文件。
+   模块通过 NeoForge 配置提供启用/禁用开关和参数，默认值安全；可在 Create 的配置界面中直接调整。
 
 4. **客户端/服务端边界清晰。**  
    0.2.0 起模组本体为双端。打字机按键保护是纯客户端模块；速度传感器单位数据在服务端，需要双端安装。涉及方块、配方和动力网络的模块会明确标注安装侧。
@@ -70,12 +70,10 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | **Typewriter Keyguard** | ✅ 1.0.0（旧名）/ 0.2.0 当前 / 客户端 | Create + 可选 Simulated | 打字机激活时接管键盘；68 个可绑定键之外放行，F3 组合键可用，Esc 退出，F11 全屏；`modules.typewriter_keyguard` |
 | **Cable Blueprint Fix** | 🟢 0.2.1 | Create + 可选 Create: Crafts & Additions | 让 CCA 电线在 Create 蓝图打印后保留，并支持旋转/镜像；开关为服务端配置 `modules.cable_blueprint`（同步给客户端用于预览） |
 | **Fence Encased Shaft** | ✅ 0.2.2 | Create | 手持传动杆右键原版栅栏/栏杆或 Create 金属栏杆，生成可传动的包壳方块；无物品，扳手只拆回传动杆，栅栏保留 |
-| **Soft Kinetics** | 🟡 研究 | Create | 把应力网络的硬过载改为连续降速；早期实验见 [create-mechanical-principles](https://github.com/Gustav-800/create-mechanical-principles) |
 | **Speed Display** | 🟢 0.2.0 / 双端 | Create + 可选 Aeronautics | 每个速度传感器可在侧面切换 m/s、km/h、节；最大速度设置上限分别为 50 / 180 / 100；显示链接和护目镜同步 |
 | **Long Train Track** | 🟢 0.3.0 / 双端 | Create + 可选 Aeronautics（列车联动） | 2:1 长列车轨道：√5 长度、4 根枕木、八方向、直线批量放置、与普通轨道弯道连接；支持列车和站点，站点不能拆装列车；无配置项 |
-| **Create 调整** | ⬜ 计划 | Create；个别功能联动附属 | 铁轨朝向、传动杆穿栅栏、伪装方块、蓝图预览、动力臂 |
-| **CBC/CBCAT/CBCMW 调整** | ⬜ 计划 | Create + 对应附属 | 内弹道、发射药、生存配方、装卸过渡 |
-| **Sable / Aeronautics 组件** | ⬜ 计划 | Create + 可选 Sable / Aeronautics | 锁链轴承、铰链/绞盘、绳索传动轮、摇杆、高度计 |
+| **DH远距离列车渲染优化** | 🟢 0.3.2 / 客户端 | Create + 可选 Distant Horizons | 用真实轨道模型/曲线渲染远景轨道，并渲染远距车厢、转向架、机械结构、连接索与远景烟雾；客户端单开关控制渲染与快照订阅，关闭后不渲染，服务端只向订阅客户端发送快照 |
+| **列车轨道编辑体验优化** | 🟢 0.3.2 / 客户端 + 服务端 | Create | 轨道放置预览线优化、对齐轨道数量 HUD（CLIENT）；起点 3×3 区块保持加载、扳手批量拆除（含等效轨道上限、再次右键取消选中）（SERVER）；各功能独立开关 |
 
 ### Long Train Track 说明
 
@@ -84,25 +82,6 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 - 与普通斜轨一样，站点不能拆解或组装列车。
 - 长轨模型是对 Create 轨道几何的大幅修改版本；纹理只在运行时引用 Create 的资源，不复制纹理文件。
 - 曲线批量放置的长轨消耗按长轨轴长折算；普通轨道弯道消耗不变。
-
-## 路线图 / Roadmap
-
-详细状态、依赖和目标版本见 [ROADMAP.md](ROADMAP.md)；上游源码/许可审计见 [docs/UPSTREAM-LICENSES.md](docs/UPSTREAM-LICENSES.md)。
-
-| 版本 | 主题 | 主要内容 |
-| --- | --- | --- |
-| 0.2.0 | 模块化基础与速度单位 | 模块/配置、打字机迁移、速度传感器单位选择；CBCAT 开关使用其上游配置 |
-| 0.2.1 | CCA 线缆蓝图 | CCA 蓝图部署全息/打印/旋转/镜像、确定性构建、COMMON 配置收尾 |
-| 0.2.2 | 传动杆包壳与视觉 | 传动杆与栅栏/栏杆共存、通用轴承护套、图标/封面、构建/测试基础设施 |
-| 0.3.0 | 2:1 长列车轨道 | 八方向、√5 长轨模型、直线批量放置、与普通轨道弯道/列车/站点兼容、掉落与工具标签 |
-| 0.3.2 | Distant Horizons 轨道远景渲染 | 独立版本，包含静态轨道、曲线、遮挡与性能优化；伺服传动箱移至 0.3.3 |
-| 0.3.3 | 伺服传动箱 | 轴向定位伺服组件，侧面红石选择输出轴目标角度 |
-| 0.3.1 | 辅助轨道预览优化 | 绿/粉渐变预览、对齐轨道 HUD、起点 3×3 临时加载、客户端轨道图弯道渲染、Xaero 列车地图斜率修复 |
-| 0.4.0 | CBC 火炮 | 自由选择发射药、半格高能发射药、装卸过渡、CBCMW 配方 |
-| 0.5.0 | Aeronautics 交互与能源 | 红石磁铁 FE、高度计转盘、鼠标摇杆 |
-| 0.6.0 | Sable 机械结构 | 锁链轴承、铰链/绞盘/万向铰链、绳索传动轮、轴承应力、共轴反转螺旋桨轴承 |
-| 0.7.0 | 动力学与动态结构 | 动态应力、链式动力活塞、不完整方块组合 |
-| 0.8.0 | 动力臂与跨结构 | 序列装配、跨 Sable 物理结构交互 |
 
 ## 兼容性 / Compatibility
 
@@ -158,6 +137,13 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 1. Minecraft 1.21.1 + NeoForge 21.1.228+
 2. Create + Create: Aeronautics（及其前置 Sable）
 3. 把 `create-every-key-a-gem-1.0.0.jar` 放进 `mods/`
+4. 完全重启游戏
+
+### 0.3.2（Beta）
+
+1. 先移除旧版 `create-oddities-0.1.x.jar` / `0.2.x.jar` / `0.3.0.jar` / `0.3.1.jar`
+2. 需要 Create 6.0.10+；Create: Aeronautics / Simulated、Create: Crafts & Additions、Distant Horizons 均为可选
+3. 把 `create-oddities-0.3.2.jar` 放进 `mods/`
 4. 完全重启游戏
 
 ### 0.3.1（Beta）
@@ -231,6 +217,6 @@ Gradle 需要访问 Create Maven、NeoForge Maven 和 Modrinth；网络不通时
 
 ## 许可 / License
 
-MIT。详见 [LICENSE](LICENSE)。
+MIT。详见 [LICENSE](LICENSE)。本项目只调用公开 API，不复制受限模组的代码或素材。
 
 本项目为非官方附属，与 Create、Create: Aeronautics、Simulated、Create: Crafts & Additions、Create Big Cannons 等项目的开发团队无隶属关系。

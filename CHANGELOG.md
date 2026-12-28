@@ -1,6 +1,6 @@
 ﻿# Changelog
 
-## 0.3.2 — Unreleased
+## 0.3.2 — 2026-12-29
 
 ### Added
 
@@ -23,7 +23,6 @@
 - `modules.distant_horizons_far_train_rendering` 为 CLIENT 客户端配置：控制本客户端是否渲染远景并向服务端订阅列车快照；关闭后不渲染并通知服务端停止向该客户端发送快照；若客户端收不到新快照，2 秒内自动清除旧快照并恢复原版显示。服务端不设独立开关，只向已订阅的客户端发送快照。远景轨道由客户端轨道图独立绘制，不依赖快照。
 - 配置布局按 Create 本体原则重排：只保留 CLIENT（渲染/界面类）与 SERVER（玩法规则、限制与服务端行为）两个配置文件，移除 COMMON 配置；原先位于 COMMON 的 `modules.cable_blueprint` 移入 SERVER 配置（键名不变，旧 COMMON 文件不再生成）。
 - 配置界面优化（Catnip）：只有一个开关的模块改为所属分组下的布尔值（去掉一层 `enabled` 子键），在 Create 配置界面中直接显示为开关，不再需要点进子界面；只有带附加选项的模块（`modules.speed_display` 的默认单位、`modules.train_track_editing_experience.wrench_batch_removal` 的数量上限）保留子界面。
-- 伺服传动器仍延后到 0.3.3。
 
 ## 0.3.1 — 2026-12-26
 
@@ -111,13 +110,12 @@
 
 - The cable module uses COMMON config so client preview and server printing use the same switch.
 - `build.ps1` now writes a fixed jar timestamp; repeated builds of the same sources produce the same SHA-256.
-- The shaft encasing fences/railings feature is planned for 0.2.2 as a content module.
 
 ### Notes
 
 - 0.2.x is an early-development version.
 - The deployed-blueprint hologram and the printed result support mirrored and rotated blueprints.
-- The shaft encasing feature is planned for 0.2.2. It is a technical block and does not appear in the creative inventory.
+- The shaft encasing feature is a technical block and does not appear in the creative inventory.
 
 ## 0.2.0 — 2026-11-28
 
@@ -140,12 +138,11 @@
 
 ### Notes
 
-- CCA cable blueprint fix moved to 0.2.1.
 - CBCAT already provides `disablePhysicRework` (default true); use that upstream config instead of a duplicate toggle.
 - Because the vanilla max-speed value is an integer, 100 kn (51.44 m/s) uses 51 m/s for the redstone full-scale threshold.
 - Create Oddities config-menu labels are localized through a small Catnip label Mixin; other mods' labels are untouched.
 - Content modules will freeze their enabled state at world load; the lifecycle contract is documented in `docs/MODULE-LIFECYCLE.md`.
-- This is still an early-development build; the module loader/config API may change before 1.0.0.
+- This is an early-development build.
 
 ## 0.1.2 — 2026-11-22
 
@@ -184,14 +181,7 @@
   typewriter module disables itself when Simulated is absent.
 - Scope expanded from the typewriter keyguard to a modular collection of fixes,
   tweaks, and additions for Create and its addons.
-- Added `ROADMAP.md` and updated the README with the module/config/dependency policy.
-
-### Planned
-
-- 0.2.0: module loader/config, CCA blueprint cable fix, CBCAT ballistics toggle,
-  Aeronautics speed units.
-- 0.3.0: smooth transmission animation, CBCMW recipes, dynamic stress model.
-- 0.4.0: Aeronautics bearing stress, chain-powered piston.
+- Updated the README with the module/config/dependency policy.
 
 ## 1.0.0 — 2026-10-18
 

@@ -1,5 +1,33 @@
 # Test report / 测试记录
 
+## 0.3.2 beta candidate build
+
+| | |
+| --- | --- |
+| Artifact | `create-oddities-0.3.2.jar` |
+| Size | 363,251 bytes |
+| SHA-256 | `15D1F3B92DE7676B6CD1FBE99AEDDFC4141D8EFADA95388856EF98BF0D9CE338` |
+| Built with | Gradle `clean build` in ASCII path; Java 21 |
+| Status | Build and tests passed; candidate package installed for final in-game checks |
+
+### Automated
+
+- `./gradlew clean build` passed: 17 tests across 4 suites (packaging contract, speed unit, cable wire-node transform, long-track contract)
+- Forced test rerun (`./gradlew test --rerun-tasks`) passed: 17 tests, 0 failures, 0 errors
+- Local jar: `Implementation-Version: 0.3.2`; sources jar also built
+
+### Manual checks during 0.3.2 development
+
+- Distant Horizons far tracks, far trains/bogeys, couplings and smoke rendering, including DH cloud/terrain occlusion
+- DH far-train rendering switch: client off stops rendering and snapshot subscription; stale snapshots expire after about 2 seconds when no new snapshots arrive
+- Track placement preview optimization and aligned-track HUD switches
+- Wrench batch removal: equivalent-track limit counts Bezier curves; right-clicking a selected block deselects it; darker selected frames; curve-junction outline and outside end caps
+- CLIENT/SERVER config split with no COMMON config; single-switch modules are plain booleans under their parent group for inline toggles
+
+### Known notes
+
+- No new blocks or items were added in 0.3.2.
+
 ## 0.3.2 custom far-track renderer prototype
 
 | | |
@@ -34,7 +62,7 @@
 - Aligned tracks now use the same synthetic straight-Bezier partial-model geometry as curves; normal chunk TrackBlock models are hidden client-side while the custom renderer owns them
 - Long Train Tracks keep their 2:1 blockstate meshes; all other static shapes use the partial-model path
 - Creative-mode wrench removal returns no items
-- 0.3.2 scope is now DH far-track rendering only; servo transmission deferred to 0.3.3
+- 0.3.2 scope is now DH far-track rendering and the track-editing experience
 
 ## 0.3.2 in-game verification (2026-12-26)
 
