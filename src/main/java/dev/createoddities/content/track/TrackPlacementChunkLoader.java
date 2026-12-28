@@ -2,7 +2,7 @@ package dev.createoddities.content.track;
 
 import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.trains.track.TrackPlacement.ConnectingFrom;
-import dev.createoddities.config.OdditiesCommonConfig;
+import dev.createoddities.config.OdditiesServerConfig;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -54,7 +54,7 @@ public final class TrackPlacementChunkLoader {
         if (server == null) {
             return;
         }
-        if (!OdditiesCommonConfig.isKeepStartChunkLoadedEnabled()) {
+        if (!OdditiesServerConfig.isKeepStartChunkLoadedEnabled()) {
             // Release everything this feature holds when it is switched off.
             if (!HELD.isEmpty()) {
                 for (UUID player : new ArrayList<>(HELD.keySet())) {

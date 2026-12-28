@@ -62,7 +62,7 @@ public abstract class TrackPlacementPreviewMixin {
     private static BlockState createoddities$placeholderStartState(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (level.isClientSide
-                && dev.createoddities.config.OdditiesCommonConfig.isKeepStartChunkLoadedEnabled()
+                && dev.createoddities.config.OdditiesServerConfig.isKeepStartChunkLoadedEnabled()
                 && level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
             return AllBlocks.TRACK.getDefaultState()
                     .setValue(TrackBlock.HAS_BE, true);
@@ -78,7 +78,7 @@ public abstract class TrackPlacementPreviewMixin {
     @Inject(method = "line", at = @At("HEAD"), cancellable = true, remap = false)
     private static void createoddities$hideCurveEndpointCaps(
             int id, Vec3 v1, Vec3 o1, Vec3 ex, CallbackInfo ci) {
-        if (!dev.createoddities.config.OdditiesCommonConfig.isPlacementPreviewOptimizationEnabled()) {
+        if (!dev.createoddities.config.OdditiesConfig.isPlacementPreviewOptimizationEnabled()) {
             return;
         }
         if (ex.lengthSqr() > 1.0E-7) {
@@ -106,7 +106,7 @@ public abstract class TrackPlacementPreviewMixin {
             remap = false
     )
     private static int createoddities$pinkFirstCurveRail(int color) {
-        return dev.createoddities.config.OdditiesCommonConfig.isPlacementPreviewOptimizationEnabled()
+        return dev.createoddities.config.OdditiesConfig.isPlacementPreviewOptimizationEnabled()
                 ? createoddities$curveColor(color) : color;
     }
 
@@ -121,7 +121,7 @@ public abstract class TrackPlacementPreviewMixin {
             remap = false
     )
     private static int createoddities$pinkSecondCurveRail(int color) {
-        return dev.createoddities.config.OdditiesCommonConfig.isPlacementPreviewOptimizationEnabled()
+        return dev.createoddities.config.OdditiesConfig.isPlacementPreviewOptimizationEnabled()
                 ? createoddities$curveColor(color) : color;
     }
 

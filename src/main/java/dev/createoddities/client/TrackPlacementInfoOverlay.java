@@ -34,7 +34,7 @@ public final class TrackPlacementInfoOverlay implements LayeredDraw.Layer {
 
     @Override
     public void render(GuiGraphics guiGraphics, DeltaTracker deltaTracker) {
-        if (!dev.createoddities.config.OdditiesCommonConfig.isAlignedTrackCountHudEnabled()) {
+        if (!dev.createoddities.config.OdditiesConfig.isAlignedTrackCountHudEnabled()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();

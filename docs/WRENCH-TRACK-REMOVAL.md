@@ -1,6 +1,6 @@
 # 扳手批量拆除轨道
 
-属于“列车轨道编辑体验优化”模块（COMMON 配置），与 Distant Horizons 无关。
+属于“列车轨道编辑体验优化”模块的服务端部分（SERVER 配置，加入世界后生效并同步给客户端），与 Distant Horizons 无关。
 
 ## 使用方式
 
@@ -32,7 +32,7 @@
 
 ## 配置
 
-`config/create_oddities-common.toml`
+`config/create_oddities-server.toml`
 
 ```toml
 [modules.train_track_editing_experience.wrench_batch_removal]

@@ -128,27 +128,27 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 
 当前使用三个 NeoForge 配置：
 
-- `config/create_oddities-client.toml`：客户端渲染类开关（打字机按键保护）
-- `config/create_oddities-common.toml`：双端共用行为模块（CCA 线缆蓝图、DH远距离列车渲染优化、列车轨道编辑体验优化）
-- `config/create_oddities-server.toml`：服务端配置（速度传感器、包壳传动杆）；SERVER 配置会同步给客户端
+- `config/create_oddities-client.toml`：客户端渲染/界面开关（打字机按键保护、DH远距离列车渲染优化、列车轨道编辑体验优化的预览线与 HUD）
+- `config/create_oddities-common.toml`：双端共享内容（CCA 线缆蓝图）
+- `config/create_oddities-server.toml`：服务端规则与限制（速度传感器、包壳传动杆、列车轨道编辑体验优化的起点区块加载与扳手批量拆除）；SERVER 配置会同步给客户端
 
 | 配置项 | 默认 | 说明 |
 | --- | --- | --- |
 | `modules.typewriter_keyguard.enabled` | `true` | 打字机按键保护 |
-| `modules.distant_horizons_far_train_rendering.enabled` | `true` | **DH远距离列车渲染优化**总开关（COMMON 通用配置）：统一控制远景轨道、远距车厢/转向架/机械结构、连接索、烟雾和服务端列车快照；禁用后整套系统停止并恢复原版渲染 |
+| `modules.distant_horizons_far_train_rendering.enabled` | `true` | **DH远距离列车渲染优化**客户端渲染开关（CLIENT）：控制本客户端是否渲染远景轨道、远距车厢/转向架/机械结构、连接索与烟雾，并向服务端声明是否需要列车快照；服务端只向开启的客户端发送快照 |
 | `modules.speed_display.enabled` | `true` | 服务端启用速度传感器单位选择 |
 | `modules.speed_display.default_unit` | `METERS_PER_SECOND` | 新放置传感器的默认单位；可选 `KILOMETERS_PER_HOUR`、`KNOTS` |
 | `modules.fence_encased_shaft.enabled` | `true` | 允许传动杆与栅栏/栏杆包壳 |
 | `modules.cable_blueprint.enabled` | `true` | 蓝图打印保留 CCA 电线节点 |
-| `modules.train_track_editing_experience.placement_preview.enabled` | `true` | **列车轨道编辑体验优化**：轨道放置预览线优化 |
-| `modules.train_track_editing_experience.aligned_track_count_hud.enabled` | `true` | 对齐轨道数量 HUD |
-| `modules.train_track_editing_experience.keep_start_chunk_loaded.enabled` | `true` | 保持起点区块加载 |
-| `modules.train_track_editing_experience.wrench_batch_removal.enabled` | `true` | 扳手批量拆除 |
-| `modules.train_track_editing_experience.wrench_batch_removal.max_removed_blocks` | `64` | 单次批量拆除数量上限（`0`–`128`，整数；`0` 表示不允许拆除） |
+| `modules.train_track_editing_experience.placement_preview.enabled` | `true` | **列车轨道编辑体验优化**·客户端：轨道放置预览线优化 |
+| `modules.train_track_editing_experience.aligned_track_count_hud.enabled` | `true` | **列车轨道编辑体验优化**·客户端：对齐轨道数量 HUD |
+| `modules.train_track_editing_experience.keep_start_chunk_loaded.enabled` | `true` | **列车轨道编辑体验优化**·服务端：保持起点区块加载 |
+| `modules.train_track_editing_experience.wrench_batch_removal.enabled` | `true` | **列车轨道编辑体验优化**·服务端：扳手批量拆除 |
+| `modules.train_track_editing_experience.wrench_batch_removal.max_removed_blocks` | `64` | **列车轨道编辑体验优化**·服务端：单次批量拆除数量上限（`0`–`128`，整数；`0` 表示不允许拆除） |
 
 每个传感器的单位保存在方块实体 NBT 中，由侧面选择行为同步；全局配置只提供默认值。配置在游戏启动时加载，模块缺失对应附属时自动禁用。
 
-“DH远距离列车渲染优化”的开关为 COMMON 通用配置：服务端关闭后不再发送列车快照；客户端关闭后不接收/不渲染远景，并会告知服务端停止向其发送快照；客户端收不到新快照（如服务端关闭）时约 2 秒后自动清除并恢复原版显示。
+“DH远距离列车渲染优化”的渲染开关是 CLIENT 客户端配置：服务端只向开启该开关（且已订阅）的客户端发送列车快照，关闭的客户端不接收也不渲染，并会通知服务端停止向其发送；客户端收不到新快照约 2 秒后自动清除并恢复原版显示。远景轨道由客户端自身的 Create 轨道图绘制、不依赖快照。按 Create 惯例，“列车轨道编辑体验优化”的客户端项（预览线、HUD）在 CLIENT 配置，服务端项（起点区块加载、扳手批量拆除及上限）在 SERVER 配置。
 
 ## 安装 / Installation
 

@@ -100,7 +100,7 @@ Distant Horizons（DH）的远景 LOD 是面向普通方块体的体素 LOD，�
 ## 当前原型
 
 - 客户端类：`TrackGraphCurveRenderer`（弯道）、`TrackGraphStraightRenderer`（直轨）、`DistantHorizonsTrackLod`（仅负责 DH 原生轨道排除）
-- 配置：`modules.distant_horizons_far_train_rendering.enabled`（默认启用，属于统一的“DH远距离列车渲染优化”系统，同时控制远景列车、连接索、烟雾与服务端快照）
+- 配置：`modules.distant_horizons_far_train_rendering.enabled`（CLIENT 客户端配置，默认启用，属于统一的“DH远距离列车渲染优化”系统；客户端用该开关控制远景轨道/列车/连接索/烟雾渲染并订阅服务端快照）
 - 可选依赖：仅 `DistantHorizonsApi 7.2.0` 编译时依赖；DH 本体不打包
 - 数据源：客户端 `CreateClient.RAILWAYS` 轨道图（直轨与 `BezierConnection` 弯道）
 - 弯道：沿贝塞尔曲线分段渲染，段距离以 DH LOD 范围为界；使用 Create 的 `tie`/`leftSegment`/`rightSegment` 原版模型与纹理

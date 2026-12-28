@@ -7,7 +7,6 @@ import com.simibubi.create.content.trains.entity.CarriageBogey;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.Train;
 import com.simibubi.create.content.trains.graph.DimensionPalette;
-import dev.createoddities.config.OdditiesCommonConfig;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -25,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -40,8 +40,8 @@ public final class FarTrainServerSync {
     private static final Map<StructureKey, CachedStructure> STRUCTURES = new HashMap<>();
     private static final Map<UUID, Map<String, Integer>> SENT_STRUCTURES = new HashMap<>();
     private static final Map<WheelKey, WheelState> WHEEL_STATES = new HashMap<>();
-    /** Players that told us their far-train rendering switch is off. */
-    private static final Map<UUID, Boolean> CLIENTS_WITHOUT_SYNC = new HashMap<>();
+    /** Players that told us their far-train rendering switch is on (opt-in). */
+    private static final Set<UUID> CLIENTS_WANTING_SYNC = new java.util.HashSet<>();
 
     private record WheelKey(ResourceLocation dimension, UUID trainId, int carriageIndex, int bogeyIndex) {
     }
@@ -56,14 +56,14 @@ public final class FarTrainServerSync {
 
     public static void setClientWantsSync(UUID player, boolean wantsSync) {
         if (wantsSync) {
-            CLIENTS_WITHOUT_SYNC.remove(player);
+            CLIENTS_WANTING_SYNC.add(player);
         } else {
-            CLIENTS_WITHOUT_SYNC.put(player, Boolean.TRUE);
+            CLIENTS_WANTING_SYNC.remove(player);
         }
     }
 
     private static boolean clientWantsSync(UUID player) {
-        return !CLIENTS_WITHOUT_SYNC.containsKey(player);
+        return CLIENTS_WANTING_SYNC.contains(player);
     }
 
     private record StructureKey(ResourceLocation dimension, UUID trainId, int carriageIndex) {
@@ -78,15 +78,6 @@ public final class FarTrainServerSync {
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         if (server == null) {
-            return;
-        }
-        if (!OdditiesCommonConfig.isFarTrainRenderingEnabled()) {
-            // Switching the system off must leave no cached train data behind.
-            if (!STRUCTURES.isEmpty() || !SENT_STRUCTURES.isEmpty() || !WHEEL_STATES.isEmpty()) {
-                STRUCTURES.clear();
-                SENT_STRUCTURES.clear();
-                WHEEL_STATES.clear();
-            }
             return;
         }
         serverTicks++;
@@ -353,12 +344,12 @@ public final class FarTrainServerSync {
         STRUCTURES.clear();
         SENT_STRUCTURES.clear();
         WHEEL_STATES.clear();
-        CLIENTS_WITHOUT_SYNC.clear();
+        CLIENTS_WANTING_SYNC.clear();
         serverTicks = 0L;
     }
 
     public static void onPlayerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         SENT_STRUCTURES.remove(event.getEntity().getUUID());
-        CLIENTS_WITHOUT_SYNC.remove(event.getEntity().getUUID());
+        CLIENTS_WANTING_SYNC.remove(event.getEntity().getUUID());
     }
 }

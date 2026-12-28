@@ -4,12 +4,12 @@
 
 ### Added
 
-- **DH远距离列车渲染优化**（`modules.distant_horizons_far_train_rendering.enabled`，COMMON 通用配置，默认启用）：一个总开关统一控制整条 DH 远景渲染系统。
+- **DH远距离列车渲染优化**（`modules.distant_horizons_far_train_rendering.enabled`，CLIENT 客户端配置，默认启用）：一个客户端开关统一控制整条 DH 远景渲染系统；客户端向服务端订阅快照，服务端只向开启该开关的客户端发送快照。
   - 远景轨道：对齐轨道、2:1 长轨与贝塞尔弯道使用 Create 原版模型/纹理绘制，覆盖 DH 的 LOD 视距。
   - 远距列车：车厢、转向架（轮子/活塞动画）、机械结构、连接索与远景烟雾。
   - 服务端列车快照：为 DH 远景区域的车厢提供位置/姿态/结构/转向架数据。
   - 禁用时：停止渲染与快照发送、释放全部临时状态，并恢复 DH 原生轨道渲染/原版车厢渲染。
-- **列车轨道编辑体验优化**（COMMON 配置，四项独立开关）：
+- **列车轨道编辑体验优化**（按 Create 惯例按职责拆分：预览线与 HUD 为 CLIENT 客户端配置；起点区块加载、扳手批量拆除及其上限为 SERVER 服务端配置；四项各自独立开关）：
   - `modules.train_track_editing_experience.placement_preview.enabled`：轨道放置预览线优化（贝塞尔预览着色、隐藏曲线端点色帽）。
   - `modules.train_track_editing_experience.aligned_track_count_hud.enabled`：对齐轨道数量 HUD。
   - `modules.train_track_editing_experience.keep_start_chunk_loaded.enabled`：保持起点 3x3 区块加载（含客户端缺失区块的预览回退）。
@@ -20,7 +20,7 @@
 
 - 0.3.2 新增的配置项统一到上述两个模块名下；0.3.1 及更早开发版中的 `modules.distant_horizons_track_lod`、`modules.wrench_track_removal` 等旧配置键已被移除。
 - 两个新模块都是行为开关：禁用即时生效，不涉及注册表内容。
-- `modules.distant_horizons_far_train_rendering.enabled` 为 COMMON 通用配置：服务端按本地值决定是否发送列车快照；客户端按本地值决定是否渲染，并在关闭后不再接收（告知服务端停止向其发送）快照；若客户端收不到新快照（例如服务端关闭），2 秒内自动清除旧快照并恢复原版显示。
+- `modules.distant_horizons_far_train_rendering.enabled` 为 CLIENT 客户端配置：控制本客户端是否渲染远景并向服务端订阅列车快照；关闭后不渲染并通知服务端停止向该客户端发送快照；若客户端收不到新快照，2 秒内自动清除旧快照并恢复原版显示。服务端不设独立开关，只向已订阅的客户端发送快照。远景轨道由客户端轨道图独立绘制，不依赖快照。
 - 伺服传动器仍延后到 0.3.3。
 
 ## 0.3.1 — 2026-12-26

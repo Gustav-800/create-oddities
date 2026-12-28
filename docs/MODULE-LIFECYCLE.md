@@ -60,8 +60,8 @@ Minecraft 的注册表在游戏启动后不能安全地注销物品/方块，所
 | 行为模块 | `typewriter_keyguard`、`speed_display`、`cable_blueprint` |
 | 内容模块 | `fence_encased_shaft`（0.2.2，配置即时生效，仅控制新转换） |
 | 常驻核心内容 | `long_train_track`（0.3.0，无模块开关） |
-| 系统模块 | `distant_horizons_far_train_rendering`（0.3.2，COMMON 通用配置，**单总开关**统一控制远景轨道、远距车厢/转向架/机械结构、连接索、烟雾和服务端列车快照；需要客户端安装 DH；禁用时停止所有子路径并恢复原版/DH 原生渲染） |
-| 编辑体验模块 | `train_track_editing_experience`（0.3.2，COMMON 配置）：`placement_preview`、`aligned_track_count_hud`、`keep_start_chunk_loaded`、`wrench_batch_removal` 各有独立开关；批量拆除另有整数上限 `max_removed_blocks`（0–128，默认 64）；禁用时清理临时票据、选择与预览等状态 |
+| 系统模块 | `distant_horizons_far_train_rendering`（0.3.2，CLIENT 客户端配置的**单客户端开关**控制本客户端的远景轨道、远距车厢/转向架/机械结构、连接索与烟雾渲染，并向服务端订阅列车快照；服务端无独立开关、只向已订阅客户端发送快照；需要客户端安装 DH；禁用时停止渲染并恢复原版/DH 原生渲染） |
+| 编辑体验模块 | `train_track_editing_experience`（0.3.2，按 Create 惯例按职责拆分）：CLIENT 配置含 `placement_preview`、`aligned_track_count_hud`；SERVER 配置含 `keep_start_chunk_loaded`、`wrench_batch_removal`（另有整数上限 `max_removed_blocks`，0–128，默认 64）；禁用时清理临时票据、选择与预览等状态 |
 
 0.3.1 的铺轨预览颜色/HUD、起点区块临时票据与弯道客户端轨道图渲染，在 0.3.2 中归入 `train_track_editing_experience` 与 `distant_horizons_far_train_rendering` 两个可配置模块。
 

@@ -64,7 +64,7 @@ public final class WrenchSelectionOutlineRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             return;
         }
-        if (!dev.createoddities.config.OdditiesCommonConfig.isWrenchBatchRemovalEnabled()) {
+        if (!dev.createoddities.config.OdditiesServerConfig.isWrenchBatchRemovalEnabled()) {
             WrenchSelectionState.clear();
             return;
         }
@@ -333,7 +333,7 @@ public final class WrenchSelectionOutlineRenderer {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         if (Minecraft.getInstance().level == null
-                || !dev.createoddities.config.OdditiesCommonConfig.isWrenchBatchRemovalEnabled()) {
+                || !dev.createoddities.config.OdditiesServerConfig.isWrenchBatchRemovalEnabled()) {
             WrenchSelectionState.clear();
         }
     }

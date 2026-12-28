@@ -167,7 +167,7 @@ public final class OdditiesClientEvents {
         // this client's switch is off the server stops sending snapshots to
         // it, while other clients keep receiving them.
         if (mc.player != null) {
-            boolean wantsSync = dev.createoddities.config.OdditiesCommonConfig.isFarTrainRenderingEnabled();
+            boolean wantsSync = dev.createoddities.config.OdditiesConfig.isFarTrainRenderingEnabled();
             Object connection = mc.player.connection;
             if (connection != createoddities$lastSyncConnection
                     || createoddities$lastSentWantsSync == null
