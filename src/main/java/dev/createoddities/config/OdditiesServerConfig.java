@@ -11,6 +11,7 @@ public final class OdditiesServerConfig {
     public static final ModConfigSpec.BooleanValue SPEED_DISPLAY_ENABLED;
     public static final ModConfigSpec.EnumValue<SpeedUnit> SPEED_UNIT;
     public static final ModConfigSpec.BooleanValue FENCE_ENCASED_SHAFT_ENABLED;
+    public static final ModConfigSpec.BooleanValue CABLE_BLUEPRINT_ENABLED;
     public static final ModConfigSpec.BooleanValue KEEP_START_CHUNK_LOADED_ENABLED;
     public static final ModConfigSpec.BooleanValue WRENCH_BATCH_REMOVAL_ENABLED;
     public static final ModConfigSpec.IntValue WRENCH_BATCH_REMOVAL_MAX_BLOCKS;
@@ -45,6 +46,17 @@ public final class OdditiesServerConfig {
                         "允许手持传动杆右键原版栅栏/栏杆或机械动力的金属栏杆，生成包壳传动杆。",
                         "The technical block does not appear in the creative inventory.",
                         "该技术方块不会出现在创造模式物品栏中。"
+                )
+                .define("enabled", true);
+        builder.pop();
+
+        builder.push("cable_blueprint");
+        CABLE_BLUEPRINT_ENABLED = builder
+                .comment(
+                        "Keep Create: Crafts & Additions wire nodes when printing Create blueprints.",
+                        "在使用 Create 蓝图打印时保留机械动力：创想附加的电线节点。",
+                        "Requires Create: Crafts & Additions. If it is absent, this module stays inactive.",
+                        "需要机械动力：创想附加；缺失时该模块自动停用。"
                 )
                 .define("enabled", true);
         builder.pop();
@@ -104,6 +116,14 @@ public final class OdditiesServerConfig {
     public static boolean isSpeedDisplayEnabled() {
         try {
             return SPEED_DISPLAY_ENABLED.get();
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    public static boolean isCableBlueprintEnabled() {
+        try {
+            return CABLE_BLUEPRINT_ENABLED.get();
         } catch (RuntimeException ignored) {
             return false;
         }

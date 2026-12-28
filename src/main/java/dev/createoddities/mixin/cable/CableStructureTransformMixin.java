@@ -1,6 +1,6 @@
 package dev.createoddities.mixin.cable;
 
-import dev.createoddities.config.OdditiesCommonConfig;
+import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.module.cable.PreviewMirrorContext;
 import dev.createoddities.module.cable.WireNodeTransform;
 import net.createmod.catnip.levelWrappers.SchematicLevel;
@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class CableStructureTransformMixin {
     @Inject(method = "apply(Lnet/minecraft/world/level/block/entity/BlockEntity;)V", at = @At("TAIL"), remap = false)
     private void createoddities$mirrorWireNodes(BlockEntity blockEntity, CallbackInfo ci) {
-        if (!OdditiesCommonConfig.isCableBlueprintEnabled() || !PreviewMirrorContext.active()) {
+        if (!OdditiesServerConfig.isCableBlueprintEnabled() || !PreviewMirrorContext.active()) {
             return;
         }
         if (!(blockEntity.getLevel() instanceof SchematicLevel level)) {

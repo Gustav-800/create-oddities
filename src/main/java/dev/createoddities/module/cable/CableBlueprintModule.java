@@ -1,6 +1,6 @@
 package dev.createoddities.module.cable;
 
-import dev.createoddities.config.OdditiesCommonConfig;
+import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.module.OddityModule;
 
 /**
@@ -27,7 +27,7 @@ public final class CableBlueprintModule implements OddityModule {
 
     @Override
     public boolean isEnabled() {
-        return OdditiesCommonConfig.isCableBlueprintEnabled();
+        return OdditiesServerConfig.isCableBlueprintEnabled();
     }
 
     @Override

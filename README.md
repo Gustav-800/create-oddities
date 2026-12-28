@@ -68,7 +68,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | 模块 | 状态 | 前置 | 说明 |
 | --- | --- | --- | --- |
 | **Typewriter Keyguard** | ✅ 1.0.0（旧名）/ 0.2.0 当前 / 客户端 | Create + 可选 Simulated | 打字机激活时接管键盘；68 个可绑定键之外放行，F3 组合键可用，Esc 退出，F11 全屏；`modules.typewriter_keyguard.enabled` |
-| **Cable Blueprint Fix** | 🟢 0.2.1 | Create + 可选 Create: Crafts & Additions | 让 CCA 电线在 Create 蓝图打印后保留，并支持旋转/镜像；开关为 COMMON 配置 `modules.cable_blueprint.enabled` |
+| **Cable Blueprint Fix** | 🟢 0.2.1 | Create + 可选 Create: Crafts & Additions | 让 CCA 电线在 Create 蓝图打印后保留，并支持旋转/镜像；开关为服务端配置 `modules.cable_blueprint.enabled`（同步给客户端用于预览） |
 | **Fence Encased Shaft** | ✅ 0.2.2 | Create | 手持传动杆右键原版栅栏/栏杆或 Create 金属栏杆，生成可传动的包壳方块；无物品，扳手只拆回传动杆，栅栏保留 |
 | **Soft Kinetics** | 🟡 研究 | Create | 把应力网络的硬过载改为连续降速；早期实验见 [create-mechanical-principles](https://github.com/Gustav-800/create-mechanical-principles) |
 | **Speed Display** | 🟢 0.2.0 / 双端 | Create + 可选 Aeronautics | 每个速度传感器可在侧面切换 m/s、km/h、节；最大速度设置上限分别为 50 / 180 / 100；显示链接和护目镜同步 |
@@ -126,11 +126,10 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 
 ## 配置 / Configuration
 
-当前使用三个 NeoForge 配置：
+当前使用两个 NeoForge 配置（遵循 Create 本体的划分：渲染/界面在 CLIENT，玩法规则与限制在 SERVER；本模组没有 COMMON 配置项）：
 
 - `config/create_oddities-client.toml`：客户端渲染/界面开关（打字机按键保护、DH远距离列车渲染优化、列车轨道编辑体验优化的预览线与 HUD）
-- `config/create_oddities-common.toml`：双端共享内容（CCA 线缆蓝图）
-- `config/create_oddities-server.toml`：服务端规则与限制（速度传感器、包壳传动杆、列车轨道编辑体验优化的起点区块加载与扳手批量拆除）；SERVER 配置会同步给客户端
+- `config/create_oddities-server.toml`：服务端规则与限制（速度传感器、包壳传动杆、CCA 线缆蓝图、列车轨道编辑体验优化的起点区块加载与扳手批量拆除）；SERVER 配置会同步给客户端
 
 | 配置项 | 默认 | 说明 |
 | --- | --- | --- |
@@ -139,7 +138,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | `modules.speed_display.enabled` | `true` | 服务端启用速度传感器单位选择 |
 | `modules.speed_display.default_unit` | `METERS_PER_SECOND` | 新放置传感器的默认单位；可选 `KILOMETERS_PER_HOUR`、`KNOTS` |
 | `modules.fence_encased_shaft.enabled` | `true` | 允许传动杆与栅栏/栏杆包壳 |
-| `modules.cable_blueprint.enabled` | `true` | 蓝图打印保留 CCA 电线节点 |
+| `modules.cable_blueprint.enabled` | `true` | **服务端**：蓝图打印保留 CCA 电线节点（配置同步给客户端用于预览） |
 | `modules.train_track_editing_experience.placement_preview.enabled` | `true` | **列车轨道编辑体验优化**·客户端：轨道放置预览线优化 |
 | `modules.train_track_editing_experience.aligned_track_count_hud.enabled` | `true` | **列车轨道编辑体验优化**·客户端：对齐轨道数量 HUD |
 | `modules.train_track_editing_experience.keep_start_chunk_loaded.enabled` | `true` | **列车轨道编辑体验优化**·服务端：保持起点区块加载 |

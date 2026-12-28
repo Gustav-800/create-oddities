@@ -21,6 +21,7 @@
 - 0.3.2 新增的配置项统一到上述两个模块名下；0.3.1 及更早开发版中的 `modules.distant_horizons_track_lod`、`modules.wrench_track_removal` 等旧配置键已被移除。
 - 两个新模块都是行为开关：禁用即时生效，不涉及注册表内容。
 - `modules.distant_horizons_far_train_rendering.enabled` 为 CLIENT 客户端配置：控制本客户端是否渲染远景并向服务端订阅列车快照；关闭后不渲染并通知服务端停止向该客户端发送快照；若客户端收不到新快照，2 秒内自动清除旧快照并恢复原版显示。服务端不设独立开关，只向已订阅的客户端发送快照。远景轨道由客户端轨道图独立绘制，不依赖快照。
+- 配置布局按 Create 本体原则重排：只保留 CLIENT（渲染/界面类）与 SERVER（玩法规则、限制与服务端行为）两个配置文件，移除 COMMON 配置；原先位于 COMMON 的 `modules.cable_blueprint.enabled` 移入 SERVER 配置（键名不变，旧 COMMON 文件不再生成）。
 - 伺服传动器仍延后到 0.3.3。
 
 ## 0.3.1 — 2026-12-26

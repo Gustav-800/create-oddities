@@ -1,6 +1,5 @@
 package dev.createoddities;
 
-import dev.createoddities.config.OdditiesCommonConfig;
 import dev.createoddities.config.OdditiesConfig;
 import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.content.fence.FenceEncasedShaftHandler;
@@ -43,7 +42,6 @@ public final class CreateOddities {
         NeoForge.EVENT_BUS.addListener(FarTrainServerSync::onServerStopped);
         NeoForge.EVENT_BUS.addListener(FarTrainServerSync::onPlayerLoggedOut);
         modEventBus.addListener(CreateOddities::onBuildCreativeTabs);
-        modContainer.registerConfig(ModConfig.Type.COMMON, OdditiesCommonConfig.SPEC);
         modContainer.registerConfig(ModConfig.Type.SERVER, OdditiesServerConfig.SPEC);
         if (FMLEnvironment.dist.isClient()) {
             modContainer.registerConfig(ModConfig.Type.CLIENT, OdditiesConfig.SPEC);

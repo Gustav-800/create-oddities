@@ -1,6 +1,6 @@
 package dev.createoddities.mixin.cable;
 
-import dev.createoddities.config.OdditiesCommonConfig;
+import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.module.cable.PrintSession;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,14 +16,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class CableSchematicannonMixin {
     @Inject(method = "finishedPrinting", at = @At("HEAD"), remap = false)
     private void createoddities$pingOnFinish(CallbackInfo ci) {
-        if (OdditiesCommonConfig.isCableBlueprintEnabled()) {
+        if (OdditiesServerConfig.isCableBlueprintEnabled()) {
             PrintSession.ping();
         }
     }
 
     @Inject(method = "resetPrinter", at = @At("HEAD"), remap = false)
     private void createoddities$pingOnReset(CallbackInfo ci) {
-        if (OdditiesCommonConfig.isCableBlueprintEnabled()) {
+        if (OdditiesServerConfig.isCableBlueprintEnabled()) {
             PrintSession.ping();
         }
     }

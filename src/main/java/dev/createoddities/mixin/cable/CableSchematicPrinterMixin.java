@@ -1,6 +1,6 @@
 package dev.createoddities.mixin.cable;
 
-import dev.createoddities.config.OdditiesCommonConfig;
+import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.module.cable.WireNodeTransform;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -36,7 +36,7 @@ public abstract class CableSchematicPrinterMixin {
             boolean processNBT,
             CallbackInfo ci
     ) {
-        if (!OdditiesCommonConfig.isCableBlueprintEnabled()) {
+        if (!OdditiesServerConfig.isCableBlueprintEnabled()) {
             return;
         }
         try {

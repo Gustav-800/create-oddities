@@ -1,6 +1,6 @@
 package dev.createoddities.mixin.cable;
 
-import dev.createoddities.config.OdditiesCommonConfig;
+import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.module.cable.PrintSession;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
@@ -30,7 +30,7 @@ public abstract class CableBlockHelperMixin {
             BlockEntity blockEntity,
             CallbackInfoReturnable<CompoundTag> cir
     ) {
-        if (!OdditiesCommonConfig.isCableBlueprintEnabled()) {
+        if (!OdditiesServerConfig.isCableBlueprintEnabled()) {
             return;
         }
         PrintSession.ping();

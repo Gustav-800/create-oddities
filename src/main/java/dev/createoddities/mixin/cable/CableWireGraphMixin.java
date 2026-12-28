@@ -1,6 +1,6 @@
 package dev.createoddities.mixin.cable;
 
-import dev.createoddities.config.OdditiesCommonConfig;
+import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.module.cable.PrintSession;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class CableWireGraphMixin {
     @Inject(method = "pruneDanglingWires", at = @At("HEAD"), cancellable = true, remap = false)
     private void createoddities$deferPruneDuringPrint(CallbackInfo ci) {
-        if (OdditiesCommonConfig.isCableBlueprintEnabled() && PrintSession.active()) {
+        if (OdditiesServerConfig.isCableBlueprintEnabled() && PrintSession.active()) {
             ci.cancel();
         }
     }
