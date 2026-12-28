@@ -2020,8 +2020,6 @@ public final class FarTrainRenderer {
             lightTexture.turnOnLightLayer();
             RenderSystem.setShader(GameRenderer::getParticleShader);
             shader = RenderSystem.getShader();
-            List<MeshData> footprintMeshes = farPass && SMOKE_DEPTH_FOOTPRINT ? new ArrayList<>() : null;
-            List<ResourceLocation> footprintTextures = farPass && SMOKE_DEPTH_FOOTPRINT ? new ArrayList<>() : null;
             if (shader != null) {
                 for (var groupEntry : groups.entrySet()) {
                     long profBuild = System.nanoTime();
@@ -2035,32 +2033,37 @@ public final class FarTrainRenderer {
                     long profDraw = System.nanoTime();
                     BufferUploader.drawWithShader(groupMesh);
                     FarTrainProfiler.record(FarTrainProfiler.SMOKE_DRAW, System.nanoTime() - profDraw);
-                    if (footprintMeshes != null) {
-                        footprintMeshes.add(groupMesh);
-                        footprintTextures.add(groupEntry.getKey());
-                    }
                     totalVertices += groupVertices;
                     drawn = true;
                 }
             }
-            if (footprintMeshes != null && !footprintMeshes.isEmpty()) {
+            if (farPass && SMOKE_DEPTH_FOOTPRINT && shader != null && drawn) {
                 // Depth-only footprint pass: write the nearest smoke depth so
                 // DH's later cloud/transparent/fog/apply passes see the smoke
                 // pixels as real drawn geometry. Colour is masked off, so this
-                // pass is invisible.
+                // pass is invisible. The mesh is rebuilt because
+                // BufferUploader.drawWithShader() releases the MeshData buffer
+                // it was handed (reusing it throws "Buffer is no longer valid").
                 long profFootprint = System.nanoTime();
                 GL11.glColorMask(false, false, false, false);
                 GL11.glDepthMask(true);
                 GL11.glDepthFunc(GL11.GL_GEQUAL);
                 GL11.glEnable(GL11.GL_DEPTH_TEST);
-                for (int footprintIndex = 0; footprintIndex < footprintMeshes.size(); footprintIndex++) {
-                    RenderSystem.setShaderTexture(0, footprintTextures.get(footprintIndex));
-                    BufferUploader.drawWithShader(footprintMeshes.get(footprintIndex));
+                for (var groupEntry : groups.entrySet()) {
+                    RenderSystem.setShaderTexture(0, groupEntry.getKey());
+                    MeshData footprintMesh = buildSmokeMeshForGroup(groupEntry.getValue(), level, left, up, cameraPos, now, true);
+                    if (footprintMesh == null) {
+                        continue;
+                    }
+                    FarTrainProfiler.record(FarTrainProfiler.SMOKE_BUILD, System.nanoTime() - profFootprint);
+                    profFootprint = System.nanoTime();
+                    BufferUploader.drawWithShader(footprintMesh);
+                    FarTrainProfiler.record(FarTrainProfiler.SMOKE_DRAW, System.nanoTime() - profFootprint);
+                    profFootprint = System.nanoTime();
                 }
                 GL11.glColorMask(true, true, true, true);
                 GL11.glDepthMask(false);
                 GL11.glDepthFunc(GL11.GL_GEQUAL);
-                FarTrainProfiler.record(FarTrainProfiler.SMOKE_DRAW, System.nanoTime() - profFootprint);
             }
             if (smokeDiag) {
                 glAfter = GL11.glGetError();
