@@ -345,20 +345,18 @@ public final class FarTrainRenderer {
             }
         }
 
-        void rebuildWheelLayersIfNeeded(ClientLevel level, FarTrainSync.CarriageSnapshot view, int light,
-                                        boolean farPass) {
+        void rebuildWheelLayersIfNeeded(ClientLevel level, FarTrainSync.CarriageSnapshot view, int light) {
             long profStart = System.nanoTime();
             if (Math.abs(Mth.wrapDegrees(currentWheelAngle - bakedWheelAngle)) < 0.05F) {
                 FarTrainProfiler.record(FarTrainProfiler.WHEEL_CHECK, System.nanoTime() - profStart);
                 return;
             }
             long wheelNow = System.nanoTime();
-            // Carriages owned by the DH far pass are beyond the compiled vanilla
-            // chunks, where the wheel mesh is only a few pixels tall: rebuilding
-            // at 10 Hz instead of 20 Hz is visually equivalent and halves the
-            // re-bake/upload cost. Near chunk-owned carriages keep 20 Hz.
-            long minIntervalNanos = farPass ? 100_000_000L : 50_000_000L;
-            if (wheelNow - lastWheelRebuildNanos < minIntervalNanos) {
+            // Large Railways bogey styles animate pistons from the baked wheel
+            // angle, so a 10 Hz throttle was clearly visible as stutter. Keep
+            // the 20 Hz cadence for every bogey; the upload-cost saving comes
+            // from reusing the existing VBOs (see CaptureSource below).
+            if (wheelNow - lastWheelRebuildNanos < 50_000_000L) {
                 FarTrainProfiler.record(FarTrainProfiler.WHEEL_CHECK, System.nanoTime() - profStart);
                 return;
             }
@@ -726,7 +724,7 @@ public final class FarTrainRenderer {
             long profBogey = System.nanoTime();
             for (BogeyModel bogey : cached.model.bogeys) {
                 bogey.applyAngles(now);
-                bogey.rebuildWheelLayersIfNeeded(level, view, bogeyLight, farPass);
+                bogey.rebuildWheelLayersIfNeeded(level, view, bogeyLight);
                 PoseStack bogeyPose = new PoseStack();
                 CarriageContraptionEntityRenderer.translateBogey(bogeyPose, bogey.bogey,
                         cached.model.bogeySpacing, cached.model.carrier.getViewYRot(1.0F),
