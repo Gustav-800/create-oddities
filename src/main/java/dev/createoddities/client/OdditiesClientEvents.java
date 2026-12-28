@@ -128,9 +128,12 @@ public final class OdditiesClientEvents {
     }
 
     private static boolean createoddities$lastTrackSuppressionActive;
+    private static Boolean createoddities$lastSentWantsSync;
+    private static Object createoddities$lastSyncConnection;
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
         boolean farRenderingActive = DistantHorizonsTrackLod.isFarRenderingEnabled();
         if (farRenderingActive) {
             TrackLightingEvents.tickDelayed();
@@ -144,7 +147,6 @@ public final class OdditiesClientEvents {
         if (farRenderingActive != createoddities$lastTrackSuppressionActive) {
             createoddities$lastTrackSuppressionActive = farRenderingActive;
             FarTrainRenderer.releaseSuppressedVisuals();
-            Minecraft mc = Minecraft.getInstance();
             if (farRenderingActive) {
                 // Tracks may have been laid while this feature was disabled;
                 // Create's version or chunk events are not guaranteed to make
@@ -156,8 +158,34 @@ public final class OdditiesClientEvents {
                 mc.levelRenderer.allChanged();
             }
         }
-        if (!farRenderingActive) {
+        if (!farRenderingActive || mc.level == null) {
             dev.createoddities.network.FarTrainState.clear();
+        } else {
+            dev.createoddities.network.FarTrainState.expireIfStale(System.nanoTime());
+        }
+        // Tell the server whether this client wants far-train snapshots. When
+        // this client's switch is off the server stops sending snapshots to
+        // it, while other clients keep receiving them.
+        if (mc.player != null) {
+            boolean wantsSync = dev.createoddities.config.OdditiesCommonConfig.isFarTrainRenderingEnabled();
+            Object connection = mc.player.connection;
+            if (connection != createoddities$lastSyncConnection
+                    || createoddities$lastSentWantsSync == null
+                    || createoddities$lastSentWantsSync.booleanValue() != wantsSync) {
+                createoddities$lastSyncConnection = connection;
+                createoddities$lastSentWantsSync = Boolean.valueOf(wantsSync);
+                try {
+                    net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                            new dev.createoddities.network.FarTrainSubscription(wantsSync));
+                } catch (Throwable ignored) {
+                }
+            }
+            if (!wantsSync) {
+                dev.createoddities.network.FarTrainState.clear();
+            }
+        } else {
+            createoddities$lastSyncConnection = null;
+            createoddities$lastSentWantsSync = null;
         }
         if (ModList.get().isLoaded("distanthorizons")) {
             DistantHorizonsTrackHook.register();

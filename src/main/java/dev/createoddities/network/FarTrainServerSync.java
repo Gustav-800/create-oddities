@@ -40,6 +40,8 @@ public final class FarTrainServerSync {
     private static final Map<StructureKey, CachedStructure> STRUCTURES = new HashMap<>();
     private static final Map<UUID, Map<String, Integer>> SENT_STRUCTURES = new HashMap<>();
     private static final Map<WheelKey, WheelState> WHEEL_STATES = new HashMap<>();
+    /** Players that told us their far-train rendering switch is off. */
+    private static final Map<UUID, Boolean> CLIENTS_WITHOUT_SYNC = new HashMap<>();
 
     private record WheelKey(ResourceLocation dimension, UUID trainId, int carriageIndex, int bogeyIndex) {
     }
@@ -51,6 +53,18 @@ public final class FarTrainServerSync {
 
 
     private static long serverTicks;
+
+    public static void setClientWantsSync(UUID player, boolean wantsSync) {
+        if (wantsSync) {
+            CLIENTS_WITHOUT_SYNC.remove(player);
+        } else {
+            CLIENTS_WITHOUT_SYNC.put(player, Boolean.TRUE);
+        }
+    }
+
+    private static boolean clientWantsSync(UUID player) {
+        return !CLIENTS_WITHOUT_SYNC.containsKey(player);
+    }
 
     private record StructureKey(ResourceLocation dimension, UUID trainId, int carriageIndex) {
     }
@@ -80,6 +94,9 @@ public final class FarTrainServerSync {
         // Send them every tick so the client interpolation does not add a
         // full 4-tick packet interval of positional lag behind the train.
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!clientWantsSync(player.getUUID())) {
+                continue;
+            }
             ServerLevel level = player.serverLevel();
             Map<String, Integer> sent = SENT_STRUCTURES.computeIfAbsent(player.getUUID(), id -> new HashMap<>());
             List<FarTrainSync.CarriageSnapshot> snapshots = new ArrayList<>();
@@ -336,10 +353,12 @@ public final class FarTrainServerSync {
         STRUCTURES.clear();
         SENT_STRUCTURES.clear();
         WHEEL_STATES.clear();
+        CLIENTS_WITHOUT_SYNC.clear();
         serverTicks = 0L;
     }
 
     public static void onPlayerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         SENT_STRUCTURES.remove(event.getEntity().getUUID());
+        CLIENTS_WITHOUT_SYNC.remove(event.getEntity().getUUID());
     }
 }

@@ -592,7 +592,8 @@ public final class FarTrainRenderer {
             return;
         }
         FarTrainSync snapshot = FarTrainState.current();
-        if (snapshot == null || !snapshot.dimension().equals(level.dimension().location())) {
+        if (snapshot == null || !snapshot.dimension().equals(level.dimension().location())
+                || !FarTrainState.isFresh(System.nanoTime())) {
             if (!CACHE.isEmpty()) {
                 clear();
             }

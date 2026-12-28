@@ -22,5 +22,13 @@ public final class OdditiesNetwork {
                 FarTrainSync.TYPE,
                 FarTrainSync.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> FarTrainState.accept(payload)));
+        event.registrar("1").playToServer(
+                FarTrainSubscription.TYPE,
+                FarTrainSubscription.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
+                        FarTrainServerSync.setClientWantsSync(player.getUUID(), payload.wantsSync());
+                    }
+                }));
     }
 }

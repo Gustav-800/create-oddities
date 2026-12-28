@@ -20,6 +20,7 @@
 
 - 0.3.2 新增的配置项统一到上述两个模块名下；0.3.1 及更早开发版中的 `modules.distant_horizons_track_lod`、`modules.wrench_track_removal` 等旧配置键已被移除。
 - 两个新模块都是行为开关：禁用即时生效，不涉及注册表内容。
+- `modules.distant_horizons_far_train_rendering.enabled` 为 COMMON 通用配置：服务端按本地值决定是否发送列车快照；客户端按本地值决定是否渲染，并在关闭后不再接收（告知服务端停止向其发送）快照；若客户端收不到新快照（例如服务端关闭），2 秒内自动清除旧快照并恢复原版显示。
 - 伺服传动器仍延后到 0.3.3。
 
 ## 0.3.1 — 2026-12-26

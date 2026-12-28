@@ -13,6 +13,9 @@ public final class FarTrainState {
     public static final FarTrainSync EMPTY = new FarTrainSync(
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"), List.of());
     private static volatile FarTrainSync current = EMPTY;
+    private static volatile long lastAcceptNanos;
+    /** A snapshot older than this is treated as lost (server stopped/disabled). */
+    public static final long SNAPSHOT_TIMEOUT_NANOS = 2_000_000_000L;
 
     private FarTrainState() {
     }
@@ -46,14 +49,28 @@ public final class FarTrainState {
         }
         FarTrainSync resolved = new FarTrainSync(payload.dimension(), List.copyOf(merged));
         current = resolved;
+        lastAcceptNanos = System.nanoTime();
     }
 
     public static FarTrainSync current() {
         return current;
     }
 
+    /** Whether a snapshot was received recently enough to still be rendered. */
+    public static boolean isFresh(long nowNanos) {
+        return current != EMPTY && lastAcceptNanos != 0L
+                && nowNanos - lastAcceptNanos <= SNAPSHOT_TIMEOUT_NANOS;
+    }
+
+    public static void expireIfStale(long nowNanos) {
+        if (current != EMPTY && !isFresh(nowNanos)) {
+            clear();
+        }
+    }
+
     public static void clear() {
         current = EMPTY;
+        lastAcceptNanos = 0L;
     }
 
     private record Key(UUID trainId, int carriageIndex) {
