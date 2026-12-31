@@ -18,7 +18,7 @@ import java.util.UUID;
 /** Persistent data of one Track Planning Blueprint item. */
 public final class TrackPlanningBlueprintData {
     public static final String ROOT_KEY = "TrackPlanningBlueprint";
-    public static final int FORMAT_VERSION = 1;
+    public static final int FORMAT_VERSION = 2;
     public static final int SAMPLE_SIZE = 4;
     public static final int SAMPLES_PER_CHUNK = SAMPLE_SIZE * SAMPLE_SIZE;
 
@@ -121,6 +121,11 @@ public final class TrackPlanningBlueprintData {
             if (heights.length == SAMPLES_PER_CHUNK) {
                 data.terrain.put(ChunkPos.asLong(chunk.getInt("x"), chunk.getInt("z")), heights);
             }
+        }
+        // Format 1 heights included trees/grass; drop them so the map is re-surveyed
+        // with the clean ground-surface sampling.
+        if (tag.getInt("formatVersion") < 2) {
+            data.terrain.clear();
         }
         return data;
     }
