@@ -9,7 +9,7 @@
 | SHA-256 | `68E4918214AA800E9F9A7BD41F35393E2A460A074D1A8E9A52613D308B1E1371` |
 | Built with | GitHub Actions release workflow (`./gradlew clean build`, Linux LF checkout); Java 21 |
 | Status | Build, unit tests and contract tests passed; in-game checks completed during development |
-| CurseForge | Not yet available: corrected file `10682923` was auto-rejected as a duplicate of the earlier `10682822` upload (first file represents a wrong filename and was deleted by the author); support ticket pending |
+| CurseForge | Beta upload approved; file ID `10762304` (filename `create-oddities-0.3.2.jar`; CDN download verified against the CI SHA-256) |
 
 ### Automated
 
@@ -30,7 +30,7 @@
 ### Known notes
 
 - No new blocks or items were added in 0.3.2.
-- CurseForge 0.3.2 status: the first upload (`10682822`) used an internal temporary filename (`_release_0.3.2_ci.jar`) and was deleted by the author after the corrected upload (`10682923`, filename `create-oddities-0.3.2.jar`) was rejected as a duplicate of it. The GitHub Release is the available download while the rejection is being resolved.
+- CurseForge 0.3.2: the earlier uploads (`10682822` with the wrong filename, and `10682923` rejected as its duplicate) are superseded; the corrected `create-oddities-0.3.2.jar` was approved as file ID `10762304`, and the CDN download matches the CI SHA-256.
 
 ## 0.3.2 custom far-track renderer prototype
 
@@ -112,7 +112,7 @@
 | SHA-256 | `06452CE44BDDF5091C2FB8F885293252B327A5F8962E1776A972EAEC341FBE77` |
 | Built with | GitHub Actions release workflow (`./gradlew clean build`, Linux LF checkout); Java 21 |
 | Status | Build, unit tests and contract tests passed; in-game checks completed during development |
-| CurseForge | Beta upload accepted; file ID `10604695` |
+| CurseForge | Beta upload approved; file ID `10762300` (corrected filename `create-oddities-0.3.1.jar`; old `10604695` deleted; CDN download verified against the CI SHA-256) |
 
 ### Automated
 
