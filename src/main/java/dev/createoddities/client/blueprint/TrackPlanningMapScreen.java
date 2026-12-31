@@ -175,7 +175,8 @@ public final class TrackPlanningMapScreen extends Screen {
 
     private int mapSize() {
         int panelX = width - PANEL_WIDTH - 8;
-        return Math.max(80, Math.min(panelX - 16, height - 56));
+        // Reserve a column on the right outside the map for the elevation legend.
+        return Math.max(80, Math.min(panelX - 16 - 72, height - 56));
     }
 
     private double toScreenX(double worldX, int mapSize) {
@@ -404,21 +405,24 @@ public final class TrackPlanningMapScreen extends Screen {
             }
             graphics.disableScissor();
             graphics.renderOutline(MAP_X, MAP_Y, mapSize, mapSize, 0xFF6B7A86);
-            // Elevation legend.
+            // Elevation legend, drawn outside the map area in the reserved column.
+            int legendX = MAP_X + mapSize + 10;
             if (hoverHasTerrain) {
-                String legend = "Y " + minHeight + ".." + maxHeight;
-                graphics.drawString(font, legend, MAP_X + mapSize - 8 - font.width(legend), MAP_Y + 4,
-                        0xFFCBD6DF, true);
-                int barLeft = MAP_X + mapSize - 12;
-                int barTop = MAP_Y + 16;
-                int barBottom = MAP_Y + 76;
-                int steps = 10;
+                graphics.drawString(font, Component.translatable(
+                                "screen.create_oddities.track_planning_blueprint.surface"),
+                        legendX, MAP_Y, 0xFFCBD6DF, true);
+                int barLeft = legendX;
+                int barTop = MAP_Y + 14;
+                int barBottom = MAP_Y + 134;
+                int steps = 12;
                 for (int i = 0; i < steps; i++) {
                     int y1 = barTop + (barBottom - barTop) * i / steps;
                     int y2 = barTop + (barBottom - barTop) * (i + 1) / steps;
                     int h = (int) Math.round(maxHeight - (maxHeight - minHeight) * i / (double) (steps - 1));
-                    graphics.fill(barLeft, y1, barLeft + 6, y2, elevationColor(h, minHeight, maxHeight));
+                    graphics.fill(barLeft, y1, barLeft + 8, y2, elevationColor(h, minHeight, maxHeight));
                 }
+                graphics.drawString(font, String.valueOf(maxHeight), barLeft + 11, barTop - 4, 0xFFCBD6DF, true);
+                graphics.drawString(font, String.valueOf(minHeight), barLeft + 11, barBottom - 5, 0xFFCBD6DF, true);
             }
             // Hover readout.
             String status;

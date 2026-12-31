@@ -20,6 +20,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -354,7 +357,7 @@ public final class BlueprintServer {
                 if (chunk == null) {
                     continue;
                 }
-                data.terrain.put(key, sampleHeights(chunk));
+                data.terrain.put(key, sampleHeights(level, chunk));
                 changed++;
             }
         }
@@ -366,13 +369,36 @@ public final class BlueprintServer {
         }
     }
 
-    private static int[] sampleHeights(LevelChunk chunk) {
+    private static int[] sampleHeights(ServerLevel level, LevelChunk chunk) {
         int[] heights = new int[TrackPlanningBlueprintData.SAMPLES_PER_CHUNK];
+        ChunkPos chunkPos = chunk.getPos();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int minY = level.getMinBuildHeight();
         for (int sx = 0; sx < TrackPlanningBlueprintData.SAMPLE_SIZE; sx++) {
             for (int sz = 0; sz < TrackPlanningBlueprintData.SAMPLE_SIZE; sz++) {
                 int localX = sx * 4 + 2;
                 int localZ = sz * 4 + 2;
-                heights[sx * 4 + sz] = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, localX, localZ) - 1;
+                int worldX = chunkPos.getMinBlockX() + localX;
+                int worldZ = chunkPos.getMinBlockZ() + localZ;
+                int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, localX, localZ) - 1;
+                for (; y >= minY; y--) {
+                    BlockState state = level.getBlockState(pos.set(worldX, y, worldZ));
+                    if (state.isAir()) {
+                        continue;
+                    }
+                    // Skip vegetation and trees: they are not terrain surface.
+                    if (state.is(BlockTags.LEAVES) || state.getBlock() instanceof LeavesBlock
+                            || state.is(BlockTags.LOGS)) {
+                        continue;
+                    }
+                    boolean noCollision = state.getCollisionShape(level, pos).isEmpty();
+                    if (noCollision && state.getFluidState().isEmpty()) {
+                        // Grass, flowers, crops, saplings, snow-free plants etc.
+                        continue;
+                    }
+                    break;
+                }
+                heights[sx * 4 + sz] = Math.max(y, minY);
             }
         }
         return heights;
