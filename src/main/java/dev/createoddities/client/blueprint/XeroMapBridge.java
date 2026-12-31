@@ -7,10 +7,11 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Set;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.level.ChunkPos;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
@@ -65,6 +66,10 @@ public final class XeroMapBridge {
     private static Method hasTextures;
     private static Method getTexture;
     private static Method getGlColorTexture;
+    private static Method getBrightness;
+    private static Field worldMapShaderField;
+    private static Method setShaderBrightness;
+    private static Method setShaderWithLight;
     private static boolean failureLogged;
 
     static {
@@ -97,6 +102,16 @@ public final class XeroMapBridge {
             hasTextures = mapRegion.getMethod("hasTextures");
             getTexture = mapRegion.getMethod("getTexture", int.class, int.class);
             getGlColorTexture = regionTexture.getMethod("getGlColorTexture");
+
+            // Xero's map texture stores light in the alpha channel and its own
+            // shader renders it opaque (fragColor = vec4(rgb * max(light, Brightness), 1)).
+            // Reuse that shader so the map is neither transparent nor mis-lit.
+            Class<?> libShaders = Class.forName("xaero.lib.client.graphics.shader.LibShaders", false, loader);
+            Class<?> worldMapShader = Class.forName("xaero.lib.client.graphics.shader.WorldMapShader", false, loader);
+            worldMapShaderField = libShaders.getField("WORLD_MAP");
+            setShaderBrightness = worldMapShader.getMethod("setBrightness", float.class);
+            setShaderWithLight = worldMapShader.getMethod("setWithLight", boolean.class);
+            getBrightness = mapProcessor.getMethod("getBrightness");
             ok = true;
         } catch (Throwable t) {
             ok = false;
@@ -157,9 +172,16 @@ public final class XeroMapBridge {
                     && (Integer) getAffectingLoadingCount.invoke(mapProcessor) < 16;
             int requested = 0;
 
+            Object shaderObject = worldMapShaderField.get(null);
+            if (!(shaderObject instanceof ShaderInstance xeroMapShader)) {
+                return false;
+            }
+            setShaderBrightness.invoke(shaderObject, (Float) getBrightness.invoke(mapProcessor));
+            setShaderWithLight.invoke(shaderObject, true);
+
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
+            RenderSystem.setShader(() -> xeroMapShader);
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             try {
                 for (int regX = minRegX; regX <= maxRegX; regX++) {
