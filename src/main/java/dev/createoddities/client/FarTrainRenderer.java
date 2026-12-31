@@ -26,8 +26,6 @@ import com.simibubi.create.content.trains.entity.CarriageContraption;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntity;
 import com.simibubi.create.content.trains.entity.CarriageContraptionEntityRenderer;
 import com.simibubi.create.content.trains.entity.Train;
-import dev.createoddities.config.FarRenderingPreset;
-import dev.createoddities.config.OdditiesConfig;
 import dev.createoddities.network.FarTrainState;
 import dev.createoddities.network.FarTrainSync;
 import dev.engine_room.flywheel.api.visualization.VisualizationManager;
@@ -139,7 +137,6 @@ public final class FarTrainRenderer {
         final int structureHash;
         final CarriageModel model;
         PoseState pose;
-        FarRenderLod.CarriageLod lod;
         int readiness;
         long readinessCheckedNanos;
         final Map<BlockPos, FarSmokeEmitter> farSmokeEmitters = new HashMap<>();
@@ -231,26 +228,23 @@ public final class FarTrainRenderer {
         }
     }
 
-    private record VisibleCarriage(FarTrainSync.CarriageSnapshot view, CachedCarriage cached, PoseSample pose,
-                                   FarRenderLod.CarriageLod lod) {
+    private record VisibleCarriage(FarTrainSync.CarriageSnapshot view, CachedCarriage cached, PoseSample pose) {
     }
 
     private static final class CarriageModel {
         final CarriageContraptionEntity carrier;
         final int bogeySpacing;
         final double radiusXZ;
-        final AABB localBounds;
         final double minYOffset;
         final double maxYOffset;
         final List<Layer> layers = new ArrayList<>();
         final List<BogeyModel> bogeys = new ArrayList<>();
 
         CarriageModel(CarriageContraptionEntity carrier, int bogeySpacing,
-                      double radiusXZ, AABB localBounds, double minYOffset, double maxYOffset) {
+                      double radiusXZ, double minYOffset, double maxYOffset) {
             this.carrier = carrier;
             this.bogeySpacing = bogeySpacing;
             this.radiusXZ = radiusXZ;
-            this.localBounds = localBounds;
             this.minYOffset = minYOffset;
             this.maxYOffset = maxYOffset;
         }
@@ -643,13 +637,6 @@ public final class FarTrainRenderer {
                     modelBogey.update(view.bogeys().get(modelBogey.index), now);
                 }
             }
-            PoseSample lodPose = cached.pose.sample(now);
-            double lodDistance = lodPose.position.distanceTo(cameraPos);
-            double projectionYScale = Math.abs(projection.m11());
-            double lodPixels = FarRenderLod.projectedDiameterPixels(cached.model.radiusXZ, lodDistance,
-                    projectionYScale, mc.getWindow().getHeight());
-            cached.lod = FarRenderLod.chooseCarriage(OdditiesConfig.farRenderingPreset(),
-                    lodPixels, lodDistance, cached.lod);
             if (cached.readinessCheckedNanos == 0L
                     || now - cached.readinessCheckedNanos >= 100_000_000L) {
                 PoseSample readinessPose = cached.pose.sample(now);
@@ -679,7 +666,6 @@ public final class FarTrainRenderer {
         double takeoverDistanceSqr = Math.pow(renderDistance * 0.85, 2);
         updateLiveSuppression(level, snapshot, cameraPos, maxDistanceSqr, takeoverDistanceSqr, farPass);
         List<VisibleCarriage> visible = new ArrayList<>();
-        List<VisibleCarriage> fullVisible = new ArrayList<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
             CachedCarriage cached = CACHE.get(key);
@@ -708,15 +694,9 @@ public final class FarTrainRenderer {
                 continue;
             }
             PoseSample sampled = cached.pose.sample(now);
-            FarRenderLod.CarriageLod lod = cached.lod == null
-                    ? FarRenderLod.CarriageLod.FULL : cached.lod;
-            VisibleCarriage entry = new VisibleCarriage(view, cached, sampled, lod);
-            visible.add(entry);
-            if (lod == FarRenderLod.CarriageLod.FULL) {
-                fullVisible.add(entry);
-            }
+            visible.add(new VisibleCarriage(view, cached, sampled));
         }
-        for (VisibleCarriage render : fullVisible) {
+        for (VisibleCarriage render : visible) {
             FarTrainSync.CarriageSnapshot view = render.view();
             CachedCarriage cached = render.cached();
             PoseSample pose = render.pose();
@@ -747,8 +727,7 @@ public final class FarTrainRenderer {
                 }
             }
         }
-        renderFarLodFallbacks(mc, level, visible, baseModelView, projection, cameraPos, farPass);
-        renderFarActors(mc, level, snapshot, fullVisible, baseModelView, projection, cameraPos, now,
+        renderFarActors(mc, level, snapshot, visible, baseModelView, projection, cameraPos, now,
                 maxDistanceSqr, clipFromWorld, farPass);
         // Smoke takeover must match the custom carriage takeover, not chunk
         // readiness or the Near/Far pass selection. Collect smoke from every
@@ -771,9 +750,6 @@ public final class FarTrainRenderer {
             if (smokeCached.readiness == READINESS_NEAR) {
                 continue;
             }
-            if (smokeCached.lod != FarRenderLod.CarriageLod.FULL) {
-                continue;
-            }
             double smokeDistanceSqr = view.position().distanceToSqr(cameraPos);
             if (smokeDistanceSqr > maxDistanceSqr) {
                 continue;
@@ -790,8 +766,7 @@ public final class FarTrainRenderer {
             if (clipFromWorld != null && !FarTrackCuller.isVisible(clipFromWorld, smokeBounds)) {
                 continue;
             }
-            dhSmokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now),
-                    smokeCached.lod));
+            dhSmokeCarriages.add(new VisibleCarriage(view, smokeCached, smokeCached.pose.sample(now)));
         }
             // Draw far smoke now, inside the post-SSAO setup callback and BEFORE
             // DH renders its own generic box groups (clouds, beacons, ...). DH
@@ -811,9 +786,9 @@ public final class FarTrainRenderer {
                 }
             }
         }
-        if (!farPass && !fullVisible.isEmpty()) {
+        if (!farPass && !visible.isEmpty()) {
             try {
-                renderNearSmokeExplicit(mc, level, fullVisible, baseModelView, projection, cameraPos, now);
+                renderNearSmokeExplicit(mc, level, visible, baseModelView, projection, cameraPos, now);
             } catch (Throwable throwable) {
                 if (!loggedFailure) {
                     loggedFailure = true;
@@ -1928,175 +1903,6 @@ public final class FarTrainRenderer {
         builder.addVertex(x, y, z).setUv(u, v).setColor(red, green, blue, alpha).setLight(light);
     }
 
-    /**
-     * Draws cheap fallbacks for carriages whose LOD is no longer FULL: an
-     * oriented box for BOX and a camera-facing quad for DOT. Geometry is
-     * submitted as plain coloured quads in the same pass and depth buffer as
-     * the full models. No actors, smoke or couplings are rendered for these
-     * carriages, which is the main cost saving of the lower levels.
-     */
-    private static void renderFarLodFallbacks(Minecraft mc, ClientLevel level, List<VisibleCarriage> visible,
-                                              Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos,
-                                              boolean farPass) {
-        boolean anyFallback = false;
-        for (VisibleCarriage entry : visible) {
-            if (entry.lod() != FarRenderLod.CarriageLod.FULL) {
-                anyFallback = true;
-                break;
-            }
-        }
-        if (!anyFallback) {
-            return;
-        }
-        double projectionYScale = Math.abs(projection.m11());
-        double screenHeight = mc.getWindow().getHeight();
-        Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector();
-        Vector3f up = mc.gameRenderer.getMainCamera().getUpVector();
-        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
-                DefaultVertexFormat.POSITION_COLOR);
-        for (VisibleCarriage entry : visible) {
-            FarRenderLod.CarriageLod lod = entry.lod();
-            if (lod == FarRenderLod.CarriageLod.FULL) {
-                continue;
-            }
-            CachedCarriage cached = entry.cached();
-            PoseSample pose = entry.pose();
-            Matrix4f transform = new Matrix4f();
-            transform.translate((float) (pose.position.x - cameraPos.x),
-                    (float) (pose.position.y - cameraPos.y),
-                    (float) (pose.position.z - cameraPos.z));
-            transform.mul(localTransform(cached.model.carrier, pose).last().pose());
-            AABB bounds = cached.model.localBounds;
-            if (lod == FarRenderLod.CarriageLod.BOX) {
-                addLodBox(builder, transform, bounds);
-            } else {
-                double distance = pose.position.distanceTo(cameraPos);
-                double radius = FarRenderLod.dotWorldRadius(distance, projectionYScale, screenHeight);
-                Vector3f center = new Vector3f((float) ((bounds.minX + bounds.maxX) * 0.5),
-                        (float) ((bounds.minY + bounds.maxY) * 0.5),
-                        (float) ((bounds.minZ + bounds.maxZ) * 0.5));
-                transform.transformPosition(center);
-                addLodDot(builder, center, radius, left, up);
-            }
-        }
-        MeshData mesh = builder.build();
-        if (mesh == null) {
-            return;
-        }
-        Matrix4f savedModelView = new Matrix4f(RenderSystem.getModelViewMatrix());
-        Matrix4f savedProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
-        float savedFogStart = RenderSystem.getShaderFogStart();
-        float savedFogEnd = RenderSystem.getShaderFogEnd();
-        RenderSystem.getModelViewMatrix().set(baseModelView);
-        RenderSystem.getProjectionMatrix().set(projection);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.setShaderFogStart(100000000.0F);
-        RenderSystem.setShaderFogEnd(200000000.0F);
-        if (farPass) {
-            // Inside DH's pass its raw GL state and the GlStateManager cache
-            // are out of sync; force the exact state needed by the draw.
-            GL11.glColorMask(true, true, true, true);
-            GL11.glDisable(GL11.GL_CULL_FACE);
-            GL11.glDisable(GL11.GL_BLEND);
-            GL11.glEnable(GL11.GL_DEPTH_TEST);
-            GL11.glDepthFunc(GL11.GL_GEQUAL);
-            GL11.glDepthMask(true);
-            GL11.glDisable(GL11.GL_SCISSOR_TEST);
-        } else {
-            RenderSystem.enableDepthTest();
-            DistantHorizonsTrackHook.applyNearTrackGlState();
-            RenderSystem.disableCull();
-            RenderSystem.disableBlend();
-            RenderSystem.depthMask(true);
-        }
-        ShaderInstance shader = null;
-        VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.DYNAMIC);
-        try {
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            shader = RenderSystem.getShader();
-            if (shader != null) {
-                shader.clear();
-                shader.setDefaultUniforms(VertexFormat.Mode.QUADS, baseModelView, projection, mc.getWindow());
-                shader.apply();
-                buffer.bind();
-                buffer.upload(mesh);
-                buffer.drawWithShader(baseModelView, projection, shader);
-            }
-        } finally {
-            VertexBuffer.unbind();
-            buffer.close();
-            if (shader != null) {
-                shader.clear();
-            }
-            RenderSystem.getModelViewMatrix().set(savedModelView);
-            RenderSystem.getProjectionMatrix().set(savedProjection);
-            RenderSystem.setShaderFogStart(savedFogStart);
-            RenderSystem.setShaderFogEnd(savedFogEnd);
-            RenderSystem.depthMask(true);
-            RenderSystem.enableDepthTest();
-            RenderSystem.disableBlend();
-            RenderSystem.enableCull();
-            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        }
-    }
-
-    private static void addLodBox(BufferBuilder builder, Matrix4f transform, AABB bounds) {
-        float[] xs = new float[8];
-        float[] ys = new float[8];
-        float[] zs = new float[8];
-        Vector3f corner = new Vector3f();
-        for (int i = 0; i < 8; i++) {
-            double x = (i & 1) == 0 ? bounds.minX : bounds.maxX;
-            double y = (i & 2) == 0 ? bounds.minY : bounds.maxY;
-            double z = (i & 4) == 0 ? bounds.minZ : bounds.maxZ;
-            corner.set(x, y, z);
-            transform.transformPosition(corner);
-            xs[i] = corner.x;
-            ys[i] = corner.y;
-            zs[i] = corner.z;
-        }
-        // +Y (top), -Y (bottom), +X, -X, +Z, -Z faces. Corner bits: x=1, y=2, z=4.
-        addLodBoxFace(builder, xs, ys, zs, 2, 3, 7, 6, 1.00F);
-        addLodBoxFace(builder, xs, ys, zs, 0, 1, 5, 4, 0.55F);
-        addLodBoxFace(builder, xs, ys, zs, 1, 3, 7, 5, 0.82F);
-        addLodBoxFace(builder, xs, ys, zs, 0, 2, 6, 4, 0.72F);
-        addLodBoxFace(builder, xs, ys, zs, 4, 5, 7, 6, 0.86F);
-        addLodBoxFace(builder, xs, ys, zs, 0, 1, 3, 2, 0.76F);
-    }
-
-    private static void addLodBoxFace(BufferBuilder builder, float[] xs, float[] ys, float[] zs,
-                                      int a, int b, int c, int d, float shade) {
-        float red = 0.60F * shade;
-        float green = 0.70F * shade;
-        float blue = 0.82F * shade;
-        addLodColoredVertex(builder, xs[a], ys[a], zs[a], red, green, blue);
-        addLodColoredVertex(builder, xs[b], ys[b], zs[b], red, green, blue);
-        addLodColoredVertex(builder, xs[c], ys[c], zs[c], red, green, blue);
-        addLodColoredVertex(builder, xs[d], ys[d], zs[d], red, green, blue);
-    }
-
-    private static void addLodDot(BufferBuilder builder, Vector3f center, double radius,
-                                  Vector3f left, Vector3f up) {
-        float lx = (float) (left.x * radius);
-        float ly = (float) (left.y * radius);
-        float lz = (float) (left.z * radius);
-        float ux = (float) (up.x * radius);
-        float uy = (float) (up.y * radius);
-        float uz = (float) (up.z * radius);
-        float red = 0.64F;
-        float green = 0.76F;
-        float blue = 0.90F;
-        addLodColoredVertex(builder, center.x - lx - ux, center.y - ly - uy, center.z - lz - uz, red, green, blue);
-        addLodColoredVertex(builder, center.x + lx - ux, center.y + ly - uy, center.z + lz - uz, red, green, blue);
-        addLodColoredVertex(builder, center.x + lx + ux, center.y + ly + uy, center.z + lz + uz, red, green, blue);
-        addLodColoredVertex(builder, center.x - lx + ux, center.y - ly + uy, center.z - lz + uz, red, green, blue);
-    }
-
-    private static void addLodColoredVertex(BufferBuilder builder, float x, float y, float z,
-                                            float red, float green, float blue) {
-        builder.addVertex(x, y, z).setColor(red, green, blue, 1.0F);
-    }
-
     private static void renderFarActors(Minecraft mc, ClientLevel level, FarTrainSync snapshot,
                                         List<VisibleCarriage> visible,
                                         Matrix4f baseModelView, Matrix4f projection, Vec3 cameraPos, long now,
@@ -2216,9 +2022,6 @@ public final class FarTrainRenderer {
             if (cached == null) {
                 continue;
             }
-            if (cached.lod != FarRenderLod.CarriageLod.FULL) {
-                continue;
-            }
             boolean actorsNear = cached.readiness == READINESS_NEAR;
             if (actorsNear == farPass) {
                 continue;
@@ -2242,7 +2045,7 @@ public final class FarTrainRenderer {
                     && !FarTrackCuller.isVisible(clipFromWorld, bounds.inflate(2.0, 3.0, 2.0))) {
                 continue;
             }
-            mine.put(key, new VisibleCarriage(view, cached, cached.pose.sample(now), cached.lod));
+            mine.put(key, new VisibleCarriage(view, cached, cached.pose.sample(now)));
         }
         if (mine.size() < 2) {
             return false;
@@ -2496,9 +2299,6 @@ public final class FarTrainRenderer {
         double radiusXZ = 12.0;
         double minYOffset = -6.0;
         double maxYOffset = 8.0;
-        AABB localBounds = generic.bounds != null
-                ? generic.bounds
-                : new AABB(-2.0, -1.0, -4.0, 2.0, 2.0, 4.0);
         if (generic.bounds != null) {
             radiusXZ = Math.max(radiusXZ, Math.max(Math.abs(generic.bounds.minX), Math.abs(generic.bounds.maxX)));
             radiusXZ = Math.max(radiusXZ, Math.max(Math.abs(generic.bounds.minZ), Math.abs(generic.bounds.maxZ)));
@@ -2506,8 +2306,7 @@ public final class FarTrainRenderer {
             minYOffset = Math.min(-4.0, generic.bounds.minY - 2.0);
             maxYOffset = Math.max(6.0, generic.bounds.maxY + 2.0);
         }
-        CarriageModel model = new CarriageModel(carrier, view.bogeySpacing(), radiusXZ, localBounds,
-                minYOffset, maxYOffset);
+        CarriageModel model = new CarriageModel(carrier, view.bogeySpacing(), radiusXZ, minYOffset, maxYOffset);
         ClientContraption clientContraption = generic.getOrCreateClientContraptionLazy();
         var renderWorld = clientContraption.getRenderLevel();
         PoseStack poseStack = new PoseStack();

@@ -106,7 +106,6 @@ public final class OdditiesClientEvents {
     public static void onModelsBaked(ModelEvent.BakingCompleted event) {
         TrackGraphCurveRenderer.invalidateGeometry();
         TrackGraphStraightRenderer.invalidateGeometry();
-        FarTrackLineRenderer.invalidateGeometry();
     }
 
     @SubscribeEvent
@@ -154,7 +153,6 @@ public final class OdditiesClientEvents {
                 // our cache aware of the re-enable transition.
                 TrackGraphCurveRenderer.invalidateGeometry();
                 TrackGraphStraightRenderer.invalidateGeometry();
-                FarTrackLineRenderer.invalidateGeometry();
             }
             if (mc.levelRenderer != null) {
                 mc.levelRenderer.allChanged();

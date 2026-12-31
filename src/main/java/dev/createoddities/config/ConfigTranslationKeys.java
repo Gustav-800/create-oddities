@@ -17,15 +17,6 @@ public final class ConfigTranslationKeys {
                     "DH Far Train Rendering Optimization",
                     "DH Far-Distance Train Rendering Optimization" ->
                     "create_oddities.config.modules.distant_horizons_far_train_rendering";
-            case "Distant Horizons Far Rendering Preset", "DH Far Rendering Preset",
-                    "Far Rendering Preset", "Distant Horizons Far-Rendering Preset" ->
-                    "create_oddities.config.modules.distant_horizons_far_rendering_preset";
-            case "Performance", "PERFORMANCE" ->
-                    "create_oddities.config.modules.distant_horizons_far_rendering_preset.performance";
-            case "Balanced", "BALANCED" ->
-                    "create_oddities.config.modules.distant_horizons_far_rendering_preset.balanced";
-            case "Quality", "QUALITY" ->
-                    "create_oddities.config.modules.distant_horizons_far_rendering_preset.quality";
             case "Train Track Editing Experience", "Train Track Editing Experience Optimization" ->
                     "create_oddities.config.modules.train_track_editing_experience";
             case "Placement Preview", "Track Placement Preview Optimization" ->

@@ -1,14 +1,5 @@
 ﻿# Changelog
 
-## 未发布
-
-### Added
-
-- **DH 远景渲染预设与简化 LOD**（客户端，开发中）：
-  - 新增 CLIENT 枚举配置 `modules.distant_horizons_far_rendering_preset`（`PERFORMANCE` / `BALANCED`（默认）/ `QUALITY`）；现有 `modules.distant_horizons_far_train_rendering` 开关的键名与默认值保持不变。
-  - 远景车厢按屏幕投影尺寸与距离分为 FULL / BOX / DOT 三级，并带滞回避免阈值附近抖动。非 FULL 车厢不再绘制完整方块模型、转向架动画、机械结构、烟雾与连接索，改用按车身局部包围盒绘制的有色盒或面向相机的小点；FULL 级别保留原有全部效果。
-  - 超过预设轨道线条距离后，真实轨道模型（原版轨道、2:1 长轨与贝塞尔弯道）改用按 4×4 区块区域缓存的彩色线条绘制（长轨黄铜色、其余钢色），仍使用 DH 渲染通道与深度；线条数据来自客户端 Create 轨道图，不需要服务端。线条 LOD 失败时自动回退为全距离真实模型，并只记录一次警告。
-
 ## 0.3.2 — 2026-12-29
 
 ### Added
