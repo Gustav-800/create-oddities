@@ -158,10 +158,18 @@ public final class OdditiesClientEvents {
                 mc.levelRenderer.allChanged();
             }
         }
+        // In singleplayer the integrated server stops ticking while the game
+        // is paused, so no far-train snapshots are sent. Keep the last
+        // snapshot renderable during the pause (and briefly after resuming).
+        long nowNanos = System.nanoTime();
+        if (mc.isPaused()) {
+            dev.createoddities.network.FarTrainState.holdFreshUntil(
+                    nowNanos + dev.createoddities.network.FarTrainState.SNAPSHOT_TIMEOUT_NANOS);
+        }
         if (!farRenderingActive || mc.level == null) {
             dev.createoddities.network.FarTrainState.clear();
         } else {
-            dev.createoddities.network.FarTrainState.expireIfStale(System.nanoTime());
+            dev.createoddities.network.FarTrainState.expireIfStale(nowNanos);
         }
         // Tell the server whether this client wants far-train snapshots. When
         // this client's switch is off the server stops sending snapshots to

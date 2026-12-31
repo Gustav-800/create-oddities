@@ -14,6 +14,8 @@ public final class FarTrainState {
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"), List.of());
     private static volatile FarTrainSync current = EMPTY;
     private static volatile long lastAcceptNanos;
+    /** While a singleplayer pause stops the integrated server, keep the last snapshot renderable. */
+    private static volatile long holdFreshUntilNanos;
     /** A snapshot older than this is treated as lost (server stopped/disabled). */
     public static final long SNAPSHOT_TIMEOUT_NANOS = 2_000_000_000L;
 
@@ -56,10 +58,22 @@ public final class FarTrainState {
         return current;
     }
 
+    /**
+     * Keeps the last snapshot renderable until {@code deadlineNanos}. Used
+     * while the integrated singleplayer server is paused: the client still
+     * renders the world, but the server cannot tick or send new snapshots.
+     */
+    public static void holdFreshUntil(long deadlineNanos) {
+        if (current != EMPTY && deadlineNanos > holdFreshUntilNanos) {
+            holdFreshUntilNanos = deadlineNanos;
+        }
+    }
+
     /** Whether a snapshot was received recently enough to still be rendered. */
     public static boolean isFresh(long nowNanos) {
         return current != EMPTY && lastAcceptNanos != 0L
-                && nowNanos - lastAcceptNanos <= SNAPSHOT_TIMEOUT_NANOS;
+                && (nowNanos - lastAcceptNanos <= SNAPSHOT_TIMEOUT_NANOS
+                        || nowNanos <= holdFreshUntilNanos);
     }
 
     public static void expireIfStale(long nowNanos) {
@@ -71,6 +85,7 @@ public final class FarTrainState {
     public static void clear() {
         current = EMPTY;
         lastAcceptNanos = 0L;
+        holdFreshUntilNanos = 0L;
     }
 
     private record Key(UUID trainId, int carriageIndex) {

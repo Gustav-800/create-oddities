@@ -591,9 +591,16 @@ public final class FarTrainRenderer {
             releaseSuppressedVisuals();
             return;
         }
+        long now = System.nanoTime();
+        if (mc.isPaused()) {
+            // Pausing singleplayer stops the integrated server, so no fresh
+            // snapshots arrive. Keep rendering the last snapshot while paused;
+            // this also gives a short grace period after resuming.
+            FarTrainState.holdFreshUntil(now + FarTrainState.SNAPSHOT_TIMEOUT_NANOS);
+        }
         FarTrainSync snapshot = FarTrainState.current();
         if (snapshot == null || !snapshot.dimension().equals(level.dimension().location())
-                || !FarTrainState.isFresh(System.nanoTime())) {
+                || !FarTrainState.isFresh(now)) {
             if (!CACHE.isEmpty()) {
                 clear();
             }
@@ -603,8 +610,6 @@ public final class FarTrainRenderer {
             clear();
             activeDimension = snapshot.dimension();
         }
-
-        long now = System.nanoTime();
         Set<CarriageKey> present = new HashSet<>();
         for (FarTrainSync.CarriageSnapshot view : snapshot.carriages()) {
             CarriageKey key = new CarriageKey(view.trainId(), view.carriageIndex());
