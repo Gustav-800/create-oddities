@@ -313,6 +313,7 @@ public final class TrackPlanningMapScreen extends Screen {
         int hoverMinHeight = 0;
         int hoverMaxHeight = 0;
         boolean hoverHasTerrain = false;
+        boolean xeroMap = false;
         if (data == null) {
             graphics.drawCenteredString(font, Component.translatable(
                     "screen.create_oddities.track_planning_blueprint.loading"),
@@ -330,12 +331,16 @@ public final class TrackPlanningMapScreen extends Screen {
             hoverMinHeight = minHeight;
             hoverMaxHeight = maxHeight;
             graphics.enableScissor(MAP_X, MAP_Y, MAP_X + mapSize, MAP_Y + mapSize);
-            // Surveyed surface cells.
+            // Prefer Xaero's World Map as the base map when installed; the
+            // surveyed elevation grid is only the fallback without the mod.
+            xeroMap = XeroMapBridge.render(graphics, viewCenterX, viewCenterZ, scale, MAP_X, MAP_Y, mapSize);
+            if (!xeroMap) {
+            // Surveyed surface cells (built-in elevation fallback).
             for (var entry : data.terrain.entrySet()) {
                 long key = entry.getKey();
                 int chunkX = ChunkPos.getX(key);
                 int chunkZ = ChunkPos.getZ(key);
-                if (!range.containsChunk(chunkX, chunkZ)) {
+                if (!range.intersectsChunk(chunkX, chunkZ)) {
                     continue;
                 }
                 double chunkScreenX1 = toScreenX(chunkX * 16.0, mapSize);
@@ -362,6 +367,7 @@ public final class TrackPlanningMapScreen extends Screen {
                                 elevationColor(heights[sx * 4 + sz], minHeight, maxHeight));
                     }
                 }
+            }
             }
             // Actual square range outline.
             int rx1 = (int) Math.round(toScreenX(range.minX(), mapSize));
@@ -417,7 +423,7 @@ public final class TrackPlanningMapScreen extends Screen {
             graphics.renderOutline(MAP_X, MAP_Y, mapSize, mapSize, 0xFF6B7A86);
             // Elevation legend, drawn outside the map area in the reserved column.
             int legendX = MAP_X + mapSize + 10;
-            if (hoverHasTerrain) {
+            if (hoverHasTerrain && !xeroMap) {
                 graphics.drawString(font, Component.translatable(
                                 "screen.create_oddities.track_planning_blueprint.surface"),
                         legendX, MAP_Y, 0xFFCBD6DF, true);
@@ -442,18 +448,22 @@ public final class TrackPlanningMapScreen extends Screen {
                 if (range.contains(wx, wz)) {
                     int blockX = (int) Math.floor(wx);
                     int blockZ = (int) Math.floor(wz);
-                    int chunkX = blockX >> 4;
-                    int chunkZ = blockZ >> 4;
-                    int[] heights = data.terrain.get(ChunkPos.asLong(chunkX, chunkZ));
-                    if (heights != null) {
-                        int localX = Math.floorMod(blockX, 16);
-                        int localZ = Math.floorMod(blockZ, 16);
-                        int h = heights[(localX / 4) * 4 + (localZ / 4)];
-                        status = String.format("X %d  Z %d  |  %s %d", blockX, blockZ,
-                                Component.translatable("screen.create_oddities.track_planning_blueprint.surface").getString(), h);
+                    if (xeroMap) {
+                        status = String.format("X %d  Z %d", blockX, blockZ);
                     } else {
-                        status = String.format("X %d  Z %d  |  %s", blockX, blockZ,
-                                Component.translatable("screen.create_oddities.track_planning_blueprint.unsurveyed").getString());
+                        int chunkX = blockX >> 4;
+                        int chunkZ = blockZ >> 4;
+                        int[] heights = data.terrain.get(ChunkPos.asLong(chunkX, chunkZ));
+                        if (heights != null) {
+                            int localX = Math.floorMod(blockX, 16);
+                            int localZ = Math.floorMod(blockZ, 16);
+                            int h = heights[(localX / 4) * 4 + (localZ / 4)];
+                            status = String.format("X %d  Z %d  |  %s %d", blockX, blockZ,
+                                    Component.translatable("screen.create_oddities.track_planning_blueprint.surface").getString(), h);
+                        } else {
+                            status = String.format("X %d  Z %d  |  %s", blockX, blockZ,
+                                    Component.translatable("screen.create_oddities.track_planning_blueprint.unsurveyed").getString());
+                        }
                     }
                 } else {
                     status = String.format("%s  (%.0f, %.0f)", Component.translatable(
