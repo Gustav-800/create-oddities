@@ -12,6 +12,7 @@ public final class OdditiesConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.BooleanValue TYPEWRITER_ENABLED;
     public static final ModConfigSpec.BooleanValue DISTANT_HORIZONS_FAR_TRAIN_RENDERING_ENABLED;
+    public static final ModConfigSpec.EnumValue<FarRenderingPreset> FAR_RENDERING_PRESET;
     public static final ModConfigSpec.BooleanValue PLACEMENT_PREVIEW_OPTIMIZATION_ENABLED;
     public static final ModConfigSpec.BooleanValue ALIGNED_TRACK_COUNT_HUD_ENABLED;
 
@@ -38,6 +39,17 @@ public final class OdditiesConfig {
                         "远景轨道来自客户端自身的 Create 轨道图、不依赖服务端数据；远距列车还需要服务端快照。客户端需要 Distant Horizons 3.3.3 或更高版本。"
                 )
                 .define("distant_horizons_far_train_rendering", true);
+
+        FAR_RENDERING_PRESET = builder
+                .comment(
+                        "Far-rendering quality preset for Distant Horizons tracks and trains.",
+                        "DH 远景轨道与列车的渲染质量预设。",
+                        "PERFORMANCE simplifies earlier for the lowest cost; BALANCED is the default; QUALITY keeps real models and full effects out to the greatest distance. Extreme distances still fall back to simpler levels.",
+                        "性能优先会更早简化以降低开销；平衡为默认；质量优先会以最长距离保留真实模型和完整效果。极端距离仍会退化到简化级别。",
+                        "Changes apply immediately.",
+                        "修改后立即生效。"
+                )
+                .defineEnum("distant_horizons_far_rendering_preset", FarRenderingPreset.BALANCED);
 
         builder.push("train_track_editing_experience");
         PLACEMENT_PREVIEW_OPTIMIZATION_ENABLED = builder
@@ -84,6 +96,15 @@ public final class OdditiesConfig {
             return DISTANT_HORIZONS_FAR_TRAIN_RENDERING_ENABLED.get();
         } catch (RuntimeException ignored) {
             return false;
+        }
+    }
+
+    public static FarRenderingPreset farRenderingPreset() {
+        try {
+            FarRenderingPreset preset = FAR_RENDERING_PRESET.get();
+            return preset == null ? FarRenderingPreset.BALANCED : preset;
+        } catch (RuntimeException ignored) {
+            return FarRenderingPreset.BALANCED;
         }
     }
 

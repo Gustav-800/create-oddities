@@ -211,7 +211,7 @@ public final class TrackGraphCurveRenderer {
         if (createoddities$farBatches.isEmpty()) {
             return;
         }
-        double maxDistance = getMaximumRenderDistance(mc);
+        double maxDistance = FarTrackLineRenderer.fullModelDistanceLimit(getMaximumRenderDistance(mc));
         double maxDistanceSqr = maxDistance * maxDistance;
         List<FarBatch> visible = createoddities$farVisibleScratch;
         visible.clear();

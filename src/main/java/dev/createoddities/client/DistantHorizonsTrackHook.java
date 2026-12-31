@@ -132,6 +132,8 @@ public final class DistantHorizonsTrackHook {
                     projection, modelView, camera.x, camera.y, camera.z);
             GlStateSnapshot snapshot = GlStateSnapshot.capture();
             try {
+                double trackMaxDistance = TrackGraphCurveRenderer.getMaximumRenderDistance(mc);
+                FarTrackLineRenderer.renderDeferred(modelView, projection, camera, clipFromWorld, trackMaxDistance);
                 TrackGraphCurveRenderer.renderDeferred(modelView, projection, camera, clipFromWorld);
                 TrackGraphStraightRenderer.renderDeferred(modelView, projection, camera, clipFromWorld);
                 FarTrainRenderer.renderDeferred(modelView, projection, camera, clipFromWorld);

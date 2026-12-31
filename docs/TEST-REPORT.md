@@ -1,5 +1,24 @@
 # Test report / 测试记录
 
+## M1 far-rendering LOD development build (unreleased)
+
+| | |
+| --- | --- |
+| Artifact | `create-oddities-0.3.2.jar` (local M1 development build) |
+| Size | 382,163 bytes |
+| SHA-256 | `C87ADAF75B6BA4BFB524ED51209ABB11DEF1C8C0B5DEBC478653586CB4FF8C31` |
+| Built with | Local Gradle `clean build` (Windows checkout); Java 21 |
+| Status | Build passed; 26 tests across 5 suites passed (forced rerun); awaiting in-game verification |
+
+### M1 scope
+
+- Client preset enum `modules.distant_horizons_far_rendering_preset` (`PERFORMANCE` / `BALANCED` / `QUALITY`); existing far-rendering boolean key and default unchanged.
+- Far carriage LOD selection by projected screen diameter and distance with hysteresis: FULL keeps the existing model, bogeys, actors, smoke and couplings; BOX draws an oriented coloured box from the carriage's local bounds; DOT draws a camera-facing coloured quad. Non-FULL carriages skip body layers, bogeys, actors, smoke and couplings.
+- `FarTrackLineRenderer`: beyond the preset target, the full straight/curve track models are drawn only up to the track-line distance and per-region coloured line batches cover the far range inside the DH pass (brass for Long Train Track, steel colour otherwise). Bezier lines are sampled from Create's baked curve segments; straight edges are split into short pieces. On failure the full models cover the full distance again.
+- New tests: `FarRenderLodTest` (9 tests) covering projection maths, raw thresholds for each preset, distance caps, hysteresis promotions/demotions, preset monotonicity and dot radius clamping.
+- Existing 17 tests still pass: 26 tests, 0 failures, 0 errors, 0 skipped.
+- In-game verification of the preset dropdown, BOX/DOT transitions and far track lines is still pending (author tests in game).
+
 ## 0.3.2 release build
 
 | | |
