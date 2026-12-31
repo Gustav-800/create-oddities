@@ -4,11 +4,14 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.lang.reflect.Method;
+import java.util.Set;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.level.ChunkPos;
 import org.joml.Matrix4f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,13 +25,23 @@ import org.slf4j.LoggerFactory;
  * built-in elevation map) when the mod is absent or its internals change.</p>
  *
  * <p>Xero stores its map as regions of 512x512 blocks. Every region consists
- * of 8x8 leaf textures of 64x64 blocks (64x64 pixels, 1 pixel per block).</p>
+ * of 8x8 leaf textures of 64x64 blocks (64x64 pixels, 1 pixel per block).
+ * The bridge always reads the surface layer ({@link Integer#MAX_VALUE}) and
+ * only draws inside chunks that the blueprint has already surveyed.</p>
  */
 public final class XeroMapBridge {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final int REGION_BLOCKS = 512;
     private static final int LEAF_BLOCKS = 64;
     private static final int LEAVES_PER_REGION = 8;
+    private static final int CHUNK_BLOCKS = 16;
+    /**
+     * Xero uses {@code Integer.MAX_VALUE} as the cave-layer key of the surface
+     * map (see its MapProcessor#getCaveLayer: surface cave start is
+     * Integer.MAX_VALUE). We always read that layer, never Xero's currently
+     * selected cave-mode layer.
+     */
+    private static final int SURFACE_CAVE_LAYER = Integer.MAX_VALUE;
     /** Reason string used when requesting Xero to load a region from disk. */
     private static final String REQUEST_REASON = "Create Oddities blueprint map";
     private static final int MAX_LOAD_REQUESTS_PER_FRAME = 2;
@@ -37,8 +50,6 @@ public final class XeroMapBridge {
     private static Method getCurrentSession;
     private static Method isUsable;
     private static Method getMapProcessor;
-    private static Method updateCaveStart;
-    private static Method getCurrentCaveLayer;
     private static Method isMapWorldUsable;
     private static Method getCurrentWorldId;
     private static Method getLeafMapRegion;
@@ -70,8 +81,6 @@ public final class XeroMapBridge {
             isUsable = session.getMethod("isUsable");
             getMapProcessor = session.getMethod("getMapProcessor");
 
-            updateCaveStart = mapProcessor.getMethod("updateCaveStart");
-            getCurrentCaveLayer = mapProcessor.getMethod("getCurrentCaveLayer");
             isMapWorldUsable = mapProcessor.getMethod("isMapWorldUsable");
             getCurrentWorldId = mapProcessor.getMethod("getCurrentWorldId");
             getLeafMapRegion = mapProcessor.getMethod("getLeafMapRegion", int.class, int.class, int.class, boolean.class);
@@ -105,14 +114,16 @@ public final class XeroMapBridge {
     }
 
     /**
-     * Draws Xero's world-map surface textures for the given blueprint view
-     * into the map rectangle. Returns true when Xero's map session is usable
-     * and therefore controls the map area (individual tiles may still be
-     * loading and appear empty for a moment). Returns false when the built-in
+     * Draws Xero's surface map textures for the blueprint view into the map
+     * rectangle, restricted to chunks that have already been surveyed by the
+     * blueprint (unsurveyed chunks stay blank, exactly like the built-in
+     * elevation map). Returns true when Xero's map session is usable and
+     * therefore controls the map area (individual tiles may still be loading
+     * and appear empty for a moment). Returns false when the built-in
      * elevation fallback should be drawn instead.
      */
     public static boolean render(GuiGraphics graphics, double viewCenterX, double viewCenterZ, double scale,
-                                 int mapX, int mapY, int mapSize) {
+                                 int mapX, int mapY, int mapSize, Set<Long> surveyedChunks) {
         if (!AVAILABLE) {
             return false;
         }
@@ -130,9 +141,6 @@ public final class XeroMapBridge {
             if (saveLoad == null || !(Boolean) isRegionDetectionComplete.invoke(saveLoad)) {
                 return false;
             }
-            // Refresh cave start and follow Xero's current layer, exactly like its own map screen.
-            updateCaveStart.invoke(mapProcessor);
-            int caveLayer = (Integer) getCurrentCaveLayer.invoke(mapProcessor);
 
             double halfBlocks = mapSize / (2.0 * Math.max(1.0E-9, scale));
             int minRegX = (int) Math.floor((viewCenterX - halfBlocks) / REGION_BLOCKS);
@@ -143,6 +151,7 @@ public final class XeroMapBridge {
             float screenCenterZ = mapY + mapSize / 2.0F;
             int mapRight = mapX + mapSize;
             int mapBottom = mapY + mapSize;
+            int chunksPerLeaf = LEAF_BLOCKS / CHUNK_BLOCKS; // 4
 
             boolean allowRequests = !(Boolean) isUploadingPaused.invoke(mapProcessor)
                     && (Integer) getAffectingLoadingCount.invoke(mapProcessor) < 16;
@@ -155,12 +164,12 @@ public final class XeroMapBridge {
             try {
                 for (int regX = minRegX; regX <= maxRegX; regX++) {
                     for (int regZ = minRegZ; regZ <= maxRegZ; regZ++) {
-                        Object region = getLeafMapRegion.invoke(mapProcessor, caveLayer, regX, regZ, false);
+                        Object region = getLeafMapRegion.invoke(mapProcessor, SURFACE_CAVE_LAYER, regX, regZ, false);
                         if (region == null) {
-                            if (!(Boolean) regionExists.invoke(mapProcessor, caveLayer, regX, regZ)) {
+                            if (!(Boolean) regionExists.invoke(mapProcessor, SURFACE_CAVE_LAYER, regX, regZ)) {
                                 continue;
                             }
-                            region = getLeafMapRegion.invoke(mapProcessor, caveLayer, regX, regZ, true);
+                            region = getLeafMapRegion.invoke(mapProcessor, SURFACE_CAVE_LAYER, regX, regZ, true);
                             if (region == null) {
                                 continue;
                             }
@@ -187,16 +196,46 @@ public final class XeroMapBridge {
                                 if (glId <= 0) {
                                     continue;
                                 }
-                                int worldX = regX * REGION_BLOCKS + ox * LEAF_BLOCKS;
-                                int worldZ = regZ * REGION_BLOCKS + oz * LEAF_BLOCKS;
-                                float x0 = (float) (screenCenterX + (worldX - viewCenterX) * scale);
-                                float x1 = (float) (screenCenterX + (worldX + LEAF_BLOCKS - viewCenterX) * scale);
-                                float z0 = (float) (screenCenterZ + (worldZ - viewCenterZ) * scale);
-                                float z1 = (float) (screenCenterZ + (worldZ + LEAF_BLOCKS - viewCenterZ) * scale);
-                                if (x1 <= mapX || x0 >= mapRight || z1 <= mapY || z0 >= mapBottom) {
-                                    continue;
+                                int leafChunkX = (regX * REGION_BLOCKS + ox * LEAF_BLOCKS) / CHUNK_BLOCKS;
+                                int leafChunkZ = (regZ * REGION_BLOCKS + oz * LEAF_BLOCKS) / CHUNK_BLOCKS;
+                                Matrix4f matrix = graphics.pose().last().pose();
+                                BufferBuilder builder = Tesselator.getInstance()
+                                        .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+                                boolean any = false;
+                                for (int cx = 0; cx < chunksPerLeaf; cx++) {
+                                    for (int cz = 0; cz < chunksPerLeaf; cz++) {
+                                        int chunkX = leafChunkX + cx;
+                                        int chunkZ = leafChunkZ + cz;
+                                        if (!surveyedChunks.contains(ChunkPos.asLong(chunkX, chunkZ))) {
+                                            continue;
+                                        }
+                                        int worldX = chunkX * CHUNK_BLOCKS;
+                                        int worldZ = chunkZ * CHUNK_BLOCKS;
+                                        float x0 = (float) (screenCenterX + (worldX - viewCenterX) * scale);
+                                        float x1 = (float) (screenCenterX
+                                                + (worldX + CHUNK_BLOCKS - viewCenterX) * scale);
+                                        float z0 = (float) (screenCenterZ + (worldZ - viewCenterZ) * scale);
+                                        float z1 = (float) (screenCenterZ
+                                                + (worldZ + CHUNK_BLOCKS - viewCenterZ) * scale);
+                                        if (x1 <= mapX || x0 >= mapRight || z1 <= mapY || z0 >= mapBottom) {
+                                            continue;
+                                        }
+                                        float u0 = cx / (float) chunksPerLeaf;
+                                        float u1 = (cx + 1) / (float) chunksPerLeaf;
+                                        float v0 = cz / (float) chunksPerLeaf;
+                                        float v1 = (cz + 1) / (float) chunksPerLeaf;
+                                        builder.addVertex(matrix, x0, z0, 0.0F).setUv(u0, v0);
+                                        builder.addVertex(matrix, x0, z1, 0.0F).setUv(u0, v1);
+                                        builder.addVertex(matrix, x1, z1, 0.0F).setUv(u1, v1);
+                                        builder.addVertex(matrix, x1, z0, 0.0F).setUv(u1, v0);
+                                        any = true;
+                                    }
                                 }
-                                drawTexturedQuad(graphics, glId, x0, z0, x1, z1);
+                                MeshData mesh = builder.buildOrThrow();
+                                if (any) {
+                                    RenderSystem.setShaderTexture(0, glId);
+                                    BufferUploader.drawWithShader(mesh);
+                                }
                             }
                         }
                     }
@@ -213,16 +252,5 @@ public final class XeroMapBridge {
             }
             return false;
         }
-    }
-
-    private static void drawTexturedQuad(GuiGraphics graphics, int glId, float x0, float y0, float x1, float y1) {
-        RenderSystem.setShaderTexture(0, glId);
-        Matrix4f matrix = graphics.pose().last().pose();
-        BufferBuilder builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        builder.addVertex(matrix, x0, y0, 0.0F).setUv(0.0F, 0.0F);
-        builder.addVertex(matrix, x0, y1, 0.0F).setUv(0.0F, 1.0F);
-        builder.addVertex(matrix, x1, y1, 0.0F).setUv(1.0F, 1.0F);
-        builder.addVertex(matrix, x1, y0, 0.0F).setUv(1.0F, 0.0F);
-        BufferUploader.drawWithShader(builder.buildOrThrow());
     }
 }

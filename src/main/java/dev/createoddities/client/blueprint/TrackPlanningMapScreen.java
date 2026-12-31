@@ -333,7 +333,8 @@ public final class TrackPlanningMapScreen extends Screen {
             graphics.enableScissor(MAP_X, MAP_Y, MAP_X + mapSize, MAP_Y + mapSize);
             // Prefer Xaero's World Map as the base map when installed; the
             // surveyed elevation grid is only the fallback without the mod.
-            xeroMap = XeroMapBridge.render(graphics, viewCenterX, viewCenterZ, scale, MAP_X, MAP_Y, mapSize);
+            xeroMap = XeroMapBridge.render(graphics, viewCenterX, viewCenterZ, scale, MAP_X, MAP_Y, mapSize,
+                    data.terrain.keySet());
             if (!xeroMap) {
             // Surveyed surface cells (built-in elevation fallback).
             for (var entry : data.terrain.entrySet()) {
@@ -449,7 +450,14 @@ public final class TrackPlanningMapScreen extends Screen {
                     int blockX = (int) Math.floor(wx);
                     int blockZ = (int) Math.floor(wz);
                     if (xeroMap) {
-                        status = String.format("X %d  Z %d", blockX, blockZ);
+                        int chunkX = blockX >> 4;
+                        int chunkZ = blockZ >> 4;
+                        if (data.terrain.containsKey(ChunkPos.asLong(chunkX, chunkZ))) {
+                            status = String.format("X %d  Z %d", blockX, blockZ);
+                        } else {
+                            status = String.format("X %d  Z %d  |  %s", blockX, blockZ,
+                                    Component.translatable("screen.create_oddities.track_planning_blueprint.unsurveyed").getString());
+                        }
                     } else {
                         int chunkX = blockX >> 4;
                         int chunkZ = blockZ >> 4;
