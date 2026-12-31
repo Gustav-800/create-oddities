@@ -198,10 +198,16 @@ public final class XeroMapBridge {
                                 }
                                 int leafChunkX = (regX * REGION_BLOCKS + ox * LEAF_BLOCKS) / CHUNK_BLOCKS;
                                 int leafChunkZ = (regZ * REGION_BLOCKS + oz * LEAF_BLOCKS) / CHUNK_BLOCKS;
+                                // Never begin a buffer unless at least one visible surveyed chunk
+                                // will be emitted: an empty BufferBuilder#buildOrThrow throws.
+                                if (!hasVisibleSurveyedChunk(leafChunkX, leafChunkZ, surveyedChunks, viewCenterX,
+                                        viewCenterZ, scale, screenCenterX, screenCenterZ, mapX, mapY, mapRight,
+                                        mapBottom)) {
+                                    continue;
+                                }
                                 Matrix4f matrix = graphics.pose().last().pose();
                                 BufferBuilder builder = Tesselator.getInstance()
                                         .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-                                boolean any = false;
                                 for (int cx = 0; cx < chunksPerLeaf; cx++) {
                                     for (int cz = 0; cz < chunksPerLeaf; cz++) {
                                         int chunkX = leafChunkX + cx;
@@ -228,14 +234,11 @@ public final class XeroMapBridge {
                                         builder.addVertex(matrix, x0, z1, 0.0F).setUv(u0, v1);
                                         builder.addVertex(matrix, x1, z1, 0.0F).setUv(u1, v1);
                                         builder.addVertex(matrix, x1, z0, 0.0F).setUv(u1, v0);
-                                        any = true;
                                     }
                                 }
                                 MeshData mesh = builder.buildOrThrow();
-                                if (any) {
-                                    RenderSystem.setShaderTexture(0, glId);
-                                    BufferUploader.drawWithShader(mesh);
-                                }
+                                RenderSystem.setShaderTexture(0, glId);
+                                BufferUploader.drawWithShader(mesh);
                             }
                         }
                     }
@@ -252,5 +255,31 @@ public final class XeroMapBridge {
             }
             return false;
         }
+    }
+
+    private static boolean hasVisibleSurveyedChunk(int leafChunkX, int leafChunkZ, Set<Long> surveyedChunks,
+                                                   double viewCenterX, double viewCenterZ, double scale,
+                                                   float screenCenterX, float screenCenterZ, int mapX, int mapY,
+                                                   int mapRight, int mapBottom) {
+        int chunksPerLeaf = LEAF_BLOCKS / CHUNK_BLOCKS;
+        for (int cx = 0; cx < chunksPerLeaf; cx++) {
+            for (int cz = 0; cz < chunksPerLeaf; cz++) {
+                int chunkX = leafChunkX + cx;
+                int chunkZ = leafChunkZ + cz;
+                if (!surveyedChunks.contains(ChunkPos.asLong(chunkX, chunkZ))) {
+                    continue;
+                }
+                int worldX = chunkX * CHUNK_BLOCKS;
+                int worldZ = chunkZ * CHUNK_BLOCKS;
+                float x0 = (float) (screenCenterX + (worldX - viewCenterX) * scale);
+                float x1 = (float) (screenCenterX + (worldX + CHUNK_BLOCKS - viewCenterX) * scale);
+                float z0 = (float) (screenCenterZ + (worldZ - viewCenterZ) * scale);
+                float z1 = (float) (screenCenterZ + (worldZ + CHUNK_BLOCKS - viewCenterZ) * scale);
+                if (x1 > mapX && x0 < mapRight && z1 > mapY && z0 < mapBottom) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }
