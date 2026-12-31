@@ -73,6 +73,7 @@ import java.util.Set;
 public final class TrackGraphStraightRenderer {
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
+    private static ClientLevel createoddities$cachedLevel;
     private static Map<ChunkPos, List<StraightBlock>> createoddities$longBlocksByChunk = Map.of();
     private static Map<ChunkPos, List<ChainSource>> createoddities$chainSourcesByChunk = Map.of();
     private static List<Mesh> createoddities$cachedMeshes = List.of();
@@ -383,11 +384,14 @@ public final class TrackGraphStraightRenderer {
         int version = CreateClient.RAILWAYS.version;
         boolean versionChanged = version != createoddities$cachedVersion;
         boolean dimensionChanged = level.dimension() != createoddities$cachedDimension;
-        if (!versionChanged && !dimensionChanged) {
+        boolean levelChanged = level != createoddities$cachedLevel;
+        if (!versionChanged && !dimensionChanged && !levelChanged) {
             return;
         }
-        boolean fullRebuild = createoddities$cachedVersion == Integer.MIN_VALUE || dimensionChanged;
+        boolean fullRebuild = createoddities$cachedVersion == Integer.MIN_VALUE
+                || dimensionChanged || levelChanged;
         if (fullRebuild) {
+            createoddities$cachedLevel = level;
             createoddities$readyChunks.clear();
             createoddities$closeCachedMeshes();
             createoddities$cachedVersion = version;

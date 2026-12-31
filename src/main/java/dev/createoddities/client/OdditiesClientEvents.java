@@ -130,10 +130,21 @@ public final class OdditiesClientEvents {
     private static boolean createoddities$lastTrackSuppressionActive;
     private static Boolean createoddities$lastSentWantsSync;
     private static Object createoddities$lastSyncConnection;
+    private static Object createoddities$lastClientLevel;
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        // World switch / new world / leaving the world: never reuse the previous
+        // client-level's far-track geometry (same dimension + same graph version
+        // can occur in a new world) and drop far-train state.
+        if (mc.level != createoddities$lastClientLevel) {
+            createoddities$lastClientLevel = mc.level;
+            TrackGraphCurveRenderer.invalidateGeometry();
+            TrackGraphStraightRenderer.invalidateGeometry();
+            FarTrainRenderer.clear();
+            dev.createoddities.network.FarTrainState.clear();
+        }
         boolean farRenderingActive = DistantHorizonsTrackLod.isFarRenderingEnabled();
         if (farRenderingActive) {
             TrackLightingEvents.tickDelayed();

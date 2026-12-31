@@ -63,6 +63,7 @@ import static com.simibubi.create.AllPartialModels.GIRDER_SEGMENT_TOP;
 public final class TrackGraphCurveRenderer {
     private static int createoddities$cachedVersion = Integer.MIN_VALUE;
     private static ResourceKey<Level> createoddities$cachedDimension;
+    private static ClientLevel createoddities$cachedLevel;
     private static List<CurveMesh> createoddities$cachedCurves = List.of();
     private static final List<CurveMesh> createoddities$visibleScratch = new ArrayList<>();
     private static final Set<ChunkPos> createoddities$readyChunks = new HashSet<>();
@@ -382,11 +383,14 @@ public final class TrackGraphCurveRenderer {
         int version = CreateClient.RAILWAYS.version;
         boolean versionChanged = version != createoddities$cachedVersion;
         boolean dimensionChanged = level.dimension() != createoddities$cachedDimension;
-        if (!versionChanged && !dimensionChanged) {
+        boolean levelChanged = level != createoddities$cachedLevel;
+        if (!versionChanged && !dimensionChanged && !levelChanged) {
             return;
         }
-        boolean fullRebuild = createoddities$cachedVersion == Integer.MIN_VALUE || dimensionChanged;
+        boolean fullRebuild = createoddities$cachedVersion == Integer.MIN_VALUE
+                || dimensionChanged || levelChanged;
         if (fullRebuild) {
+            createoddities$cachedLevel = level;
             createoddities$readyChunks.clear();
             createoddities$closeCachedCurves();
             createoddities$cachedVersion = version;
