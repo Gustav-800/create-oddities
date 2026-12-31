@@ -149,7 +149,9 @@ public final class OdditiesServerConfig {
         try {
             return TRACK_PLANNING_BLUEPRINT_ENABLED.get();
         } catch (RuntimeException ignored) {
-            return false;
+            // The server config is not loaded yet on the client title screen.
+            // The module's documented default is enabled.
+            return true;
         }
     }
 
