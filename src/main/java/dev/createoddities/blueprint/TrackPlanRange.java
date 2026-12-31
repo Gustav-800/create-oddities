@@ -6,7 +6,10 @@ package dev.createoddities.blueprint;
  * <p>Stations are first enclosed in an axis-aligned minimal square. If that
  * square is smaller than 3x3 chunks (48 blocks), the actual range is directly
  * 48 blocks (no doubling); otherwise the side length is doubled while the
- * center stays the same.</p>
+ * center stays the same. The resulting square is then expanded outward to the
+ * smallest chunk-aligned square that fully covers it, so every chunk touching
+ * the range is contained in it as a whole and the map borders land exactly on
+ * chunk borders.</p>
  */
 public final class TrackPlanRange {
     public static final int MIN_SIDE_BLOCKS = 48;
@@ -40,8 +43,38 @@ public final class TrackPlanRange {
             return null;
         }
         double span = Math.max(maxX - minX, maxZ - minZ);
-        double actualSide = span < MIN_SIDE_BLOCKS ? MIN_SIDE_BLOCKS : span * 2.0;
-        return new TrackPlanRange((minX + maxX) * 0.5, (minZ + maxZ) * 0.5, actualSide);
+        double rawSide = span < MIN_SIDE_BLOCKS ? MIN_SIDE_BLOCKS : span * 2.0;
+        return alignToChunks((minX + maxX) * 0.5, (minZ + maxZ) * 0.5, rawSide);
+    }
+
+    public static final int CHUNK_SIZE = 16;
+
+    /**
+     * Expands a raw square to the smallest chunk-aligned square that fully
+     * covers it. The square's sides land on multiples of 16, and its centre
+     * stays as close to the raw centre as the coverage constraint allows.
+     */
+    private static TrackPlanRange alignToChunks(double rawCenterX, double rawCenterZ, double rawSide) {
+        double rawMinX = rawCenterX - rawSide * 0.5;
+        double rawMaxX = rawCenterX + rawSide * 0.5;
+        double rawMinZ = rawCenterZ - rawSide * 0.5;
+        double rawMaxZ = rawCenterZ + rawSide * 0.5;
+        int chunkMinX = (int) Math.floor(rawMinX / CHUNK_SIZE);
+        int chunkMaxX = (int) Math.ceil(rawMaxX / CHUNK_SIZE) - 1;
+        int chunkMinZ = (int) Math.floor(rawMinZ / CHUNK_SIZE);
+        int chunkMaxZ = (int) Math.ceil(rawMaxZ / CHUNK_SIZE) - 1;
+        int chunks = Math.max(chunkMaxX - chunkMinX + 1, chunkMaxZ - chunkMinZ + 1);
+        int leftChunk = clampChunk((int) Math.floor(rawCenterX / CHUNK_SIZE - chunks / 2.0),
+                chunkMaxX - chunks + 1, chunkMinX);
+        int topChunk = clampChunk((int) Math.floor(rawCenterZ / CHUNK_SIZE - chunks / 2.0),
+                chunkMaxZ - chunks + 1, chunkMinZ);
+        double alignedCenterX = (leftChunk + chunks / 2.0) * CHUNK_SIZE;
+        double alignedCenterZ = (topChunk + chunks / 2.0) * CHUNK_SIZE;
+        return new TrackPlanRange(alignedCenterX, alignedCenterZ, chunks * (double) CHUNK_SIZE);
+    }
+
+    private static int clampChunk(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     public double centerX() {

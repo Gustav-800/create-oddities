@@ -11,87 +11,94 @@ import org.junit.jupiter.api.Test;
 class TrackPlanRangeTest {
     private static final double EPS = 1.0E-9;
 
+    private static void assertChunkAligned(TrackPlanRange range) {
+        assertEquals(0.0, range.minX() % 16.0, EPS);
+        assertEquals(0.0, range.maxX() % 16.0, EPS);
+        assertEquals(0.0, range.minZ() % 16.0, EPS);
+        assertEquals(0.0, range.maxZ() % 16.0, EPS);
+        assertEquals(range.side(), range.maxX() - range.minX(), EPS);
+        assertEquals(range.side(), range.maxZ() - range.minZ(), EPS);
+    }
+
     @Test
     void noStationsHasNoRange() {
         assertNull(TrackPlanRange.fromStationBlocks(List.of()));
     }
 
     @Test
-    void smallStationSetsUseThreeByThreeChunkLowerBoundWithoutDoubling() {
-        // One station: span 0 < 48 -> actual range 48 (not 96), centered on the station block center.
+    void rangeIsExpandedToSmallestChunkAlignedSquareCoveringRawRange() {
+        // One station: raw 48-block square [-23.5, 24.5]^2 intersects 4x4 chunks -> aligned 64.
         TrackPlanRange single = TrackPlanRange.fromStationBlocks(List.<int[]>of(new int[]{0, 0}));
-        assertEquals(48.0, single.side(), EPS);
-        assertEquals(0.5, single.centerX(), EPS);
-        assertEquals(0.5, single.centerZ(), EPS);
-        assertEquals(-23.5, single.minX(), EPS);
-        assertEquals(24.5, single.maxX(), EPS);
+        assertEquals(64.0, single.side(), EPS);
+        assertEquals(0.0, single.centerX(), EPS);
+        assertEquals(0.0, single.centerZ(), EPS);
+        assertEquals(-32.0, single.minX(), EPS);
+        assertEquals(32.0, single.maxX(), EPS);
+        assertEquals(-32.0, single.minZ(), EPS);
+        assertEquals(32.0, single.maxZ(), EPS);
+        assertChunkAligned(single);
 
-        // Span 47 < 48 -> still 48, centered on the bounding box center.
+        // Span 47 (< 48, no doubling): raw x [0, 48], z [-23.5, 24.5] covers 3x4 chunks -> aligned 4x4 = 64.
         TrackPlanRange small = TrackPlanRange.fromStationBlocks(List.<int[]>of(new int[]{0, 0}, new int[]{47, 0}));
-        assertEquals(48.0, small.side(), EPS);
-        assertEquals(24.0, small.centerX(), EPS);
-    }
+        assertEquals(64.0, small.side(), EPS);
+        assertEquals(-16.0, small.minX(), EPS);
+        assertEquals(48.0, small.maxX(), EPS);
+        assertEquals(-32.0, small.minZ(), EPS);
+        assertEquals(32.0, small.maxZ(), EPS);
+        assertChunkAligned(small);
 
-    @Test
-    void spanAtLeastThreeChunksIsDoubled() {
-        // Span exactly 48 is not below the lower bound -> doubled to 96.
+        // Span exactly 48 is not below the lower bound -> raw doubled 96:
+        // x [-23.5, 72.5] covers 7 chunks, z [-47.5, 48.5] covers 7 chunks -> aligned 112.
         TrackPlanRange atLimit = TrackPlanRange.fromStationBlocks(List.<int[]>of(new int[]{0, 0}, new int[]{48, 0}));
-        assertEquals(96.0, atLimit.side(), EPS);
-        assertEquals(24.5, atLimit.centerX(), EPS);
+        assertEquals(112.0, atLimit.side(), EPS);
+        assertEquals(24.0, atLimit.centerX(), EPS);
+        assertEquals(8.0, atLimit.centerZ(), EPS);
+        assertEquals(-32.0, atLimit.minX(), EPS);
+        assertEquals(80.0, atLimit.maxX(), EPS);
+        assertEquals(-48.0, atLimit.minZ(), EPS);
+        assertEquals(64.0, atLimit.maxZ(), EPS);
+        assertChunkAligned(atLimit);
 
-        // Span 200 -> 400, center is the bounding box center; uses the larger X/Z span for the square.
+        // Span 200 -> raw 400, x [-99.5, 300.5] covers 26 chunks, z [-184.5, 215.5] covers 26 chunks
+        // -> aligned 26x26 = 416. Uses the larger X/Z span for the square.
         TrackPlanRange large = TrackPlanRange.fromStationBlocks(List.<int[]>of(
                 new int[]{0, 0}, new int[]{200, 0}, new int[]{100, 30}));
-        assertEquals(400.0, large.side(), EPS);
-        assertEquals(100.5, large.centerX(), EPS);
-        assertEquals(15.5, large.centerZ(), EPS);
+        assertEquals(416.0, large.side(), EPS);
+        assertEquals(96.0, large.centerX(), EPS);
+        assertEquals(16.0, large.centerZ(), EPS);
+        assertEquals(-112.0, large.minX(), EPS);
+        assertEquals(304.0, large.maxX(), EPS);
+        assertEquals(-192.0, large.minZ(), EPS);
+        assertEquals(224.0, large.maxZ(), EPS);
+        assertChunkAligned(large);
     }
 
     @Test
-    void rangeContainsStationsAndChunksOnlyWithinSquare() {
+    void alignedRangeFullyContainsChunksInsideIt() {
         TrackPlanRange range = TrackPlanRange.fromStationBlocks(List.<int[]>of(new int[]{0, 0}, new int[]{200, 0}));
+        // Raw 400-block square -> 26x26 aligned chunks: x [-112, 304], z [-208, 208].
+        assertEquals(-112.0, range.minX(), EPS);
+        assertEquals(304.0, range.maxX(), EPS);
+        assertEquals(-208.0, range.minZ(), EPS);
+        assertEquals(208.0, range.maxZ(), EPS);
         assertTrue(range.contains(0.5, 0.5));
         assertTrue(range.contains(200.5, 0.5));
         assertTrue(range.contains(0.5, 200.5));
-        assertFalse(range.contains(0.5, 201.0));
-        // Actual side is 400 centered at x=100.5, z=0.5 -> chunk centers within [100.5±200, 0.5±200].
-        assertTrue(range.containsChunk(0, 0));
-        assertTrue(range.containsChunk(6, 0));
-        assertFalse(range.containsChunk(-7, 0));
-    }
-
-    @Test
-    void chunkIntersectionIncludesBoundaryChunksEvenWhenCenterIsOutside() {
-        // 48-block range centered on (0.5, 0.5): x covers [-23.5, 24.5].
-        TrackPlanRange single = TrackPlanRange.fromStationBlocks(List.<int[]>of(new int[]{0, 0}));
-        // Chunk -2 covers x [-32, -16): overlaps the range, but its center (-24) is outside.
-        assertFalse(single.containsChunk(-2, 0));
-        assertTrue(single.intersectsChunk(-2, 0));
-        // Chunk -3 covers x [-48, -32): completely outside.
-        assertFalse(single.intersectsChunk(-3, 0));
-        // Chunk 1 covers x [16, 32): overlaps, center (24, 8) is inside too.
-        assertTrue(single.intersectsChunk(1, 0));
-        assertTrue(single.containsChunk(1, 0));
-        // Chunk 2 covers x [32, 48): completely outside.
-        assertFalse(single.intersectsChunk(2, 0));
-        // Same for Z.
-        assertTrue(single.intersectsChunk(0, -2));
-        assertFalse(single.intersectsChunk(0, -3));
-        assertTrue(single.intersectsChunk(0, 1));
-        assertFalse(single.intersectsChunk(0, 2));
-
-        // Aligned range [0, 48]: chunk 3 starts exactly at maxX, touching only the border.
-        TrackPlanRange aligned = TrackPlanRange.fromStationBlocks(List.<int[]>of(new int[]{0, 0}, new int[]{47, 0}));
-        assertEquals(0.0, aligned.minX(), EPS);
-        assertEquals(48.0, aligned.maxX(), EPS);
-        assertTrue(aligned.intersectsChunk(0, 0));
-        assertTrue(aligned.intersectsChunk(2, 0));
-        assertFalse(aligned.intersectsChunk(3, 0));
-        assertFalse(aligned.intersectsChunk(-1, 0));
-        // Z range is [-23.5, 24.5] for this aligned pair.
-        assertTrue(aligned.intersectsChunk(0, -2));
-        assertTrue(aligned.intersectsChunk(0, 1));
-        assertFalse(aligned.intersectsChunk(0, 2));
-        assertFalse(aligned.intersectsChunk(0, -3));
+        // Chunk borders line up with the range: every chunk inside it is completely inside,
+        // and adjacent chunks outside it are not intersected at all.
+        for (int cx = -7; cx <= 18; cx++) {
+            for (int cz = -13; cz <= 12; cz++) {
+                assertTrue(range.containsChunk(cx, cz));
+                assertTrue(range.intersectsChunk(cx, cz));
+            }
+        }
+        assertFalse(range.containsChunk(-8, 0));
+        assertFalse(range.intersectsChunk(-8, 0));
+        assertFalse(range.containsChunk(19, 0));
+        assertFalse(range.intersectsChunk(19, 0));
+        assertFalse(range.containsChunk(0, -14));
+        assertFalse(range.intersectsChunk(0, -14));
+        assertFalse(range.containsChunk(0, 13));
+        assertFalse(range.intersectsChunk(0, 13));
     }
 }
