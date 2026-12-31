@@ -80,5 +80,6 @@
   "message.create_oddities.track_planning_blueprint.survey_stopped": "已停止测绘。",
   "message.create_oddities.track_planning_blueprint.cleaned": "已清理 %s 个范围外的测绘区块。",
   "create_oddities.config.modules.track_planning_blueprint": "轨道规划蓝图",
-  "create_oddities.configuration.modules.track_planning_blueprint": "轨道规划蓝图"
+  "create_oddities.configuration.modules.track_planning_blueprint": "轨道规划蓝图",
+  "screen.create_oddities.track_planning_blueprint.survey.hint": "测绘中：开启时已在视野内的区块暂不记录，飞离视野后再回来即可补测"
 }

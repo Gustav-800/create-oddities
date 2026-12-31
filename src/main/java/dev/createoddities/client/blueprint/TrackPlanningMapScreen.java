@@ -8,6 +8,7 @@ import dev.createoddities.network.BlueprintActionPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -48,6 +49,13 @@ public final class TrackPlanningMapScreen extends Screen {
     private double viewRangeCenterX;
     private double viewRangeCenterZ;
     private boolean requestedInitial;
+    private int statsRevision = -1;
+    private double statsSide;
+    private double statsCenterX;
+    private double statsCenterZ;
+    private int statsMin;
+    private int statsMax;
+    private boolean statsHasTerrain;
 
     private record RowHit(int x, int y, int w, int h, StationEntry station, boolean added) {
     }
@@ -213,10 +221,66 @@ public final class TrackPlanningMapScreen extends Screen {
 
     private static int elevationColor(int height, int minHeight, int maxHeight) {
         double t = maxHeight > minHeight ? (height - minHeight) / (double) (maxHeight - minHeight) : 0.5;
-        int r = (int) (48 + (176 - 48) * t);
-        int g = (int) (62 + (198 - 62) * t);
-        int b = (int) (78 + (214 - 78) * t);
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
+        t = Mth.clamp(t, 0.0, 1.0);
+        // Quantise into 25 steps so subtle height differences read as visible bands.
+        t = Math.round(t * 24.0) / 24.0;
+        double r;
+        double g;
+        double b;
+        if (t < 0.5) {
+            double f = t / 0.5;
+            r = 18 + (52 - 18) * f;
+            g = 32 + (118 - 32) * f;
+            b = 58 + (160 - 58) * f;
+        } else {
+            double f = (t - 0.5) / 0.5;
+            r = 52 + (214 - 52) * f;
+            g = 118 + (238 - 118) * f;
+            b = 160 + (240 - 160) * f;
+        }
+        return 0xFF000000 | ((int) r << 16) | ((int) g << 8) | (int) b;
+    }
+
+    /**
+     * Robust elevation range for colouring: uses the 5th/95th percentile so a
+     * few outlier columns (void/unloaded artefacts or tall spires) do not flatten
+     * the contrast of the rest of the surveyed terrain.
+     */
+    private void updateStats(TrackPlanningBlueprintData data, TrackPlanRange range) {
+        if (statsRevision == data.revision && statsSide == range.side()
+                && statsCenterX == range.centerX() && statsCenterZ == range.centerZ()) {
+            return;
+        }
+        statsRevision = data.revision;
+        statsSide = range.side();
+        statsCenterX = range.centerX();
+        statsCenterZ = range.centerZ();
+        int[] heights = new int[data.terrain.size() * TrackPlanningBlueprintData.SAMPLES_PER_CHUNK];
+        int count = 0;
+        for (var entry : data.terrain.entrySet()) {
+            long key = entry.getKey();
+            if (!range.containsChunk(ChunkPos.getX(key), ChunkPos.getZ(key))) {
+                continue;
+            }
+            int[] chunkHeights = entry.getValue();
+            for (int i = 0; i < chunkHeights.length && count < heights.length; i++) {
+                heights[count++] = chunkHeights[i];
+            }
+        }
+        if (count == 0) {
+            statsHasTerrain = false;
+            statsMin = 0;
+            statsMax = 0;
+            return;
+        }
+        java.util.Arrays.sort(heights, 0, count);
+        statsMin = heights[(int) ((count - 1) * 0.05)];
+        statsMax = heights[(int) ((count - 1) * 0.95)];
+        if (statsMax - statsMin < 6) {
+            statsMin -= 3;
+            statsMax += 3;
+        }
+        statsHasTerrain = true;
     }
 
     @Override
@@ -248,23 +312,10 @@ public final class TrackPlanningMapScreen extends Screen {
                     MAP_X + mapSize / 2, MAP_Y + mapSize / 2 - 8, 0xFFFFFFFF);
         } else {
             updateView(range, mapSize);
-            int minHeight = Integer.MAX_VALUE;
-            int maxHeight = Integer.MIN_VALUE;
-            for (var entry : data.terrain.entrySet()) {
-                long key = entry.getKey();
-                if (!range.containsChunk(ChunkPos.getX(key), ChunkPos.getZ(key))) {
-                    continue;
-                }
-                for (int h : entry.getValue()) {
-                    minHeight = Math.min(minHeight, h);
-                    maxHeight = Math.max(maxHeight, h);
-                }
-            }
-            hoverHasTerrain = minHeight != Integer.MAX_VALUE;
-            if (!hoverHasTerrain) {
-                minHeight = 0;
-                maxHeight = 0;
-            }
+            updateStats(data, range);
+            int minHeight = statsMin;
+            int maxHeight = statsMax;
+            hoverHasTerrain = statsHasTerrain;
             hoverMinHeight = minHeight;
             hoverMaxHeight = maxHeight;
             graphics.enableScissor(MAP_X, MAP_Y, MAP_X + mapSize, MAP_Y + mapSize);
@@ -326,6 +377,31 @@ public final class TrackPlanningMapScreen extends Screen {
                     graphics.drawString(font, name, sx + 6, sz - 4, 0xFFFFE9A8, true);
                 }
             }
+            // Current player position and facing direction.
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.player != null) {
+                double rawX = toScreenX(minecraft.player.getX(), mapSize);
+                double rawZ = toScreenZ(minecraft.player.getZ(), mapSize);
+                double markerX = Mth.clamp(rawX, MAP_X + 4, MAP_X + mapSize - 4);
+                double markerZ = Mth.clamp(rawZ, MAP_Y + 4, MAP_Y + mapSize - 4);
+                int px = (int) Math.round(markerX);
+                int pz = (int) Math.round(markerZ);
+                double yaw = Math.toRadians(minecraft.player.getYRot());
+                double dirX = -Math.sin(yaw);
+                double dirZ = Math.cos(yaw);
+                for (int step = 4; step <= 11; step++) {
+                    int ax = (int) Math.round(px + dirX * step);
+                    int az = (int) Math.round(pz + dirZ * step);
+                    graphics.fill(ax - 1, az - 1, ax + 1, az + 1, 0xFF1A1A1A);
+                }
+                for (int step = 4; step <= 10; step++) {
+                    int ax = (int) Math.round(px + dirX * step);
+                    int az = (int) Math.round(pz + dirZ * step);
+                    graphics.fill(ax, az, ax + 1, az + 1, 0xFFFF3B30);
+                }
+                graphics.fill(px - 4, pz - 4, px + 5, pz + 5, 0xFFFFFFFF);
+                graphics.fill(px - 3, pz - 3, px + 4, pz + 4, 0xFFFF3B30);
+            }
             graphics.disableScissor();
             graphics.renderOutline(MAP_X, MAP_Y, mapSize, mapSize, 0xFF6B7A86);
             // Elevation legend.
@@ -375,6 +451,11 @@ public final class TrackPlanningMapScreen extends Screen {
             }
             if (!status.isEmpty()) {
                 graphics.drawString(font, status, MAP_X + 2, MAP_Y + mapSize + 4, 0xFFCCD6DD, true);
+            }
+            if (data.surveying) {
+                graphics.drawString(font, Component.translatable(
+                        "screen.create_oddities.track_planning_blueprint.survey.hint"),
+                        MAP_X + 2, MAP_Y + mapSize + 15, 0xFFFFD27F, true);
             }
         }
 

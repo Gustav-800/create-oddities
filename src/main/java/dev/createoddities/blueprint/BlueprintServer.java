@@ -48,8 +48,13 @@ public final class BlueprintServer {
     private static final class SurveySession {
         final UUID blueprintId;
         final ResourceKey<Level> dimension;
-        /** Chunks that loaded inside this player's view after the survey was enabled. */
-        final Set<Long> newlyLoaded = new HashSet<>();
+        /**
+         * Loaded chunks inside this player's view at the previous scan. Chunks
+         * that leave this set and come back later count as newly loaded into
+         * the player's view (even if the integrated server never unloaded them,
+         * e.g. spawn chunks or force-loaded chunks).
+         */
+        final Set<Long> previousLoadedView = new HashSet<>();
 
         SurveySession(UUID blueprintId, ResourceKey<Level> dimension) {
             this.blueprintId = blueprintId;
@@ -185,6 +190,7 @@ public final class BlueprintServer {
         data.revision++;
         data.write(stack);
         SurveySession session = new SurveySession(data.id, player.level().dimension());
+        snapshotLoadedView(player, session);
         SESSIONS.put(player.getUUID(), session);
         player.getInventory().setChanged();
         sendSync(player, data);
@@ -328,68 +334,54 @@ public final class BlueprintServer {
         }
     }
 
+    private static void snapshotLoadedView(ServerPlayer player, SurveySession session) {
+        ServerLevel level = player.serverLevel();
+        ChunkPos center = player.chunkPosition();
+        int radius = scanRadius(player);
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                int cx = center.x + dx;
+                int cz = center.z + dz;
+                if (level.getChunkSource().getChunkNow(cx, cz) != null) {
+                    session.previousLoadedView.add(ChunkPos.asLong(cx, cz));
+                }
+            }
+        }
+    }
+
     private static void scanSession(ServerPlayer player, SurveySession session, ItemStack stack,
                                     TrackPlanningBlueprintData data) {
         TrackPlanRange range = data.range();
-        if (range == null) {
-            session.newlyLoaded.clear();
-            return;
-        }
-        if (session.newlyLoaded.isEmpty()) {
-            return;
-        }
         ServerLevel level = player.serverLevel();
+        ChunkPos center = player.chunkPosition();
+        int radius = scanRadius(player);
+        Set<Long> currentLoadedView = new HashSet<>();
         int changed = 0;
-        for (long key : new ArrayList<>(session.newlyLoaded)) {
-            int cx = ChunkPos.getX(key);
-            int cz = ChunkPos.getZ(key);
-            session.newlyLoaded.remove(key);
-            LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
-            if (chunk == null || data.terrain.containsKey(key) || !range.containsChunk(cx, cz)) {
-                continue;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                int cx = center.x + dx;
+                int cz = center.z + dz;
+                LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                long key = ChunkPos.asLong(cx, cz);
+                currentLoadedView.add(key);
+                boolean newlyInView = !session.previousLoadedView.contains(key);
+                if (newlyInView && range != null && !data.terrain.containsKey(key)
+                        && range.containsChunk(cx, cz)) {
+                    data.terrain.put(key, sampleHeights(chunk));
+                    changed++;
+                }
             }
-            data.terrain.put(key, sampleHeights(chunk));
-            changed++;
         }
+        session.previousLoadedView.clear();
+        session.previousLoadedView.addAll(currentLoadedView);
         if (changed > 0) {
             data.revision++;
             data.write(stack);
             player.getInventory().setChanged();
             sendSync(player, data);
-        }
-    }
-
-    /**
-     * Chunks that load inside an active surveyor's view are queued for the next
-     * record scan. Chunks that were already loaded when the survey was enabled
-     * never fire this event until they unload and load again, which matches the
-     * "only chunks loaded after enabling" rule.
-     */
-    public static void onChunkLoad(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
-        if (SESSIONS.isEmpty() || !(event.getLevel() instanceof ServerLevel level)) {
-            return;
-        }
-        if (!OdditiesServerConfig.isTrackPlanningBlueprintEnabled()) {
-            return;
-        }
-        ChunkPos pos = event.getChunk().getPos();
-        long key = ChunkPos.asLong(pos.x, pos.z);
-        ResourceKey<Level> dimension = level.dimension();
-        MinecraftServer server = level.getServer();
-        for (Map.Entry<UUID, SurveySession> entry : SESSIONS.entrySet()) {
-            SurveySession session = entry.getValue();
-            if (!dimension.equals(session.dimension)) {
-                continue;
-            }
-            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
-            if (player == null || player.serverLevel() != level) {
-                continue;
-            }
-            ChunkPos center = player.chunkPosition();
-            int radius = scanRadius(player);
-            if (Math.abs(pos.x - center.x) <= radius && Math.abs(pos.z - center.z) <= radius) {
-                session.newlyLoaded.add(key);
-            }
         }
     }
 

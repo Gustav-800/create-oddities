@@ -77,5 +77,6 @@
   "message.create_oddities.track_planning_blueprint.survey_stopped": "Survey stopped.",
   "message.create_oddities.track_planning_blueprint.cleaned": "Cleaned %s surveyed chunks outside the range.",
   "create_oddities.config.modules.track_planning_blueprint": "Track Planning Blueprint",
-  "create_oddities.configuration.modules.track_planning_blueprint": "Track Planning Blueprint"
+  "create_oddities.configuration.modules.track_planning_blueprint": "Track Planning Blueprint",
+  "screen.create_oddities.track_planning_blueprint.survey.hint": "Surveying: chunks already in view when enabled are skipped until you leave and re-enter their view"
 }
