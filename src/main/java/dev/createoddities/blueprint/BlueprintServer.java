@@ -350,7 +350,7 @@ public final class BlueprintServer {
                 int cx = center.x + dx;
                 int cz = center.z + dz;
                 long key = ChunkPos.asLong(cx, cz);
-                if (data.terrain.containsKey(key) || !range.containsChunk(cx, cz)) {
+                if (data.terrain.containsKey(key) || !range.intersectsChunk(cx, cz)) {
                     continue;
                 }
                 LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);

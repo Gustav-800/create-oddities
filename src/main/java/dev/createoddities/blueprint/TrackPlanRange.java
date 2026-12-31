@@ -79,4 +79,17 @@ public final class TrackPlanRange {
     public boolean containsChunk(int chunkX, int chunkZ) {
         return contains(chunkX * 16.0 + 8.0, chunkZ * 16.0 + 8.0);
     }
+
+    /**
+     * Whether the chunk's 16x16 block area overlaps the range with positive
+     * area. The range square is rarely aligned to chunk borders, so a chunk
+     * whose centre is outside the range can still be partially visible inside
+     * it; such boundary chunks must be surveyed and drawn (the map view clips
+     * the part outside the range).
+     */
+    public boolean intersectsChunk(int chunkX, int chunkZ) {
+        double x0 = chunkX * 16.0;
+        double z0 = chunkZ * 16.0;
+        return maxX() > x0 && minX() < x0 + 16.0 && maxZ() > z0 && minZ() < z0 + 16.0;
+    }
 }

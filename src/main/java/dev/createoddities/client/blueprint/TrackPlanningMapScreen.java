@@ -162,7 +162,7 @@ public final class TrackPlanningMapScreen extends Screen {
             TrackPlanRange range = data.range();
             if (range != null) {
                 for (long key : data.terrain.keySet()) {
-                    if (!range.containsChunk(ChunkPos.getX(key), ChunkPos.getZ(key))) {
+                    if (!range.intersectsChunk(ChunkPos.getX(key), ChunkPos.getZ(key))) {
                         hasOutside = true;
                         break;
                     }
@@ -260,12 +260,22 @@ public final class TrackPlanningMapScreen extends Screen {
         int count = 0;
         for (var entry : data.terrain.entrySet()) {
             long key = entry.getKey();
-            if (!range.containsChunk(ChunkPos.getX(key), ChunkPos.getZ(key))) {
+            if (!range.intersectsChunk(ChunkPos.getX(key), ChunkPos.getZ(key))) {
                 continue;
             }
             int[] chunkHeights = entry.getValue();
-            for (int i = 0; i < chunkHeights.length && count < heights.length; i++) {
-                heights[count++] = chunkHeights[i];
+            int chunkX = ChunkPos.getX(key);
+            int chunkZ = ChunkPos.getZ(key);
+            for (int sx = 0; sx < 4; sx++) {
+                for (int sz = 0; sz < 4; sz++) {
+                    // Only count samples that actually lie inside the range.
+                    if (!range.contains(chunkX * 16.0 + sx * 4.0 + 2.0, chunkZ * 16.0 + sz * 4.0 + 2.0)) {
+                        continue;
+                    }
+                    if (count < heights.length) {
+                        heights[count++] = chunkHeights[sx * 4 + sz];
+                    }
+                }
             }
         }
         if (count == 0) {

@@ -59,4 +59,39 @@ class TrackPlanRangeTest {
         assertTrue(range.containsChunk(6, 0));
         assertFalse(range.containsChunk(-7, 0));
     }
+
+    @Test
+    void chunkIntersectionIncludesBoundaryChunksEvenWhenCenterIsOutside() {
+        // 48-block range centered on (0.5, 0.5): x covers [-23.5, 24.5].
+        TrackPlanRange single = TrackPlanRange.fromStationBlocks(List.<int[]>of(new int[]{0, 0}));
+        // Chunk -2 covers x [-32, -16): overlaps the range, but its center (-24) is outside.
+        assertFalse(single.containsChunk(-2, 0));
+        assertTrue(single.intersectsChunk(-2, 0));
+        // Chunk -3 covers x [-48, -32): completely outside.
+        assertFalse(single.intersectsChunk(-3, 0));
+        // Chunk 1 covers x [16, 32): overlaps, center (24, 8) is inside too.
+        assertTrue(single.intersectsChunk(1, 0));
+        assertTrue(single.containsChunk(1, 0));
+        // Chunk 2 covers x [32, 48): completely outside.
+        assertFalse(single.intersectsChunk(2, 0));
+        // Same for Z.
+        assertTrue(single.intersectsChunk(0, -2));
+        assertFalse(single.intersectsChunk(0, -3));
+        assertTrue(single.intersectsChunk(0, 1));
+        assertFalse(single.intersectsChunk(0, 2));
+
+        // Aligned range [0, 48]: chunk 3 starts exactly at maxX, touching only the border.
+        TrackPlanRange aligned = TrackPlanRange.fromStationBlocks(List.<int[]>of(new int[]{0, 0}, new int[]{47, 0}));
+        assertEquals(0.0, aligned.minX(), EPS);
+        assertEquals(48.0, aligned.maxX(), EPS);
+        assertTrue(aligned.intersectsChunk(0, 0));
+        assertTrue(aligned.intersectsChunk(2, 0));
+        assertFalse(aligned.intersectsChunk(3, 0));
+        assertFalse(aligned.intersectsChunk(-1, 0));
+        // Z range is [-23.5, 24.5] for this aligned pair.
+        assertTrue(aligned.intersectsChunk(0, -2));
+        assertTrue(aligned.intersectsChunk(0, 1));
+        assertFalse(aligned.intersectsChunk(0, 2));
+        assertFalse(aligned.intersectsChunk(0, -3));
+    }
 }

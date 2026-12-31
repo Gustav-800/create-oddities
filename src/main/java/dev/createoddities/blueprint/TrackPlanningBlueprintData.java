@@ -61,7 +61,7 @@ public final class TrackPlanningBlueprintData {
         while (iterator.hasNext()) {
             Map.Entry<Long, int[]> entry = iterator.next();
             long key = entry.getKey();
-            if (!range.containsChunk(ChunkPos.getX(key), ChunkPos.getZ(key))) {
+            if (!range.intersectsChunk(ChunkPos.getX(key), ChunkPos.getZ(key))) {
                 iterator.remove();
                 removed++;
             }
