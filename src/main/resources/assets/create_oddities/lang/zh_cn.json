@@ -76,10 +76,10 @@
   "message.create_oddities.track_planning_blueprint.not_found": "未找到对应的轨道规划蓝图。",
   "message.create_oddities.track_planning_blueprint.need_station": "请先添加至少一个站台。",
   "message.create_oddities.track_planning_blueprint.station_missing": "该站台已不存在。",
-  "message.create_oddities.track_planning_blueprint.survey_started": "已开启测绘：只记录开启之后玩家加载且位于范围内的区块。",
+  "message.create_oddities.track_planning_blueprint.survey_started": "已开启测绘：持续记录玩家已加载且位于范围内的区块。",
   "message.create_oddities.track_planning_blueprint.survey_stopped": "已停止测绘。",
   "message.create_oddities.track_planning_blueprint.cleaned": "已清理 %s 个范围外的测绘区块。",
   "create_oddities.config.modules.track_planning_blueprint": "轨道规划蓝图",
   "create_oddities.configuration.modules.track_planning_blueprint": "轨道规划蓝图",
-  "screen.create_oddities.track_planning_blueprint.survey.hint": "测绘中：开启时已在视野内的区块暂不记录，飞离视野后再回来即可补测"
+  "screen.create_oddities.track_planning_blueprint.survey.hint": "测绘中：持续扫描并记录玩家已加载、位于范围内的区块"
 }

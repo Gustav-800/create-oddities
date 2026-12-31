@@ -48,13 +48,6 @@ public final class BlueprintServer {
     private static final class SurveySession {
         final UUID blueprintId;
         final ResourceKey<Level> dimension;
-        /**
-         * Loaded chunks inside this player's view at the previous scan. Chunks
-         * that leave this set and come back later count as newly loaded into
-         * the player's view (even if the integrated server never unloaded them,
-         * e.g. spawn chunks or force-loaded chunks).
-         */
-        final Set<Long> previousLoadedView = new HashSet<>();
 
         SurveySession(UUID blueprintId, ResourceKey<Level> dimension) {
             this.blueprintId = blueprintId;
@@ -190,7 +183,6 @@ public final class BlueprintServer {
         data.revision++;
         data.write(stack);
         SurveySession session = new SurveySession(data.id, player.level().dimension());
-        snapshotLoadedView(player, session);
         SESSIONS.put(player.getUUID(), session);
         player.getInventory().setChanged();
         sendSync(player, data);
@@ -334,49 +326,38 @@ public final class BlueprintServer {
         }
     }
 
-    private static void snapshotLoadedView(ServerPlayer player, SurveySession session) {
-        ServerLevel level = player.serverLevel();
-        ChunkPos center = player.chunkPosition();
-        int radius = scanRadius(player);
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
-                int cx = center.x + dx;
-                int cz = center.z + dz;
-                if (level.getChunkSource().getChunkNow(cx, cz) != null) {
-                    session.previousLoadedView.add(ChunkPos.asLong(cx, cz));
-                }
-            }
-        }
-    }
-
+    /**
+     * While the survey is active, directly scan the chunks currently loaded in
+     * the player's view radius. Every loaded chunk inside the blueprint range
+     * that has not been recorded yet is sampled and stored; no load-time history
+     * or view-exit tracking is needed.
+     */
     private static void scanSession(ServerPlayer player, SurveySession session, ItemStack stack,
                                     TrackPlanningBlueprintData data) {
         TrackPlanRange range = data.range();
+        if (range == null) {
+            return;
+        }
         ServerLevel level = player.serverLevel();
         ChunkPos center = player.chunkPosition();
         int radius = scanRadius(player);
-        Set<Long> currentLoadedView = new HashSet<>();
         int changed = 0;
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
                 int cx = center.x + dx;
                 int cz = center.z + dz;
+                long key = ChunkPos.asLong(cx, cz);
+                if (data.terrain.containsKey(key) || !range.containsChunk(cx, cz)) {
+                    continue;
+                }
                 LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
                 if (chunk == null) {
                     continue;
                 }
-                long key = ChunkPos.asLong(cx, cz);
-                currentLoadedView.add(key);
-                boolean newlyInView = !session.previousLoadedView.contains(key);
-                if (newlyInView && range != null && !data.terrain.containsKey(key)
-                        && range.containsChunk(cx, cz)) {
-                    data.terrain.put(key, sampleHeights(chunk));
-                    changed++;
-                }
+                data.terrain.put(key, sampleHeights(chunk));
+                changed++;
             }
         }
-        session.previousLoadedView.clear();
-        session.previousLoadedView.addAll(currentLoadedView);
         if (changed > 0) {
             data.revision++;
             data.write(stack);
