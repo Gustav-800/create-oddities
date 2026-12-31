@@ -45,6 +45,7 @@ public final class CreateOddities {
         NeoForge.EVENT_BUS.addListener(dev.createoddities.blueprint.BlueprintServer::onServerTick);
         NeoForge.EVENT_BUS.addListener(dev.createoddities.blueprint.BlueprintServer::onServerStopped);
         NeoForge.EVENT_BUS.addListener(dev.createoddities.blueprint.BlueprintServer::onPlayerLoggedOut);
+        NeoForge.EVENT_BUS.addListener(dev.createoddities.blueprint.BlueprintServer::onChunkLoad);
         modEventBus.addListener(CreateOddities::onBuildCreativeTabs);
         modContainer.registerConfig(ModConfig.Type.SERVER, OdditiesServerConfig.SPEC);
         if (FMLEnvironment.dist.isClient()) {
