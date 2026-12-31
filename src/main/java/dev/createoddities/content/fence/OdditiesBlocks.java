@@ -5,6 +5,7 @@ import com.simibubi.create.content.trains.track.TrackBlockItem;
 import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.content.trains.track.TrackMaterialFactory;
 import dev.createoddities.CreateOddities;
+import dev.createoddities.content.blueprint.TrackPlanningBlueprintItem;
 import dev.createoddities.content.track.LongTrainTrackBlock;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -49,6 +50,10 @@ public final class OdditiesBlocks {
     public static final DeferredHolder<Item, TrackBlockItem> LONG_TRAIN_TRACK_ITEM =
             ITEMS.register("long_train_track",
                     () -> new TrackBlockItem(LONG_TRAIN_TRACK.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, TrackPlanningBlueprintItem> TRACK_PLANNING_BLUEPRINT_ITEM =
+            ITEMS.register("track_planning_blueprint",
+                    () -> new TrackPlanningBlueprintItem(new Item.Properties().stacksTo(1)));
 
     /**
      * Kept in a nested holder so the material's lazy block supplier can refer

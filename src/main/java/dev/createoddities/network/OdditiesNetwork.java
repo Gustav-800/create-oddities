@@ -30,5 +30,23 @@ public final class OdditiesNetwork {
                         FarTrainServerSync.setClientWantsSync(player.getUUID(), payload.wantsSync());
                     }
                 }));
+        event.registrar("1").playToClient(
+                BlueprintSyncPayload.TYPE,
+                BlueprintSyncPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> dev.createoddities.blueprint.BlueprintClientState.acceptSync(payload.data())));
+        event.registrar("1").playToClient(
+                BlueprintStationListPayload.TYPE,
+                BlueprintStationListPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> dev.createoddities.blueprint.BlueprintClientState.acceptStations(payload.stations())));
+        event.registrar("1").playToServer(
+                BlueprintActionPayload.TYPE,
+                BlueprintActionPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
+                        dev.createoddities.blueprint.BlueprintServer.handleAction(player, payload);
+                    }
+                }));
     }
 }

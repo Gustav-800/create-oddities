@@ -35,6 +35,8 @@ public final class ConfigTranslationKeys {
                     "create_oddities.config.modules.speed_display.unit.KILOMETERS_PER_HOUR";
             case "KNOTS", "Knots" ->
                     "create_oddities.config.modules.speed_display.unit.KNOTS";
+            case "Track Planning Blueprint" ->
+                    "create_oddities.config.modules.track_planning_blueprint";
             case "Enabled" -> "create_oddities.config.enabled";
             default -> null;
         };

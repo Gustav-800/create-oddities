@@ -1,0 +1,82 @@
+package dev.createoddities.blueprint;
+
+/**
+ * Finite square view range of a Track Planning Blueprint.
+ *
+ * <p>Stations are first enclosed in an axis-aligned minimal square. If that
+ * square is smaller than 3x3 chunks (48 blocks), the actual range is directly
+ * 48 blocks (no doubling); otherwise the side length is doubled while the
+ * center stays the same.</p>
+ */
+public final class TrackPlanRange {
+    public static final int MIN_SIDE_BLOCKS = 48;
+    private final double centerX;
+    private final double centerZ;
+    private final double side;
+
+    private TrackPlanRange(double centerX, double centerZ, double side) {
+        this.centerX = centerX;
+        this.centerZ = centerZ;
+        this.side = side;
+    }
+
+    /** Each point is {blockX, blockZ}; the station point is the block center. */
+    public static TrackPlanRange fromStationBlocks(Iterable<int[]> stationBlocks) {
+        double minX = Double.POSITIVE_INFINITY;
+        double minZ = Double.POSITIVE_INFINITY;
+        double maxX = Double.NEGATIVE_INFINITY;
+        double maxZ = Double.NEGATIVE_INFINITY;
+        boolean any = false;
+        for (int[] p : stationBlocks) {
+            double x = p[0] + 0.5;
+            double z = p[1] + 0.5;
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minZ = Math.min(minZ, z);
+            maxZ = Math.max(maxZ, z);
+            any = true;
+        }
+        if (!any) {
+            return null;
+        }
+        double span = Math.max(maxX - minX, maxZ - minZ);
+        double actualSide = span < MIN_SIDE_BLOCKS ? MIN_SIDE_BLOCKS : span * 2.0;
+        return new TrackPlanRange((minX + maxX) * 0.5, (minZ + maxZ) * 0.5, actualSide);
+    }
+
+    public double centerX() {
+        return centerX;
+    }
+
+    public double centerZ() {
+        return centerZ;
+    }
+
+    public double side() {
+        return side;
+    }
+
+    public double minX() {
+        return centerX - side * 0.5;
+    }
+
+    public double maxX() {
+        return centerX + side * 0.5;
+    }
+
+    public double minZ() {
+        return centerZ - side * 0.5;
+    }
+
+    public double maxZ() {
+        return centerZ + side * 0.5;
+    }
+
+    public boolean contains(double worldX, double worldZ) {
+        return worldX >= minX() && worldX <= maxX() && worldZ >= minZ() && worldZ <= maxZ();
+    }
+
+    public boolean containsChunk(int chunkX, int chunkZ) {
+        return contains(chunkX * 16.0 + 8.0, chunkZ * 16.0 + 8.0);
+    }
+}

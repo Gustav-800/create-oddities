@@ -118,6 +118,7 @@ Create Oddities 是面向 **Create 本体及其附属** 的模块化补丁集合
 | --- | --- | --- |
 | `modules.typewriter_keyguard` | `true` | 打字机按键保护 |
 | `modules.distant_horizons_far_train_rendering` | `true` | **DH远距离列车渲染优化**客户端渲染开关（CLIENT）：控制本客户端是否渲染远景轨道、远距车厢/转向架/机械结构、连接索与烟雾，并向服务端声明是否需要列车快照；服务端只向开启的客户端发送快照 |
+| `modules.track_planning_blueprint` | `true` | **服务端**：轨道规划蓝图模块开关。关闭时无法合成该蓝图（需重新进入世界/重载数据包），已有物品无法使用，数据保留 |
 | `modules.speed_display.enabled` | `true` | 服务端启用速度传感器单位选择 |
 | `modules.speed_display.default_unit` | `METERS_PER_SECOND` | 新放置传感器的默认单位；可选 `KILOMETERS_PER_HOUR`、`KNOTS` |
 | `modules.fence_encased_shaft` | `true` | 允许传动杆与栅栏/栏杆包壳 |

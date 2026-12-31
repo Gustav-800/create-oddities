@@ -18,6 +18,7 @@ public final class OdditiesServerConfig {
     public static final ModConfigSpec.BooleanValue CABLE_BLUEPRINT_ENABLED;
     public static final ModConfigSpec.BooleanValue KEEP_START_CHUNK_LOADED_ENABLED;
     public static final ModConfigSpec.BooleanValue WRENCH_BATCH_REMOVAL_ENABLED;
+    public static final ModConfigSpec.BooleanValue TRACK_PLANNING_BLUEPRINT_ENABLED;
     public static final ModConfigSpec.IntValue WRENCH_BATCH_REMOVAL_MAX_BLOCKS;
 
     static {
@@ -60,6 +61,15 @@ public final class OdditiesServerConfig {
         builder.pop();
 
 
+
+        TRACK_PLANNING_BLUEPRINT_ENABLED = builder
+                .comment(
+                        "Enable the Track Planning Blueprint module: allow crafting the blueprint from Create's Schematic and Quill + Train Track (shapeless) and using it on the planning map.",
+                        "启用轨道规划蓝图模块：允许用 Create 的蓝图与笔 + 列车轨道无序合成轨道规划蓝图，并使用它的规划地图。",
+                        "When disabled, the blueprint cannot be crafted and existing items cannot be used (their data is kept). Recipe changes apply after re-entering the world / reloading datapacks.",
+                        "关闭时无法合成该蓝图，已有物品也无法使用（数据保留）。配方变化需重新进入世界或重载数据包后生效。"
+                )
+                .define("track_planning_blueprint", true);
 
         builder.push("train_track_editing_experience");
         KEEP_START_CHUNK_LOADED_ENABLED = builder
@@ -130,6 +140,14 @@ public final class OdditiesServerConfig {
     public static boolean isKeepStartChunkLoadedEnabled() {
         try {
             return KEEP_START_CHUNK_LOADED_ENABLED.get();
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    public static boolean isTrackPlanningBlueprintEnabled() {
+        try {
+            return TRACK_PLANNING_BLUEPRINT_ENABLED.get();
         } catch (RuntimeException ignored) {
             return false;
         }

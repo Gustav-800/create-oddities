@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "neoforge:conditions": [
+    {
+      "type": "create_oddities:track_planning_blueprint_enabled"
+    }
+  ],
+  "ingredients": [
+    {
+      "item": "create:schematic_and_quill"
+    },
+    {
+      "item": "create:track"
+    }
+  ],
+  "result": {
+    "id": "create_oddities:track_planning_blueprint",
+    "count": 1
+  }
+}

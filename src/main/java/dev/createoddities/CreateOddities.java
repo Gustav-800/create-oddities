@@ -34,6 +34,7 @@ public final class CreateOddities {
 
     public CreateOddities(ModContainer modContainer, IEventBus modEventBus) {
         OdditiesBlocks.register(modEventBus);
+        dev.createoddities.blueprint.BlueprintConditions.register(modEventBus);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true,
                 FenceEncasedShaftHandler::onRightClick);
         NeoForge.EVENT_BUS.addListener(TrackPlacementChunkLoader::onServerTick);
@@ -41,6 +42,9 @@ public final class CreateOddities {
         NeoForge.EVENT_BUS.addListener(FarTrainServerSync::onServerTick);
         NeoForge.EVENT_BUS.addListener(FarTrainServerSync::onServerStopped);
         NeoForge.EVENT_BUS.addListener(FarTrainServerSync::onPlayerLoggedOut);
+        NeoForge.EVENT_BUS.addListener(dev.createoddities.blueprint.BlueprintServer::onServerTick);
+        NeoForge.EVENT_BUS.addListener(dev.createoddities.blueprint.BlueprintServer::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(dev.createoddities.blueprint.BlueprintServer::onPlayerLoggedOut);
         modEventBus.addListener(CreateOddities::onBuildCreativeTabs);
         modContainer.registerConfig(ModConfig.Type.SERVER, OdditiesServerConfig.SPEC);
         if (FMLEnvironment.dist.isClient()) {
@@ -60,16 +64,22 @@ public final class CreateOddities {
             ItemStack longTrack = new ItemStack(OdditiesBlocks.LONG_TRAIN_TRACK_ITEM.get());
             ItemStack createTrack = new ItemStack(BuiltInRegistries.ITEM.get(
                     ResourceLocation.fromNamespaceAndPath("create", "track")));
+            boolean inserted = false;
             if (!createTrack.isEmpty()) {
                 try {
                     event.insertAfter(createTrack, longTrack,
                             CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
-                    return;
+                    inserted = true;
                 } catch (IllegalArgumentException ignored) {
                     // Fall back to appending if Create's entry is unavailable.
                 }
             }
-            event.accept(longTrack);
+            if (!inserted) {
+                event.accept(longTrack);
+            }
+            if (OdditiesServerConfig.isTrackPlanningBlueprintEnabled()) {
+                event.accept(new ItemStack(OdditiesBlocks.TRACK_PLANNING_BLUEPRINT_ITEM.get()));
+            }
         }
     }
 }

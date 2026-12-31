@@ -1,5 +1,6 @@
 package dev.createoddities.module;
 
+import dev.createoddities.module.blueprint.TrackPlanningBlueprintModule;
 import dev.createoddities.module.cable.CableBlueprintModule;
 import dev.createoddities.module.fence.FenceEncasedShaftModule;
 import dev.createoddities.module.typewriter.TypewriterModule;
@@ -19,7 +20,8 @@ public final class ModuleManager {
     private static final List<OddityModule> MODULES = List.of(
             new TypewriterModule(),
             new CableBlueprintModule(),
-            new FenceEncasedShaftModule()
+            new FenceEncasedShaftModule(),
+            new TrackPlanningBlueprintModule()
     );
 
     private ModuleManager() {
