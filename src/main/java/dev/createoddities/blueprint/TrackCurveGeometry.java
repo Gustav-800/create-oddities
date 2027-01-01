@@ -1,6 +1,7 @@
 package dev.createoddities.blueprint;
 
 import com.simibubi.create.content.trains.track.BezierConnection;
+import com.simibubi.create.content.trains.track.TrackMaterial;
 import com.simibubi.create.infrastructure.config.AllConfigs;
 import net.createmod.catnip.data.Couple;
 import net.minecraft.core.BlockPos;
@@ -29,6 +30,15 @@ public final class TrackCurveGeometry {
     public record Info(boolean valid, String error, double length, double radius, int trackCost) {
         public static Info invalid(String error) {
             return new Info(false, error, 0.0, 0.0, 0);
+        }
+    }
+
+    /** Real Create material in game; null only in plain unit tests without a bootstrapped registry. */
+    private static TrackMaterial curveMaterial() {
+        try {
+            return TrackMaterial.ANDESITE;
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 
@@ -153,7 +163,7 @@ public final class TrackCurveGeometry {
                 Couple.create(start, end),
                 Couple.create(axis1, axis2),
                 Couple.create(up, up),
-                true, false, null);
+                true, false, curveMaterial());
     }
 
     /** Samples the curve for drawing/survey checks (t from 0 to 1, inclusive). */

@@ -518,7 +518,10 @@ public final class TrackPlan {
             }
             // Straight segments live on block centres. Curve-only endpoints may sit
             // on an existing Create rail node (integer coordinate along the line).
-            if ((straightNodes.contains(node.id) || !curveNodes.contains(node.id))
+            // Nodes attached to any straight/curve may sit on an existing rail
+            // node lattice (e.g. integer along an aligned straight). Only truly
+            // free, unreferenced nodes are still required to be block centres.
+            if (!straightNodes.contains(node.id) && !curveNodes.contains(node.id)
                     && (!isBlockCenter(node.x) || !isBlockCenter(node.z))) {
                 return "grid";
             }

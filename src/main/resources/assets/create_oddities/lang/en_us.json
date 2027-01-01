@@ -119,7 +119,7 @@
   "screen.create_oddities.track_planning_blueprint.err.unsurveyed": "Path crosses unsurveyed or out-of-range terrain",
   "screen.create_oddities.track_planning_blueprint.err.stale": "Plan was changed elsewhere; please reopen or resync",
   "screen.create_oddities.track_planning_blueprint.tool.curve": "Curve",
-  "screen.create_oddities.track_planning_blueprint.line.hint.curve": "Curve: click straight-track nodes (same Y)",
+  "screen.create_oddities.track_planning_blueprint.line.hint.curve": "Curve: click two points (free, snaps to straight nodes)",
   "screen.create_oddities.track_planning_blueprint.curve.pending": "Curve start (%s, %s)",
   "screen.create_oddities.track_planning_blueprint.curve.snap_hint": "Hover an existing/planned straight node",
   "screen.create_oddities.track_planning_blueprint.curve.preview": "dist %s/%s R %s",
@@ -133,5 +133,6 @@
   "screen.create_oddities.track_planning_blueprint.err.curve_too_sharp": "Curve too sharp for Create placement",
   "screen.create_oddities.track_planning_blueprint.err.curve_invalid": "Invalid curve geometry",
   "screen.create_oddities.track_planning_blueprint.err.curve_tangent": "Curve tangent no longer matches the attached straight line",
-  "screen.create_oddities.track_planning_blueprint.err.curve_need_line": "Curve endpoints must snap to an existing or planned straight-track node"
+  "screen.create_oddities.track_planning_blueprint.err.curve_need_line": "Curve endpoints must snap to an existing or planned straight-track node",
+  "screen.create_oddities.track_planning_blueprint.err.direction_locked": "Line direction must be parallel to the curve endpoint tangent"
 }

@@ -89,6 +89,26 @@ class TrackCurveTest {
     }
 
     @Test
+    void straightMayStartAtCurveEndpointAndKeepTangentParallel() {
+        TrackPlan plan = planWithStraightAndCurve();
+        TrackPlan.PlanCurve curve = plan.curves.get(0);
+        TrackPlan.PlanNode anchor = plan.findNode(curve.to); // (20.0, 64, 10.5), tangent axis vertical at the end
+        TrackPlan.PlanNode south = plan.addNode(20.0, 64.0, 12.5);
+        plan.connect(anchor.id, south.id); // S along the curve endpoint's tangent axis
+        assertNull(plan.firstErrorToken());
+        assertTrue(plan.analyze(plan.segments.get(1)).valid());
+
+        TrackPlan bad = planWithStraightAndCurve();
+        TrackPlan.PlanCurve badCurve = bad.curves.get(0);
+        TrackPlan.PlanNode badAnchor = bad.findNode(badCurve.to);
+        TrackPlan.PlanNode east = bad.addNode(22.0, 64.0, 10.5);
+        bad.connect(badAnchor.id, east.id); // E, perpendicular to the curve endpoint's vertical tangent
+        assertEquals("curve_tangent", bad.firstErrorToken());
+        TrackPlan.PlanSegment badSegment = bad.segments.get(bad.segments.size() - 1);
+        assertTrue(bad.analyze(badSegment).valid()); // straight geometry itself is fine; only tangency breaks
+    }
+
+    @Test
     void createBezierQuarterTurnIsValid() {
         TrackCurveGeometry.Info info = TrackCurveGeometry.analyzePoints(
                 10.5, 64.0, 0.5, 1.0, 0.0,

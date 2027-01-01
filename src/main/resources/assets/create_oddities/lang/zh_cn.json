@@ -122,7 +122,7 @@
   "screen.create_oddities.track_planning_blueprint.err.unsurveyed": "路径经过未测绘或范围外区域",
   "screen.create_oddities.track_planning_blueprint.err.stale": "计划已被其他操作修改，请重新打开或等待同步",
   "screen.create_oddities.track_planning_blueprint.tool.curve": "弯道",
-  "screen.create_oddities.track_planning_blueprint.line.hint.curve": "弯道：点击已有/规划直线节点（两端同高）",
+  "screen.create_oddities.track_planning_blueprint.line.hint.curve": "弯道：点击两个节点（可自由放置，靠近直线会吸附）",
   "screen.create_oddities.track_planning_blueprint.curve.pending": "弯道起点 (%s, %s)",
   "screen.create_oddities.track_planning_blueprint.curve.snap_hint": "靠近已有/规划直线节点以吸附",
   "screen.create_oddities.track_planning_blueprint.curve.preview": "距 %s/%s R %s",
@@ -136,5 +136,6 @@
   "screen.create_oddities.track_planning_blueprint.err.curve_too_sharp": "弯道过急，Create 无法放置",
   "screen.create_oddities.track_planning_blueprint.err.curve_invalid": "弯道几何无效",
   "screen.create_oddities.track_planning_blueprint.err.curve_tangent": "弯道切线方向与相连直线不一致",
-  "screen.create_oddities.track_planning_blueprint.err.curve_need_line": "弯道端点必须吸附在已有或规划直线节点上"
+  "screen.create_oddities.track_planning_blueprint.err.curve_need_line": "弯道端点必须吸附在已有或规划直线节点上",
+  "screen.create_oddities.track_planning_blueprint.err.direction_locked": "直线方向必须与弯道端点切线平行"
 }
