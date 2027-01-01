@@ -2779,8 +2779,8 @@ public final class TrackPlanningMapScreen extends Screen {
             boxY = (int) Math.round(anchorY) - boxHeight - 8;
         }
         boxY = Mth.clamp(boxY, mapMinY + 4, Math.max(mapMinY + 4, mapMaxY - 4 - boxHeight));
-        graphics.fill(boxX - 1, boxY - 1, boxX + boxWidth + 1, boxY + boxHeight + 1, 0xA80A1016);
-        graphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, 0x8A0E1318);
+        graphics.fill(boxX - 1, boxY - 1, boxX + boxWidth + 1, boxY + boxHeight + 1, 0x6E0A1016);
+        graphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, 0x560E1318);
         int textX = boxX + padX;
         int textY = boxY + padY;
         int maxText = Math.max(16, boxWidth - padX * 2);
