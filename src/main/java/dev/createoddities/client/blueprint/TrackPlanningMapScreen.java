@@ -2569,6 +2569,9 @@ public final class TrackPlanningMapScreen extends Screen {
         double infoAnchorX = mouseX;
         double infoAnchorY = mouseY;
         int infoMapSize = mapSize();
+        // Tool usage hints stay in the right panel; object/preview information
+        // follows the node/segment/cursor as a floating label on the map.
+        boolean infoIsHint = false;
         CurvePreview activeCurvePreview = null;
         int[] activeAlignedCost = null;
         if (pendingStart != null) {
@@ -2666,13 +2669,18 @@ public final class TrackPlanningMapScreen extends Screen {
                         tr(TrackPlan.errorKey(geometry.error())));
             }
         } else {
+            infoIsHint = true;
             info1 = tr(tool == Tool.STRAIGHT
                     ? "screen.create_oddities.track_planning_blueprint.line.hint.straight"
                     : tool == Tool.CURVE
                     ? "screen.create_oddities.track_planning_blueprint.line.hint.curve"
                     : "screen.create_oddities.track_planning_blueprint.line.hint.select");
         }
-        drawTrackInfoOverlay(graphics, info1, info2, infoAnchorX, infoAnchorY);
+        if (infoIsHint) {
+            graphics.drawString(font, font.plainSubstrByWidth(info1, PANEL_WIDTH), panelX, INFO1_Y, 0xFFBFD4E2, false);
+        } else {
+            drawTrackInfoOverlay(graphics, info1, info2, infoAnchorX, infoAnchorY, infoMapSize);
+        }
 
         TrackPlan.CostEstimate baseCost = fullCostEstimate(draft.plan);
         TrackPlan.CostEstimate cost = baseCost;
@@ -2732,33 +2740,38 @@ public final class TrackPlanningMapScreen extends Screen {
      * The label is clamped so it always stays on screen.
      */
     private void drawTrackInfoOverlay(GuiGraphics graphics, String line1, String line2,
-                                      double anchorX, double anchorY) {
+                                      double rawAnchorX, double rawAnchorY, int mapSize) {
         boolean has1 = line1 != null && !line1.isEmpty();
         boolean has2 = line2 != null && !line2.isEmpty();
         if (!has1 && !has2) {
             return;
         }
+        int mapMinX = MAP_X;
+        int mapMinY = MAP_Y;
+        int mapMaxX = MAP_X + mapSize;
+        int mapMaxY = MAP_Y + mapSize;
+        // The cursor anchor (preview) is clamped to the map rectangle, so moving
+        // the mouse outside the map keeps the label parked at the map edge
+        // instead of wandering over the side panel.
+        double anchorX = Mth.clamp(rawAnchorX, mapMinX, mapMaxX);
+        double anchorY = Mth.clamp(rawAnchorY, mapMinY, mapMaxY);
         int padX = 6;
         int padY = 4;
         int lineHeight = 10;
         int maxTextWidth = Math.max(has1 ? font.width(line1) : 0, has2 ? font.width(line2) : 0);
-        int boxWidth = Math.min(maxTextWidth + padX * 2, width - 8);
+        int boxWidth = Math.min(maxTextWidth + padX * 2, Math.max(16, mapSize - 8));
         int lines = (has1 ? 1 : 0) + (has2 ? 1 : 0);
         int boxHeight = padY * 2 + lines * lineHeight;
         int boxX = (int) Math.round(anchorX) + 12;
         int boxY = (int) Math.round(anchorY) + 10;
-        if (boxX + boxWidth > width - 4) {
+        if (boxX + boxWidth > mapMaxX - 4) {
             boxX = (int) Math.round(anchorX) - boxWidth - 12;
         }
-        if (boxX < 4) {
-            boxX = 4;
-        }
-        if (boxY + boxHeight > height - 4) {
+        boxX = Mth.clamp(boxX, mapMinX + 4, Math.max(mapMinX + 4, mapMaxX - 4 - boxWidth));
+        if (boxY + boxHeight > mapMaxY - 4) {
             boxY = (int) Math.round(anchorY) - boxHeight - 12;
         }
-        if (boxY < 4) {
-            boxY = 4;
-        }
+        boxY = Mth.clamp(boxY, mapMinY + 4, Math.max(mapMinY + 4, mapMaxY - 4 - boxHeight));
         graphics.fill(boxX - 1, boxY - 1, boxX + boxWidth + 1, boxY + boxHeight + 1, 0xE60B1016);
         graphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, 0xD80E1318);
         int textX = boxX + padX;
