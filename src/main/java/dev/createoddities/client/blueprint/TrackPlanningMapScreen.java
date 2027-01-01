@@ -2566,8 +2566,13 @@ public final class TrackPlanningMapScreen extends Screen {
                 : tool == Tool.CURVE
                 ? "screen.create_oddities.track_planning_blueprint.line.hint.curve"
                 : "screen.create_oddities.track_planning_blueprint.line.hint.select");
-        graphics.drawString(font, font.plainSubstrByWidth(toolHint, PANEL_WIDTH), panelX,
-                INFO1_Y, 0xFFBFD4E2, false);
+        List<String> toolHintLines = wrapText(toolHint, PANEL_WIDTH);
+        int hintLineHeight = 11;
+        for (int i = 0; i < toolHintLines.size(); i++) {
+            graphics.drawString(font, toolHintLines.get(i), panelX, INFO1_Y + i * hintLineHeight,
+                    0xFFBFD4E2, false);
+        }
+        int hintExtra = Math.max(0, toolHintLines.size() - 1) * hintLineHeight;
         TrackPlan.PlanNode selNode = selectedNode();
         TrackPlan.PlanSegment selSegment = selectedSegmentId == null ? null : draft.plan.findSegment(selectedSegmentId);
         TrackPlan.PlanCurve selCurve = selectedCurveId == null ? null : draft.plan.findCurve(selectedCurveId);
@@ -2701,7 +2706,7 @@ public final class TrackPlanningMapScreen extends Screen {
                     baseCost.invalidSegments());
         }
         graphics.drawString(font, tr("screen.create_oddities.track_planning_blueprint.cost",
-                cost.normalBlocks(), cost.longBlocks()), panelX, COST_Y, 0xFFD9E8F2, false);
+                cost.normalBlocks(), cost.longBlocks()), panelX, COST_Y + hintExtra, 0xFFD9E8F2, false);
         String stateText;
         int stateColor;
         if (pendingSave) {
@@ -2714,12 +2719,12 @@ public final class TrackPlanningMapScreen extends Screen {
             stateText = tr("screen.create_oddities.track_planning_blueprint.state.clean", draft.planRevision);
             stateColor = 0xFF9BD7A8;
         }
-        graphics.drawString(font, stateText, panelX, STATE_Y, stateColor, false);
+        graphics.drawString(font, stateText, panelX, STATE_Y + hintExtra, stateColor, false);
 
         String planError = validateDraftPlan();
         if (planError != null) {
             graphics.drawString(font, font.plainSubstrByWidth(tr(planError), PANEL_WIDTH),
-                    panelX, PLAN_ERR_Y, 0xFFFF6B6B, false);
+                    panelX, PLAN_ERR_Y + hintExtra, 0xFFFF6B6B, false);
         }
 
         String message = "";
@@ -2736,7 +2741,7 @@ public final class TrackPlanningMapScreen extends Screen {
         }
         if (!message.isEmpty()) {
             graphics.drawString(font, font.plainSubstrByWidth(message, PANEL_WIDTH),
-                    panelX, MSG_Y, messageColor, false);
+                    panelX, MSG_Y + hintExtra, messageColor, false);
         }
     }
 
@@ -2765,10 +2770,25 @@ public final class TrackPlanningMapScreen extends Screen {
         int padX = 5;
         int padY = 3;
         int lineHeight = 10;
-        int maxTextWidth = Math.max(has1 ? font.width(line1) : 0, has2 ? font.width(line2) : 0);
+        int maxInnerWidth = Math.max(24, mapSize - 8 - padX * 2);
+        List<String> wrapped = new ArrayList<>();
+        List<String> wrappedFirst = new ArrayList<>();
+        if (has1) {
+            wrappedFirst = wrapText(line1, maxInnerWidth);
+            wrapped.addAll(wrappedFirst);
+        }
+        if (has2) {
+            wrapped.addAll(wrapText(line2, maxInnerWidth));
+        }
+        if (wrapped.isEmpty()) {
+            return;
+        }
+        int maxTextWidth = 0;
+        for (String part : wrapped) {
+            maxTextWidth = Math.max(maxTextWidth, font.width(part));
+        }
         int boxWidth = Math.min(maxTextWidth + padX * 2, Math.max(16, mapSize - 8));
-        int lines = (has1 ? 1 : 0) + (has2 ? 1 : 0);
-        int boxHeight = padY * 2 + lines * lineHeight;
+        int boxHeight = padY * 2 + wrapped.size() * lineHeight;
         int boxX = (int) Math.round(anchorX) + 10;
         int boxY = (int) Math.round(anchorY) + 8;
         if (boxX + boxWidth > mapMaxX - 4) {
@@ -2783,14 +2803,53 @@ public final class TrackPlanningMapScreen extends Screen {
         graphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, 0x560E1318);
         int textX = boxX + padX;
         int textY = boxY + padY;
-        int maxText = Math.max(16, boxWidth - padX * 2);
-        if (has1) {
-            graphics.drawString(font, font.plainSubstrByWidth(line1, maxText), textX, textY, 0xFFE3EEF7, true);
-            textY += lineHeight;
+        for (int i = 0; i < wrapped.size(); i++) {
+            int color = i < wrappedFirst.size() ? 0xFFE3EEF7 : 0xFFCFDDE8;
+            graphics.drawString(font, wrapped.get(i), textX, textY + i * lineHeight, color, true);
         }
-        if (has2) {
-            graphics.drawString(font, font.plainSubstrByWidth(line2, maxText), textX, textY, 0xFFCFDDE8, true);
+    }
+
+    /**
+     * Splits text into lines that fit maxWidth pixels, breaking after spaces or
+     * Chinese/English punctuation when possible and otherwise between characters.
+     * Keeps long hint/info text fully visible instead of truncating it.
+     */
+    private List<String> wrapText(String text, int maxWidth) {
+        List<String> lines = new ArrayList<>();
+        if (text == null || text.isEmpty()) {
+            return lines;
         }
+        int widthLimit = Math.max(8, maxWidth);
+        int start = 0;
+        int length = text.length();
+        while (start < length) {
+            int end = start + 1;
+            int lastBreak = -1;
+            while (end <= length && font.width(text.substring(start, end)) <= widthLimit) {
+                char c = text.charAt(end - 1);
+                if (c == ' ' || c == '\uff0c' || c == '\uff1b' || c == '\u3002' || c == ',' || c == ';' || c == '\u3001') {
+                    lastBreak = end;
+                }
+                end++;
+            }
+            int cut;
+            if (end > length) {
+                cut = length;
+            } else if (lastBreak > start) {
+                cut = lastBreak;
+            } else {
+                cut = Math.max(start + 1, end - 1);
+            }
+            String part = text.substring(start, cut).trim();
+            if (!part.isEmpty()) {
+                lines.add(part);
+            }
+            start = cut;
+            while (start < length && text.charAt(start) == ' ') {
+                start++;
+            }
+        }
+        return lines;
     }
 
     private void drawExistingRailOverlay(GuiGraphics graphics, int mapSize) {
