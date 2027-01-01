@@ -141,5 +141,6 @@
   "screen.create_oddities.track_planning_blueprint.err.curve_turn_90": "转角不被 Create 接受（需 60°~300°）",
   "screen.create_oddities.track_planning_blueprint.err.curve_perpendicular": "该弯道不符合 Create 的垂直/平行连接限制",
   "screen.create_oddities.track_planning_blueprint.err.curve_height_grid": "弯道端点高度需为整数格",
-  "screen.create_oddities.track_planning_blueprint.curve.radius_infinite": "∞"
+  "screen.create_oddities.track_planning_blueprint.curve.radius_infinite": "∞",
+  "screen.create_oddities.track_planning_blueprint.curve.aligned": " 对齐轨道 %s"
 }

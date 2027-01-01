@@ -2058,7 +2058,10 @@ public final class TrackPlanningMapScreen extends Screen {
             TrackPlan.PlanNode to = plan.findNode(curve.to);
             TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(curve, from, to);
             if (info.valid()) {
-                curveBlocks += info.trackCost();
+                // Overlapping existing world rail is not counted as new track; the
+                // curve itself is still drawn in full.
+                BezierConnection connection = TrackCurveGeometry.connection(curve, from, to);
+                curveBlocks += curvedTrackCostExcludingWorld(connection, info.length(), info.trackCost());
             } else {
                 invalidCurves++;
             }
@@ -2099,6 +2102,138 @@ public final class TrackPlanningMapScreen extends Screen {
         return new TrackPlan.CostEstimate(normal + curveBlocks, longBlocks, invalidSegments + invalidCurves);
     }
 
+    /**
+     * Cost of a planned curve's own track blocks, excluding the length that
+     * overlaps existing world track (straight or curved). The curve is still
+     * drawn in full; only the quantity estimate removes the shared part. This
+     * also covers S curves (two ordinary bends) by sampling the whole Create
+     * Bezier and measuring how much of it lies on an existing world rail
+     * polyline.
+     */
+    private int curvedTrackCostExcludingWorld(BezierConnection connection, double length, int trackCost) {
+        if (connection == null || trackCost <= 0 || railData.polylines().isEmpty()) {
+            return Math.max(0, trackCost);
+        }
+        int steps = Math.max(24, Math.min(400, (int) Math.ceil(length * 2.0)));
+        Vec3 previous = null;
+        double totalLength = 0.0;
+        double overlapLength = 0.0;
+        for (int i = 0; i <= steps; i++) {
+            Vec3 point;
+            try {
+                point = connection.getPosition(i / (double) steps);
+            } catch (Throwable ignored) {
+                point = null;
+            }
+            if (point == null || !Double.isFinite(point.x) || !Double.isFinite(point.z)) {
+                continue;
+            }
+            if (previous != null) {
+                double segment = Math.hypot(point.x - previous.x, point.z - previous.z);
+                if (segment > 1.0E-9) {
+                    totalLength += segment;
+                    if (isNearExistingRail((previous.x + point.x) * 0.5, (previous.z + point.z) * 0.5, 0.6)) {
+                        overlapLength += segment;
+                    }
+                }
+            }
+            previous = point;
+        }
+        if (totalLength <= 0.0 || overlapLength <= 0.0) {
+            return trackCost;
+        }
+        double overlapFraction = Mth.clamp(overlapLength / totalLength, 0.0, 1.0);
+        int covered = (int) Math.round(trackCost * overlapFraction);
+        return Math.max(0, trackCost - covered);
+    }
+
+    /** Whether the horizontal point is within tolerance blocks of any existing world rail polyline. */
+    private boolean isNearExistingRail(double x, double z, double tolerance) {
+        double toleranceSq = tolerance * tolerance;
+        for (ClientRailMapData.Polyline line : railData.polylines()) {
+            List<Vec3> points = line.points();
+            for (int i = 0; i + 1 < points.size(); i++) {
+                Vec3 a = points.get(i);
+                Vec3 b = points.get(i + 1);
+                if (x < Math.min(a.x, b.x) - tolerance || x > Math.max(a.x, b.x) + tolerance
+                        || z < Math.min(a.z, b.z) - tolerance || z > Math.max(a.z, b.z) + tolerance) {
+                    continue;
+                }
+                if (pointSegmentDistanceSq(x, z, a.x, a.z, b.x, b.z) <= toleranceSq) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Blocks of aligned straight track that Create's end1Extent/end2Extent
+     * would additionally place for this curve, split into {normal, long}.
+     * Blocks already present in the saved plan or covered by existing world
+     * aligned straight track do not count as new blocks; both ends are
+     * de-duplicated against each other.
+     */
+    private int[] alignedExtentBlocks(CreateCurvePlacement.Result placement) {
+        int[] result = new int[2];
+        if (placement == null) {
+            return result;
+        }
+        Set<Long> counted = new HashSet<>();
+        for (TrackPlan.PlanSegment segment : draft.plan.segments) {
+            TrackPlan.PlanNode from = draft.plan.findNode(segment.from);
+            TrackPlan.SegmentGeometry geometry = draft.plan.analyze(segment);
+            if (from == null || !geometry.valid()) {
+                continue;
+            }
+            TrackPlan.Direction dir = TrackPlan.DIRECTIONS.get(geometry.directionIndex());
+            for (int k = 0; k <= geometry.steps(); k++) {
+                counted.add(blockKey(from.x + dir.stepX() * (double) k, from.z + dir.stepZ() * (double) k));
+            }
+        }
+        addAlignedExtentBlocks(placement.pos1(), placement.a1x(), placement.a1z(),
+                placement.end1Extent(), counted, result);
+        addAlignedExtentBlocks(placement.pos2(), placement.a2x(), placement.a2z(),
+                placement.end2Extent(), counted, result);
+        return result;
+    }
+
+    private void addAlignedExtentBlocks(BlockPos pos, double rawAxisX, double rawAxisZ, int extent,
+                                        Set<Long> counted, int[] result) {
+        if (pos == null || extent <= 0) {
+            return;
+        }
+        TrackPlan.Direction dir = directionOfRawAxis(rawAxisX, rawAxisZ);
+        if (dir == null) {
+            return;
+        }
+        // Create lays extent + 1 aligned blocks from the endpoint block through the curve end block.
+        for (int k = 0; k <= extent; k++) {
+            double cx = pos.getX() + 0.5 + dir.stepX() * (double) k;
+            double cz = pos.getZ() + 0.5 + dir.stepZ() * (double) k;
+            if (!counted.add(blockKey(cx, cz))) {
+                continue;
+            }
+            if (worldStraightCovers(cx, cz, dir.stepX(), dir.stepZ())) {
+                continue;
+            }
+            result[dir.longTrack() ? 1 : 0]++;
+        }
+    }
+
+    private static TrackPlan.Direction directionOfRawAxis(double rawAxisX, double rawAxisZ) {
+        for (TrackPlan.Direction dir : TrackPlan.DIRECTIONS) {
+            if (Math.abs(dir.stepX() - rawAxisX) < 1.0E-6 && Math.abs(dir.stepZ() - rawAxisZ) < 1.0E-6) {
+                return dir;
+            }
+        }
+        return null;
+    }
+
+    private static long blockKey(double cx, double cz) {
+        return ((long) (int) Math.floor(cx) << 32) ^ ((int) Math.floor(cz) & 0xFFFFFFFFL);
+    }
+
     private void drawCurvePolyline(GuiGraphics graphics, int mapSize, TrackPlan.PlanCurve curve,
                                    TrackPlan.PlanNode from, TrackPlan.PlanNode to,
                                    int color, int thickness, boolean selected) {
@@ -2108,27 +2243,8 @@ public final class TrackPlanningMapScreen extends Screen {
                     new Vec3(from.x, from.y, from.z), new Vec3(to.x, to.y, to.z));
             // Selection uses the same stroke width and geometry center (white
             // instead of a halo), so there is no offset outline.
-            if (selected) {
-                drawWorldPolyline(graphics, mapSize, points, 0xFFFFFFFF, thickness);
-            } else {
-                // The half-block stub inside each endpoint track block is aligned
-                // (straight) track, shown in the aligned colour; the Bezier part
-                // between them keeps the curve colour.
-                drawWorldPolylineAlignedStubs(graphics, mapSize, points, color, thickness, 0xFF66E08A);
-            }
+            drawWorldPolyline(graphics, mapSize, points, selected ? 0xFFFFFFFF : color, thickness);
         } catch (Throwable ignored) {
-        }
-    }
-
-    /** Draws a polyline whose first and last segment are aligned stubs (straight-track coloured). */
-    private void drawWorldPolylineAlignedStubs(GuiGraphics graphics, int mapSize, List<Vec3> points,
-                                               int curveColor, int thickness, int alignedColor) {
-        for (int i = 0; i + 1 < points.size(); i++) {
-            Vec3 a = points.get(i);
-            Vec3 b = points.get(i + 1);
-            int color = (i == 0 || i == points.size() - 2) ? alignedColor : curveColor;
-            drawClippedLine(graphics, toScreenX(a.x, mapSize), toScreenZ(a.z, mapSize),
-                    toScreenX(b.x, mapSize), toScreenZ(b.z, mapSize), mapSize, color, thickness);
         }
     }
 
@@ -2448,6 +2564,8 @@ public final class TrackPlanningMapScreen extends Screen {
         TrackPlan.PlanCurve selCurve = selectedCurveId == null ? null : draft.plan.findCurve(selectedCurveId);
         String info1;
         String info2 = "";
+        CurvePreview activeCurvePreview = null;
+        int[] activeAlignedCost = null;
         if (pendingStart != null) {
             info1 = tr("screen.create_oddities.track_planning_blueprint.line.pending",
                     (int) Math.floor(pendingStart.x), (int) Math.floor(pendingStart.z), pendingStart.y);
@@ -2488,6 +2606,12 @@ public final class TrackPlanningMapScreen extends Screen {
                             info2 = tr("screen.create_oddities.track_planning_blueprint.curve.preview",
                                     formatNum(preview.distance()), TrackCurveGeometry.maxPlacementLength(),
                                     formatRadius(preview.placement().info().radius()));
+                            activeCurvePreview = preview;
+                            activeAlignedCost = alignedExtentBlocks(preview.placement());
+                            if (preview.placement().end1Extent() + preview.placement().end2Extent() > 0) {
+                                info2 = info2 + tr("screen.create_oddities.track_planning_blueprint.curve.aligned",
+                                        activeAlignedCost[0] + activeAlignedCost[1]);
+                            }
                         }
                     }
                 }
@@ -2537,7 +2661,17 @@ public final class TrackPlanningMapScreen extends Screen {
                     0xFFBFD4E2, false);
         }
 
-        TrackPlan.CostEstimate cost = fullCostEstimate(draft.plan);
+        TrackPlan.CostEstimate baseCost = fullCostEstimate(draft.plan);
+        TrackPlan.CostEstimate cost = baseCost;
+        if (activeCurvePreview != null && activeAlignedCost != null) {
+            CreateCurvePlacement.Result placement = activeCurvePreview.placement();
+            int previewCurve = curvedTrackCostExcludingWorld(placement.curve(),
+                    placement.info().length(), placement.info().trackCost());
+            cost = new TrackPlan.CostEstimate(
+                    baseCost.normalBlocks() + previewCurve + activeAlignedCost[0],
+                    baseCost.longBlocks() + activeAlignedCost[1],
+                    baseCost.invalidSegments());
+        }
         graphics.drawString(font, tr("screen.create_oddities.track_planning_blueprint.cost",
                 cost.normalBlocks(), cost.longBlocks()), panelX, COST_Y, 0xFFD9E8F2, false);
         String stateText;
@@ -2733,9 +2867,9 @@ public final class TrackPlanningMapScreen extends Screen {
                                         placement.target1().getY(), placement.target1().getZ() + 0.5);
                                 Vec3 c2 = new Vec3(placement.target2().getX() + 0.5,
                                         placement.target2().getY(), placement.target2().getZ() + 0.5);
-                                drawWorldPolylineAlignedStubs(graphics, mapSize,
+                                drawWorldPolyline(graphics, mapSize,
                                         TrackCurveGeometry.polyline(placement.curve(), c1, c2),
-                                        0xFFFF9BCB, 2, 0xFF66E08A);
+                                        0xFFFF9BCB, 2);
                             } catch (Throwable ignored) {
                             }
                             graphics.fill(ex - 4, ez - 4, ex + 5, ez + 5, 0xCC000000);

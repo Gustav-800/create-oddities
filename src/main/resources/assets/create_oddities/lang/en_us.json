@@ -138,5 +138,6 @@
   "screen.create_oddities.track_planning_blueprint.err.curve_turn_90": "Turn angle not accepted by Create (needs 60-300 degrees)",
   "screen.create_oddities.track_planning_blueprint.err.curve_perpendicular": "Curve does not satisfy Create's perpendicular/parallel connection rule",
   "screen.create_oddities.track_planning_blueprint.err.curve_height_grid": "Curve endpoints need integer block Y",
-  "screen.create_oddities.track_planning_blueprint.curve.radius_infinite": "∞"
+  "screen.create_oddities.track_planning_blueprint.curve.radius_infinite": "∞",
+  "screen.create_oddities.track_planning_blueprint.curve.aligned": " aligned tracks %s"
 }
