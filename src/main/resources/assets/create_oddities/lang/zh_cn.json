@@ -101,7 +101,7 @@
   "screen.create_oddities.track_planning_blueprint.save.saved": "计划已保存",
   "screen.create_oddities.track_planning_blueprint.state.dirty": "计划 r%d · 未保存",
   "screen.create_oddities.track_planning_blueprint.state.clean": "计划 r%d · 已保存",
-  "screen.create_oddities.track_planning_blueprint.line.pending": "起点 X %d Z %d Y %.2f（点终点）",
+  "screen.create_oddities.track_planning_blueprint.line.pending": "起点 X %d Z %d Y %.2f",
   "screen.create_oddities.track_planning_blueprint.line.preview": "预览 %s(%s) %.2f格·%d块",
   "screen.create_oddities.track_planning_blueprint.line.preview_invalid": "无效：%s",
   "screen.create_oddities.track_planning_blueprint.line.node": "节点 X %d Z %d Y %.2f",

@@ -2559,6 +2559,15 @@ public final class TrackPlanningMapScreen extends Screen {
                     panelX, INFO1_Y, 0xFFB8C4CC, false);
             return;
         }
+        // The right panel always shows the current tool's usage hint, whether or
+        // not a node/segment/curve is selected or a preview is active.
+        String toolHint = tr(tool == Tool.STRAIGHT
+                ? "screen.create_oddities.track_planning_blueprint.line.hint.straight"
+                : tool == Tool.CURVE
+                ? "screen.create_oddities.track_planning_blueprint.line.hint.curve"
+                : "screen.create_oddities.track_planning_blueprint.line.hint.select");
+        graphics.drawString(font, font.plainSubstrByWidth(toolHint, PANEL_WIDTH), panelX,
+                INFO1_Y, 0xFFBFD4E2, false);
         TrackPlan.PlanNode selNode = selectedNode();
         TrackPlan.PlanSegment selSegment = selectedSegmentId == null ? null : draft.plan.findSegment(selectedSegmentId);
         TrackPlan.PlanCurve selCurve = selectedCurveId == null ? null : draft.plan.findCurve(selectedCurveId);
@@ -2676,9 +2685,7 @@ public final class TrackPlanningMapScreen extends Screen {
                     ? "screen.create_oddities.track_planning_blueprint.line.hint.curve"
                     : "screen.create_oddities.track_planning_blueprint.line.hint.select");
         }
-        if (infoIsHint) {
-            graphics.drawString(font, font.plainSubstrByWidth(info1, PANEL_WIDTH), panelX, INFO1_Y, 0xFFBFD4E2, false);
-        } else {
+        if (!infoIsHint) {
             drawTrackInfoOverlay(graphics, info1, info2, infoAnchorX, infoAnchorY, infoMapSize);
         }
 
@@ -2755,34 +2762,34 @@ public final class TrackPlanningMapScreen extends Screen {
         // instead of wandering over the side panel.
         double anchorX = Mth.clamp(rawAnchorX, mapMinX, mapMaxX);
         double anchorY = Mth.clamp(rawAnchorY, mapMinY, mapMaxY);
-        int padX = 6;
-        int padY = 4;
+        int padX = 5;
+        int padY = 3;
         int lineHeight = 10;
         int maxTextWidth = Math.max(has1 ? font.width(line1) : 0, has2 ? font.width(line2) : 0);
         int boxWidth = Math.min(maxTextWidth + padX * 2, Math.max(16, mapSize - 8));
         int lines = (has1 ? 1 : 0) + (has2 ? 1 : 0);
         int boxHeight = padY * 2 + lines * lineHeight;
-        int boxX = (int) Math.round(anchorX) + 12;
-        int boxY = (int) Math.round(anchorY) + 10;
+        int boxX = (int) Math.round(anchorX) + 10;
+        int boxY = (int) Math.round(anchorY) + 8;
         if (boxX + boxWidth > mapMaxX - 4) {
-            boxX = (int) Math.round(anchorX) - boxWidth - 12;
+            boxX = (int) Math.round(anchorX) - boxWidth - 10;
         }
         boxX = Mth.clamp(boxX, mapMinX + 4, Math.max(mapMinX + 4, mapMaxX - 4 - boxWidth));
         if (boxY + boxHeight > mapMaxY - 4) {
-            boxY = (int) Math.round(anchorY) - boxHeight - 12;
+            boxY = (int) Math.round(anchorY) - boxHeight - 8;
         }
         boxY = Mth.clamp(boxY, mapMinY + 4, Math.max(mapMinY + 4, mapMaxY - 4 - boxHeight));
-        graphics.fill(boxX - 1, boxY - 1, boxX + boxWidth + 1, boxY + boxHeight + 1, 0xE60B1016);
-        graphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, 0xD80E1318);
+        graphics.fill(boxX - 1, boxY - 1, boxX + boxWidth + 1, boxY + boxHeight + 1, 0xA80A1016);
+        graphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, 0x8A0E1318);
         int textX = boxX + padX;
         int textY = boxY + padY;
         int maxText = Math.max(16, boxWidth - padX * 2);
         if (has1) {
-            graphics.drawString(font, font.plainSubstrByWidth(line1, maxText), textX, textY, 0xFFD4E4F0, false);
+            graphics.drawString(font, font.plainSubstrByWidth(line1, maxText), textX, textY, 0xFFE3EEF7, true);
             textY += lineHeight;
         }
         if (has2) {
-            graphics.drawString(font, font.plainSubstrByWidth(line2, maxText), textX, textY, 0xFFBFD4E2, false);
+            graphics.drawString(font, font.plainSubstrByWidth(line2, maxText), textX, textY, 0xFFCFDDE8, true);
         }
     }
 

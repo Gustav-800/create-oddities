@@ -98,7 +98,7 @@
   "screen.create_oddities.track_planning_blueprint.save.saved": "Plan saved",
   "screen.create_oddities.track_planning_blueprint.state.dirty": "Plan r%d - unsaved",
   "screen.create_oddities.track_planning_blueprint.state.clean": "Plan r%d - saved",
-  "screen.create_oddities.track_planning_blueprint.line.pending": "Start X %d Z %d Y %.2f (click end)",
+  "screen.create_oddities.track_planning_blueprint.line.pending": "Start X %d Z %d Y %.2f",
   "screen.create_oddities.track_planning_blueprint.line.preview": "Preview %s(%s) %.2f blocks - %d pcs",
   "screen.create_oddities.track_planning_blueprint.line.preview_invalid": "Invalid: %s",
   "screen.create_oddities.track_planning_blueprint.line.node": "Node X %d Z %d Y %.2f",
