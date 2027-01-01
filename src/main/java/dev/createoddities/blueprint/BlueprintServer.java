@@ -160,7 +160,21 @@ public final class BlueprintServer {
         if (edge == null) {
             return null;
         }
-        Vec3 point = edge.getPosition(graph, station.getLocationOn(edge));
+        double length = edge.getLength();
+        if (!(length > 0.0) || !Double.isFinite(length)) {
+            return null;
+        }
+        // TrackEdge.getPosition expects a normalized 0..1 fraction along the
+        // edge (for straight tracks it is passed to VecHelper.lerp directly),
+        // exactly like Create's own TrainMapManager does:
+        // getLocationOn(edge) is a block distance and must be divided by the
+        // edge length before calling getPosition.
+        double fraction = station.getLocationOn(edge) / length;
+        if (!Double.isFinite(fraction)) {
+            return null;
+        }
+        fraction = Math.max(0.0, Math.min(1.0, fraction));
+        Vec3 point = edge.getPosition(graph, fraction);
         if (point == null || !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z)) {
             return null;
         }

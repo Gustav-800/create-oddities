@@ -45,6 +45,26 @@ class BlueprintStationTest {
     }
 
     @Test
+    void oldBuggyTrackPointWithoutFormatIsIgnored() {
+        UUID id = UUID.randomUUID();
+        CompoundTag tag = new CompoundTag();
+        tag.putUUID("id", id);
+        tag.putString("name", "OldBuggy");
+        tag.putInt("x", 592);
+        tag.putInt("y", 70);
+        tag.putInt("z", -195);
+        // Values produced by the first fix (raw distance passed to getPosition) were wrong.
+        tag.putDouble("trackX", 598.5);
+        tag.putDouble("trackY", 70.0);
+        tag.putDouble("trackZ", -156.0);
+        StationEntry loaded = StationEntry.load(tag);
+        assertNotNull(loaded);
+        assertEquals(592.5, loaded.trackX(), EPS);
+        assertEquals(70.5, loaded.trackY(), EPS);
+        assertEquals(-194.5, loaded.trackZ(), EPS);
+    }
+
+    @Test
     void copiedBlueprintKeepsItsOwnStationList() {
         UUID stationId = UUID.randomUUID();
         TrackPlanningBlueprintData original = TrackPlanningBlueprintData.createNew(null);
