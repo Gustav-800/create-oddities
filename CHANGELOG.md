@@ -134,6 +134,7 @@
 
 ### Changed
 
+- **轨道信息改为跟随节点/轨道段的浮动标签**：节点、直线段、弯道与当前预览的信息（原右侧面板的 info1/info2 两行）不再堆在右侧，改为在地图内以半透明浮动标签显示：选中节点时锚定在该节点旁，选中线段时锚定在段中点，选中弯道时锚定在弯道端点中点；直线预览与弯道预览（含长度/距离/半径/对齐轨道数量等）跟随鼠标指针显示；标签会避开屏幕边缘。右侧面板只保留高度输入、整体预估成本、计划状态与错误/消息。
 - Updated the mod icon and added an uncropped MC百科 cover.
 - Gradle is now the canonical build; `build.gradle` resolves Create/Ponder/Flywheel/Registrate and uses Aeronautics only as compile-only input.
 - Version is maintained in `gradle.properties`; the TOML version resolves from the jar manifest.

@@ -2564,6 +2564,11 @@ public final class TrackPlanningMapScreen extends Screen {
         TrackPlan.PlanCurve selCurve = selectedCurveId == null ? null : draft.plan.findCurve(selectedCurveId);
         String info1;
         String info2 = "";
+        // info1/info2 are shown as a floating label near the node/segment they
+        // describe (or near the cursor while previewing), not in this panel.
+        double infoAnchorX = mouseX;
+        double infoAnchorY = mouseY;
+        int infoMapSize = mapSize();
         CurvePreview activeCurvePreview = null;
         int[] activeAlignedCost = null;
         if (pendingStart != null) {
@@ -2619,6 +2624,10 @@ public final class TrackPlanningMapScreen extends Screen {
         } else if (selCurve != null) {
             TrackPlan.PlanNode cf = draft.plan.findNode(selCurve.from);
             TrackPlan.PlanNode ct = draft.plan.findNode(selCurve.to);
+            if (cf != null && ct != null) {
+                infoAnchorX = toScreenX((cf.x + ct.x) * 0.5, infoMapSize);
+                infoAnchorY = toScreenZ((cf.z + ct.z) * 0.5, infoMapSize);
+            }
             TrackCurveGeometry.Info ci = TrackCurveGeometry.analyze(selCurve, cf, ct);
             if (ci.valid()) {
                 info1 = tr("screen.create_oddities.track_planning_blueprint.curve.info1",
@@ -2631,9 +2640,17 @@ public final class TrackPlanningMapScreen extends Screen {
                         tr(TrackPlan.errorKey(ci.error())));
             }
         } else if (selNode != null) {
+            infoAnchorX = toScreenX(selNode.x, infoMapSize);
+            infoAnchorY = toScreenZ(selNode.z, infoMapSize);
             info1 = tr("screen.create_oddities.track_planning_blueprint.line.node",
                     (int) Math.floor(selNode.x), (int) Math.floor(selNode.z), selNode.y);
         } else if (selSegment != null) {
+            TrackPlan.PlanNode segFrom = draft.plan.findNode(selSegment.from);
+            TrackPlan.PlanNode segTo = draft.plan.findNode(selSegment.to);
+            if (segFrom != null && segTo != null) {
+                infoAnchorX = toScreenX((segFrom.x + segTo.x) * 0.5, infoMapSize);
+                infoAnchorY = toScreenZ((segFrom.z + segTo.z) * 0.5, infoMapSize);
+            }
             TrackPlan.SegmentGeometry geometry = draft.plan.analyze(selSegment);
             if (geometry.valid()) {
                 TrackPlan.PlanNode from = draft.plan.findNode(selSegment.from);
@@ -2655,11 +2672,7 @@ public final class TrackPlanningMapScreen extends Screen {
                     ? "screen.create_oddities.track_planning_blueprint.line.hint.curve"
                     : "screen.create_oddities.track_planning_blueprint.line.hint.select");
         }
-        graphics.drawString(font, font.plainSubstrByWidth(info1, PANEL_WIDTH), panelX, INFO1_Y, 0xFFBFD4E2, false);
-        if (!info2.isEmpty()) {
-            graphics.drawString(font, font.plainSubstrByWidth(info2, PANEL_WIDTH), panelX, INFO2_Y,
-                    0xFFBFD4E2, false);
-        }
+        drawTrackInfoOverlay(graphics, info1, info2, infoAnchorX, infoAnchorY);
 
         TrackPlan.CostEstimate baseCost = fullCostEstimate(draft.plan);
         TrackPlan.CostEstimate cost = baseCost;
@@ -2709,6 +2722,54 @@ public final class TrackPlanningMapScreen extends Screen {
         if (!message.isEmpty()) {
             graphics.drawString(font, font.plainSubstrByWidth(message, PANEL_WIDTH),
                     panelX, MSG_Y, messageColor, false);
+        }
+    }
+
+    /**
+     * Shows the current node / segment / curve / preview information as a small
+     * floating label next to the node or track segment it belongs to (or next
+     * to the cursor while previewing), instead of stacking it in the side panel.
+     * The label is clamped so it always stays on screen.
+     */
+    private void drawTrackInfoOverlay(GuiGraphics graphics, String line1, String line2,
+                                      double anchorX, double anchorY) {
+        boolean has1 = line1 != null && !line1.isEmpty();
+        boolean has2 = line2 != null && !line2.isEmpty();
+        if (!has1 && !has2) {
+            return;
+        }
+        int padX = 6;
+        int padY = 4;
+        int lineHeight = 10;
+        int maxTextWidth = Math.max(has1 ? font.width(line1) : 0, has2 ? font.width(line2) : 0);
+        int boxWidth = Math.min(maxTextWidth + padX * 2, width - 8);
+        int lines = (has1 ? 1 : 0) + (has2 ? 1 : 0);
+        int boxHeight = padY * 2 + lines * lineHeight;
+        int boxX = (int) Math.round(anchorX) + 12;
+        int boxY = (int) Math.round(anchorY) + 10;
+        if (boxX + boxWidth > width - 4) {
+            boxX = (int) Math.round(anchorX) - boxWidth - 12;
+        }
+        if (boxX < 4) {
+            boxX = 4;
+        }
+        if (boxY + boxHeight > height - 4) {
+            boxY = (int) Math.round(anchorY) - boxHeight - 12;
+        }
+        if (boxY < 4) {
+            boxY = 4;
+        }
+        graphics.fill(boxX - 1, boxY - 1, boxX + boxWidth + 1, boxY + boxHeight + 1, 0xE60B1016);
+        graphics.fill(boxX, boxY, boxX + boxWidth, boxY + boxHeight, 0xD80E1318);
+        int textX = boxX + padX;
+        int textY = boxY + padY;
+        int maxText = Math.max(16, boxWidth - padX * 2);
+        if (has1) {
+            graphics.drawString(font, font.plainSubstrByWidth(line1, maxText), textX, textY, 0xFFD4E4F0, false);
+            textY += lineHeight;
+        }
+        if (has2) {
+            graphics.drawString(font, font.plainSubstrByWidth(line2, maxText), textX, textY, 0xFFBFD4E2, false);
         }
     }
 
