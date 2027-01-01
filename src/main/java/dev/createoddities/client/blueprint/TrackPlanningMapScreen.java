@@ -2050,7 +2050,7 @@ public final class TrackPlanningMapScreen extends Screen {
         return formatNum(formatCoordValue(value));
     }
 
-    private static TrackPlan.CostEstimate fullCostEstimate(TrackPlan plan) {
+    private TrackPlan.CostEstimate fullCostEstimate(TrackPlan plan) {
         int curveBlocks = 0;
         int invalidCurves = 0;
         for (TrackPlan.PlanCurve curve : plan.curves) {
@@ -2063,7 +2063,40 @@ public final class TrackPlanningMapScreen extends Screen {
                 invalidCurves++;
             }
         }
-        return plan.costWithCurves(curveBlocks, invalidCurves);
+        // Straight plan blocks covered by existing world aligned tracks are not
+        // built again, so they are excluded from the cost estimate. Blocks are
+        // de-duplicated across segments exactly like TrackPlan.cost().
+        int normal = 0;
+        int longBlocks = 0;
+        int invalidSegments = 0;
+        Set<Long> counted = new HashSet<>();
+        for (TrackPlan.PlanSegment segment : plan.segments) {
+            TrackPlan.PlanNode from = plan.findNode(segment.from);
+            TrackPlan.SegmentGeometry geometry = plan.analyze(segment);
+            if (from == null || !geometry.valid()) {
+                invalidSegments++;
+                continue;
+            }
+            TrackPlan.Direction dir = TrackPlan.DIRECTIONS.get(geometry.directionIndex());
+            // Track-block centres: from + dir * k for k = 0..steps (steps + 1 blocks).
+            for (int k = 0; k <= geometry.steps(); k++) {
+                double cx = from.x + dir.stepX() * (double) k;
+                double cz = from.z + dir.stepZ() * (double) k;
+                long key = ((long) (int) Math.floor(cx) << 32) ^ ((int) Math.floor(cz) & 0xFFFFFFFFL);
+                if (!counted.add(key)) {
+                    continue;
+                }
+                if (worldStraightCovers(cx, cz, dir.stepX(), dir.stepZ())) {
+                    continue;
+                }
+                if (geometry.longTrack()) {
+                    longBlocks++;
+                } else {
+                    normal++;
+                }
+            }
+        }
+        return new TrackPlan.CostEstimate(normal + curveBlocks, longBlocks, invalidSegments + invalidCurves);
     }
 
     private void drawCurvePolyline(GuiGraphics graphics, int mapSize, TrackPlan.PlanCurve curve,
@@ -2075,8 +2108,59 @@ public final class TrackPlanningMapScreen extends Screen {
                     new Vec3(from.x, from.y, from.z), new Vec3(to.x, to.y, to.z));
             // Selection uses the same stroke width and geometry center (white
             // instead of a halo), so there is no offset outline.
-            drawWorldPolyline(graphics, mapSize, points, selected ? 0xFFFFFFFF : color, thickness);
+            if (selected) {
+                drawWorldPolyline(graphics, mapSize, points, 0xFFFFFFFF, thickness);
+            } else {
+                // The half-block stub inside each endpoint track block is aligned
+                // (straight) track, shown in the aligned colour; the Bezier part
+                // between them keeps the curve colour.
+                drawWorldPolylineAlignedStubs(graphics, mapSize, points, color, thickness, 0xFF66E08A);
+            }
         } catch (Throwable ignored) {
+        }
+    }
+
+    /** Draws a polyline whose first and last segment are aligned stubs (straight-track coloured). */
+    private void drawWorldPolylineAlignedStubs(GuiGraphics graphics, int mapSize, List<Vec3> points,
+                                               int curveColor, int thickness, int alignedColor) {
+        for (int i = 0; i + 1 < points.size(); i++) {
+            Vec3 a = points.get(i);
+            Vec3 b = points.get(i + 1);
+            int color = (i == 0 || i == points.size() - 2) ? alignedColor : curveColor;
+            drawClippedLine(graphics, toScreenX(a.x, mapSize), toScreenZ(a.z, mapSize),
+                    toScreenX(b.x, mapSize), toScreenZ(b.z, mapSize), mapSize, color, thickness);
+        }
+    }
+
+    /**
+     * Draws a planned straight run starting at a track-block centre and stepping
+     * by Create's raw lattice axis for {@code steps} blocks. Any part that lies
+     * on an existing world aligned straight track is removed from the planned
+     * line (the existing rail represents it and it is not counted in the cost);
+     * block granularity: a covered block centre removes its half on each side.
+     */
+    private void drawPlannedStraightExcludingWorld(GuiGraphics graphics, int mapSize,
+                                                   double fromX, double fromZ, int stepX, int stepZ,
+                                                   int steps, int color, int thickness) {
+        for (int k = 0; k < steps; k++) {
+            double ax = fromX + stepX * (double) k;
+            double az = fromZ + stepZ * (double) k;
+            double bx = ax + stepX;
+            double bz = az + stepZ;
+            boolean coveredA = worldStraightCovers(ax, az, stepX, stepZ);
+            boolean coveredB = worldStraightCovers(bx, bz, stepX, stepZ);
+            if (coveredA && coveredB) {
+                continue;
+            }
+            double t0 = coveredA ? 0.5 : 0.0;
+            double t1 = coveredB ? 0.5 : 1.0;
+            if (t1 <= t0) {
+                continue;
+            }
+            drawClippedLine(graphics,
+                    toScreenX(ax + (bx - ax) * t0, mapSize), toScreenZ(az + (bz - az) * t0, mapSize),
+                    toScreenX(ax + (bx - ax) * t1, mapSize), toScreenZ(az + (bz - az) * t1, mapSize),
+                    mapSize, color, thickness);
         }
     }
 
@@ -2187,7 +2271,7 @@ public final class TrackPlanningMapScreen extends Screen {
             graphics.fill(rx1, rz1, rx1 + 1, rz2, 0xFFB8CEDC);
             graphics.fill(rx2 - 1, rz1, rx2, rz2, 0xFFB8CEDC);
             // Existing Create tracks (only in surveyed range chunks), behind planned lines.
-            drawExistingRailOverlay(graphics, mapSize, mouseX, mouseY);
+            drawExistingRailOverlay(graphics, mapSize);
             // Station markers.
             for (StationEntry station : data.stations) {
                 StationEntry liveStation = liveStation(station);
@@ -2494,22 +2578,11 @@ public final class TrackPlanningMapScreen extends Screen {
         }
     }
 
-    /**
-     * Screen distance (in GUI pixels) within which an existing rail (drawn in
-     * grey) is considered covered by a planned or actively previewed line and
-     * is therefore not drawn. The planned lines themselves are drawn on top;
-     * skipping the grey pixels underneath prevents the two 2px strokes from
-     * showing a doubled/offset line where they overlap, while parts of the
-     * existing rail that are not covered keep their normal grey stroke.
-     */
-    private static final double PLAN_OVERLAP_TOLERANCE = 2.0;
-
-    private void drawExistingRailOverlay(GuiGraphics graphics, int mapSize, int mouseX, int mouseY) {
+    private void drawExistingRailOverlay(GuiGraphics graphics, int mapSize) {
         if (draft == null || draft.range() == null || railData.polylines().isEmpty()) {
             return;
         }
         TrackPlanRange range = draft.range();
-        List<double[]> planLines = planScreenCenterlines(mapSize, mouseX, mouseY);
         for (ClientRailMapData.Polyline line : railData.polylines()) {
             List<Vec3> points = line.points();
             for (int i = 0; i + 1 < points.size(); i++) {
@@ -2527,179 +2600,9 @@ public final class TrackPlanningMapScreen extends Screen {
                 double az = toScreenZ(a.z, mapSize);
                 double bx2 = toScreenX(b.x, mapSize);
                 double bz2 = toScreenZ(b.z, mapSize);
-                drawExistingRailLine(graphics, ax, az, bx2, bz2, mapSize, planLines);
+                drawClippedLine(graphics, ax, az, bx2, bz2, mapSize, 0xFFD0D8E0, 2);
             }
         }
-    }
-
-    /**
-     * Screen-space centre lines of everything that is planned or currently
-     * previewed: saved straight segments, saved curves (with their block-centre
-     * stubs), the straight-tool preview and the curve-tool preview (lead-in
-     * straights plus the Bezier itself). Existing grey rails are hidden within
-     * {@link #PLAN_OVERLAP_TOLERANCE} of these.
-     */
-    private List<double[]> planScreenCenterlines(int mapSize, int mouseX, int mouseY) {
-        List<double[]> lines = new ArrayList<>();
-        if (draft == null || draft.plan == null) {
-            return lines;
-        }
-        for (TrackPlan.PlanCurve curve : draft.plan.curves) {
-            TrackPlan.PlanNode a = draft.plan.findNode(curve.from);
-            TrackPlan.PlanNode b = draft.plan.findNode(curve.to);
-            if (a == null || b == null) {
-                continue;
-            }
-            try {
-                List<Vec3> points = TrackCurveGeometry.polyline(
-                        TrackCurveGeometry.connection(curve, a, b), new Vec3(a.x, a.y, a.z), new Vec3(b.x, b.y, b.z));
-                for (int i = 0; i + 1 < points.size(); i++) {
-                    Vec3 p = points.get(i);
-                    Vec3 q = points.get(i + 1);
-                    lines.add(new double[]{toScreenX(p.x, mapSize), toScreenZ(p.z, mapSize),
-                            toScreenX(q.x, mapSize), toScreenZ(q.z, mapSize)});
-                }
-            } catch (Throwable ignored) {
-            }
-        }
-        for (TrackPlan.PlanSegment segment : draft.plan.segments) {
-            TrackPlan.PlanNode a = draft.plan.findNode(segment.from);
-            TrackPlan.PlanNode b = draft.plan.findNode(segment.to);
-            if (a == null || b == null) {
-                continue;
-            }
-            lines.add(new double[]{toScreenX(a.x, mapSize), toScreenZ(a.z, mapSize),
-                    toScreenX(b.x, mapSize), toScreenZ(b.z, mapSize)});
-        }
-        // Active straight-tool preview.
-        if (pendingStart != null && insideMap(mouseX, mouseY)) {
-            Preview preview = computePreview(mouseX, mouseY);
-            if (preview != null) {
-                lines.add(new double[]{toScreenX(pendingStart.x, mapSize), toScreenZ(pendingStart.z, mapSize),
-                        toScreenX(preview.x(), mapSize), toScreenZ(preview.z(), mapSize)});
-            }
-        }
-        // Active curve-tool preview (lead-in straights + Bezier).
-        if (curveStart != null && insideMap(mouseX, mouseY)) {
-            CurveSnap snap = findCurveSnapAt(mouseX, mouseY);
-            CurvePreview preview = snap == null ? null : computeCurvePreview(curveStart, snap);
-            if (preview != null && preview.error() == null && preview.placement() != null) {
-                try {
-                    CreateCurvePlacement.Result placement = preview.placement();
-                    if (placement.end1Extent() > 0) {
-                        lines.add(new double[]{
-                                toScreenX(placement.pos1().getX() + 0.5, mapSize),
-                                toScreenZ(placement.pos1().getZ() + 0.5, mapSize),
-                                toScreenX(placement.target1().getX() + 0.5, mapSize),
-                                toScreenZ(placement.target1().getZ() + 0.5, mapSize)});
-                    }
-                    if (placement.end2Extent() > 0) {
-                        lines.add(new double[]{
-                                toScreenX(placement.pos2().getX() + 0.5, mapSize),
-                                toScreenZ(placement.pos2().getZ() + 0.5, mapSize),
-                                toScreenX(placement.target2().getX() + 0.5, mapSize),
-                                toScreenZ(placement.target2().getZ() + 0.5, mapSize)});
-                    }
-                    Vec3 c1 = new Vec3(placement.target1().getX() + 0.5,
-                            placement.target1().getY(), placement.target1().getZ() + 0.5);
-                    Vec3 c2 = new Vec3(placement.target2().getX() + 0.5,
-                            placement.target2().getY(), placement.target2().getZ() + 0.5);
-                    List<Vec3> points = TrackCurveGeometry.polyline(placement.curve(), c1, c2);
-                    for (int i = 0; i + 1 < points.size(); i++) {
-                        Vec3 p = points.get(i);
-                        Vec3 q = points.get(i + 1);
-                        lines.add(new double[]{toScreenX(p.x, mapSize), toScreenZ(p.z, mapSize),
-                                toScreenX(q.x, mapSize), toScreenZ(q.z, mapSize)});
-                    }
-                } catch (Throwable ignored) {
-                }
-            }
-        }
-        return lines;
-    }
-
-    /** Clipped 2px grey stroke that skips pixels covered by any planned/preview line. */
-    private static void drawExistingRailLine(GuiGraphics graphics, double x0, double y0,
-                                             double x1, double y1, int mapSize, List<double[]> planLines) {
-        double minX = MAP_X;
-        double minY = MAP_Y;
-        double maxX = MAP_X + mapSize;
-        double maxY = MAP_Y + mapSize;
-        double dx = x1 - x0;
-        double dy = y1 - y0;
-        double t0 = 0.0;
-        double t1 = 1.0;
-        double[] p = {-dx, dx, -dy, dy};
-        double[] q = {x0 - minX, maxX - x0, y0 - minY, maxY - y0};
-        for (int i = 0; i < 4; i++) {
-            if (Math.abs(p[i]) < 1.0E-9) {
-                if (q[i] < 0.0) {
-                    return;
-                }
-            } else {
-                double r = q[i] / p[i];
-                if (p[i] < 0.0) {
-                    t0 = Math.max(t0, r);
-                } else {
-                    t1 = Math.min(t1, r);
-                }
-            }
-        }
-        if (t0 > t1) {
-            return;
-        }
-        int sx0 = (int) Math.round(x0 + t0 * dx);
-        int sy0 = (int) Math.round(y0 + t0 * dy);
-        int sx1 = (int) Math.round(x0 + t1 * dx);
-        int sy1 = (int) Math.round(y0 + t1 * dy);
-        int steps = Math.max(Math.abs(sx1 - sx0), Math.abs(sy1 - sy0));
-        if (steps == 0) {
-            for (int ox = -1; ox <= 0; ox++) {
-                for (int oy = -1; oy <= 0; oy++) {
-                    drawExistingRailPixel(graphics, sx0 + ox, sy0 + oy, planLines);
-                }
-            }
-            return;
-        }
-        for (int i = 0; i <= steps; i++) {
-            double t = i / (double) steps;
-            int x = (int) Math.round(sx0 + (sx1 - sx0) * t);
-            int y = (int) Math.round(sy0 + (sy1 - sy0) * t);
-            for (int ox = -1; ox <= 0; ox++) {
-                for (int oy = -1; oy <= 0; oy++) {
-                    drawExistingRailPixel(graphics, x + ox, y + oy, planLines);
-                }
-            }
-        }
-    }
-
-    private static void drawExistingRailPixel(GuiGraphics graphics, int px, int py, List<double[]> planLines) {
-        if (isCoveredByPlanLine(px + 0.5, py + 0.5, planLines)) {
-            return;
-        }
-        graphics.fill(px, py, px + 1, py + 1, 0xFFD0D8E0);
-    }
-
-    private static boolean isCoveredByPlanLine(double px, double py, List<double[]> planLines) {
-        double toleranceSq = PLAN_OVERLAP_TOLERANCE * PLAN_OVERLAP_TOLERANCE;
-        for (double[] s : planLines) {
-            if (distanceSqPointSegment(px, py, s[0], s[1], s[2], s[3]) <= toleranceSq) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static double distanceSqPointSegment(double px, double py,
-                                                 double ax, double ay, double bx, double by) {
-        double dx = bx - ax;
-        double dy = by - ay;
-        double len2 = dx * dx + dy * dy;
-        double t = len2 < 1.0E-12 ? 0.0
-                : Mth.clamp(((px - ax) * dx + (py - ay) * dy) / len2, 0.0, 1.0);
-        double qx = ax + t * dx - px;
-        double qy = ay + t * dy - py;
-        return qx * qx + qy * qy;
     }
 
     private void drawPlanOverlay(GuiGraphics graphics, int mapSize, int mouseX, int mouseY) {
@@ -2733,12 +2636,18 @@ public final class TrackPlanningMapScreen extends Screen {
             }
             TrackPlan.SegmentGeometry geometry = draft.plan.analyze(segment);
             int color = geometry.valid() ? 0xFF66E08A : 0xFFFF4040;
-            double ax = toScreenX(a.x, mapSize);
-            double az = toScreenZ(a.z, mapSize);
-            double bx = toScreenX(b.x, mapSize);
-            double bz = toScreenZ(b.z, mapSize);
-            drawClippedLine(graphics, ax, az, bx, bz, mapSize,
-                    segment.id.equals(selectedSegmentId) ? 0xFFFFFFFF : color, 2);
+            int drawColor = segment.id.equals(selectedSegmentId) ? 0xFFFFFFFF : color;
+            if (geometry.valid()) {
+                TrackPlan.Direction dir = TrackPlan.DIRECTIONS.get(geometry.directionIndex());
+                drawPlannedStraightExcludingWorld(graphics, mapSize, a.x, a.z,
+                        dir.stepX(), dir.stepZ(), geometry.steps(), drawColor, 2);
+            } else {
+                double ax = toScreenX(a.x, mapSize);
+                double az = toScreenZ(a.z, mapSize);
+                double bx = toScreenX(b.x, mapSize);
+                double bz = toScreenZ(b.z, mapSize);
+                drawClippedLine(graphics, ax, az, bx, bz, mapSize, drawColor, 2);
+            }
         }
         // Straight track block centres are nodes implicitly (every block of an
         // aligned line is snappable), so no endpoint markers are drawn. Only
@@ -2806,30 +2715,27 @@ public final class TrackPlanningMapScreen extends Screen {
                         if (preview.error() == null && preview.placement() != null) {
                             CreateCurvePlacement.Result placement = preview.placement();
                             try {
-                                // Lead-in straight blocks added by Create's extents: green.
+                                // Lead-in straight blocks (Create's aligned extents): green,
+                                // with parts already present as existing world rails removed.
                                 if (placement.end1Extent() > 0) {
-                                    drawClippedLine(graphics,
-                                            toScreenX(placement.pos1().getX() + 0.5, mapSize),
-                                            toScreenZ(placement.pos1().getZ() + 0.5, mapSize),
-                                            toScreenX(placement.target1().getX() + 0.5, mapSize),
-                                            toScreenZ(placement.target1().getZ() + 0.5, mapSize),
-                                            mapSize, 0xFF66E08A, 2);
+                                    drawPlannedStraightExcludingWorld(graphics, mapSize,
+                                            placement.pos1().getX() + 0.5, placement.pos1().getZ() + 0.5,
+                                            (int) Math.round(placement.a1x()), (int) Math.round(placement.a1z()),
+                                            placement.end1Extent(), 0xFF66E08A, 2);
                                 }
                                 if (placement.end2Extent() > 0) {
-                                    drawClippedLine(graphics,
-                                            toScreenX(placement.pos2().getX() + 0.5, mapSize),
-                                            toScreenZ(placement.pos2().getZ() + 0.5, mapSize),
-                                            toScreenX(placement.target2().getX() + 0.5, mapSize),
-                                            toScreenZ(placement.target2().getZ() + 0.5, mapSize),
-                                            mapSize, 0xFF66E08A, 2);
+                                    drawPlannedStraightExcludingWorld(graphics, mapSize,
+                                            placement.pos2().getX() + 0.5, placement.pos2().getZ() + 0.5,
+                                            (int) Math.round(placement.a2x()), (int) Math.round(placement.a2z()),
+                                            placement.end2Extent(), 0xFF66E08A, 2);
                                 }
                                 Vec3 c1 = new Vec3(placement.target1().getX() + 0.5,
                                         placement.target1().getY(), placement.target1().getZ() + 0.5);
                                 Vec3 c2 = new Vec3(placement.target2().getX() + 0.5,
                                         placement.target2().getY(), placement.target2().getZ() + 0.5);
-                                drawWorldPolyline(graphics, mapSize,
+                                drawWorldPolylineAlignedStubs(graphics, mapSize,
                                         TrackCurveGeometry.polyline(placement.curve(), c1, c2),
-                                        0xFFFF9BCB, 2);
+                                        0xFFFF9BCB, 2, 0xFF66E08A);
                             } catch (Throwable ignored) {
                             }
                             graphics.fill(ex - 4, ez - 4, ex + 5, ez + 5, 0xCC000000);
