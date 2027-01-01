@@ -1,5 +1,6 @@
 package dev.createoddities.client.blueprint;
 
+import com.simibubi.create.CreateClient;
 import dev.createoddities.blueprint.BlueprintClientState;
 import dev.createoddities.blueprint.StationEntry;
 import dev.createoddities.blueprint.TrackPlan;
@@ -16,6 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayDeque;
@@ -40,28 +42,29 @@ public final class TrackPlanningMapScreen extends Screen {
     private static final int MAP_X = 8;
     private static final int MAP_Y = 28;
     private static final double MAX_SCALE = 16.0;
-    private static final int DIRECTION_TITLE_Y = 44;
-    private static final int DIRECTION_GRID_TOP = 54;
-    private static final int DIRECTION_ROW_STRIDE = 18;
-    private static final int SELECTED_DIR_Y = 128;
-    private static final int HEIGHT_ROW_Y = 138;
-    private static final int STEP_ROW_Y = 156;
-    private static final int INFO1_Y = 180;
-    private static final int INFO2_Y = 191;
-    private static final int COST_Y = 208;
-    private static final int STATE_Y = 219;
-    private static final int PLAN_ERR_Y = 232;
-    private static final int MSG_Y = 247;
+    // Compact plan-tab layout measured in GUI pixels. The vanilla GUI can be
+    // as short as ~278 units (5x scale on a 1392px window); everything must fit
+    // above the three fixed bottom buttons (height - 64).
+    private static final int HEIGHT_ROW_Y = 46;
+    private static final int STEP_ROW_Y = 66;
+    private static final int INFO1_Y = 88;
+    private static final int INFO2_Y = 99;
+    private static final int COST_Y = 112;
+    private static final int STATE_Y = 123;
+    private static final int PLAN_ERR_Y = 134;
+    private static final int MSG_Y = 148;
 
     private enum Tab { STATIONS, PLAN }
 
     private enum Tool { STRAIGHT, SELECT }
 
-    private record PendingStart(double x, double y, double z, UUID existingNodeId) {
+    private record PendingStart(double x, double y, double z) {
     }
 
-    private record Preview(double x, double y, double z, UUID existingNodeId,
-                           TrackPlan.SegmentGeometry geometry, String error) {
+    private record Preview(double x, double y, double z, TrackPlan.SegmentGeometry geometry, String error) {
+    }
+
+    private record SnapCandidate(double x, double y, double z) {
     }
 
     private final UUID openedWithId;
@@ -78,7 +81,6 @@ public final class TrackPlanningMapScreen extends Screen {
     // Plan tab widgets
     private Button toolStraightButton;
     private Button toolSelectButton;
-    private final Button[] directionButtons = new Button[TrackPlan.DIRECTIONS.size()];
     private EditBox heightBox;
     private Button heightMinus1Button;
     private Button heightMinus01Button;
@@ -125,7 +127,6 @@ public final class TrackPlanningMapScreen extends Screen {
     private boolean pendingSave;
     private final Deque<TrackPlan> undoStack = new ArrayDeque<>();
     private final Deque<TrackPlan> redoStack = new ArrayDeque<>();
-    private int selectedDirection;
     private UUID selectedNodeId;
     private UUID selectedSegmentId;
     private PendingStart pendingStart;
@@ -133,6 +134,12 @@ public final class TrackPlanningMapScreen extends Screen {
     private boolean dragUndoPushed;
     private String heightTargetKey = "";
     private long lastSeenResultTime;
+    private boolean straightDragging;
+    private double straightPressX;
+    private double straightPressY;
+    private ClientRailMapData railData = ClientRailMapData.empty();
+    private int railVersion = Integer.MIN_VALUE;
+    private Object railLevel;
     private String localMessageKey = "";
     private long localMessageUntil;
 
@@ -158,6 +165,7 @@ public final class TrackPlanningMapScreen extends Screen {
                         b -> {
                             tab = Tab.STATIONS;
                             pendingStart = null;
+                            straightDragging = false;
                             panning = false;
                             refreshHeightTarget(true);
                         })
@@ -166,6 +174,7 @@ public final class TrackPlanningMapScreen extends Screen {
                         "screen.create_oddities.track_planning_blueprint.tab.plan"),
                         b -> {
                             tab = Tab.PLAN;
+                            straightDragging = false;
                             panning = false;
                             refreshHeightTarget(true);
                         })
@@ -203,6 +212,7 @@ public final class TrackPlanningMapScreen extends Screen {
         toolStraightButton = Button.builder(Component.empty(), b -> {
                     tool = Tool.STRAIGHT;
                     pendingStart = null;
+                    straightDragging = false;
                     draggingNodeId = null;
                     refreshHeightTarget(true);
                 })
@@ -210,6 +220,7 @@ public final class TrackPlanningMapScreen extends Screen {
         toolSelectButton = Button.builder(Component.empty(), b -> {
                     tool = Tool.SELECT;
                     pendingStart = null;
+                    straightDragging = false;
                     draggingNodeId = null;
                     refreshHeightTarget(true);
                 })
@@ -222,18 +233,6 @@ public final class TrackPlanningMapScreen extends Screen {
         addRenderableWidget(toolSelectButton);
         addRenderableWidget(undoButton);
         addRenderableWidget(redoButton);
-
-        for (int i = 0; i < TrackPlan.DIRECTIONS.size(); i++) {
-            final int index = i;
-            int col = i % 4;
-            int row = i / 4;
-            directionButtons[i] = Button.builder(Component.literal(TrackPlan.DIRECTIONS.get(i).abbreviation()), b -> {
-                        selectedDirection = index;
-                        refreshHeightTarget(true);
-                    })
-                    .bounds(panelX + col * 48, DIRECTION_GRID_TOP + row * DIRECTION_ROW_STRIDE, 44, 16).build();
-            addRenderableWidget(directionButtons[i]);
-        }
 
         heightBox = new EditBox(font, panelX + 60, HEIGHT_ROW_Y, 56, 16,
                 Component.translatable("screen.create_oddities.track_planning_blueprint.height.label"));
@@ -255,7 +254,7 @@ public final class TrackPlanningMapScreen extends Screen {
         addRenderableWidget(heightPlus01Button);
         addRenderableWidget(heightPlus1Button);
 
-        int actionY = Math.max(INFO1_Y, height - 68 - 20);
+        int actionY = height - 88;
         deleteButton = Button.builder(Component.empty(), b -> deleteSelected())
                 .bounds(panelX, actionY, 92, 16).build();
         saveButton = Button.builder(Component.empty(), b -> savePlan())
@@ -287,6 +286,13 @@ public final class TrackPlanningMapScreen extends Screen {
         TrackPlanningBlueprintData data = visibleData();
         if (data != null) {
             syncDraftFromServer(data);
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        int version = CreateClient.RAILWAYS == null ? -1 : CreateClient.RAILWAYS.version;
+        if (minecraft.level != railLevel || version != railVersion) {
+            railLevel = minecraft.level;
+            railVersion = version;
+            railData = ClientRailMapData.capture(minecraft.level);
         }
         long resultTime = BlueprintClientState.lastPlanMessageTime();
         if (resultTime > lastSeenResultTime) {
@@ -346,6 +352,7 @@ public final class TrackPlanningMapScreen extends Screen {
             selectedNodeId = null;
             selectedSegmentId = null;
             pendingStart = null;
+            straightDragging = false;
             heightTargetKey = "";
             return;
         }
@@ -362,6 +369,7 @@ public final class TrackPlanningMapScreen extends Screen {
             selectedNodeId = null;
             selectedSegmentId = null;
             pendingStart = null;
+            straightDragging = false;
             draggingNodeId = null;
             heightTargetKey = "";
             if (wasDirty && !ownSave) {
@@ -633,7 +641,7 @@ public final class TrackPlanningMapScreen extends Screen {
             return;
         }
         if (pendingStart != null) {
-            pendingStart = new PendingStart(pendingStart.x, value, pendingStart.z, pendingStart.existingNodeId);
+            pendingStart = new PendingStart(pendingStart.x, value, pendingStart.z);
             refreshHeightTarget(true);
             return;
         }
@@ -887,16 +895,78 @@ public final class TrackPlanningMapScreen extends Screen {
         return best;
     }
 
+    private SnapCandidate findSnapNear(double targetScreenX, double targetScreenZ, double radiusPx,
+                                       java.util.function.Predicate<SnapCandidate> filter) {
+        if (draft == null || draft.range() == null) {
+            return null;
+        }
+        int mapSize = mapSize();
+        double bestDistance = radiusPx * radiusPx;
+        SnapCandidate best = null;
+        // Every block centre of a planned straight segment is a usable snap node.
+        for (TrackPlan.PlanSegment segment : draft.plan.segments) {
+            TrackPlan.PlanNode from = draft.plan.findNode(segment.from);
+            TrackPlan.SegmentGeometry geometry = draft.plan.analyze(segment);
+            if (from == null || !geometry.valid()) {
+                continue;
+            }
+            TrackPlan.Direction direction = TrackPlan.DIRECTIONS.get(geometry.directionIndex());
+            for (int i = 0; i <= geometry.steps(); i++) {
+                double x = from.x + direction.stepX() * i;
+                double z = from.z + direction.stepZ() * i;
+                if (!blockInDraftRange((int) Math.floor(x), (int) Math.floor(z))) {
+                    continue;
+                }
+                double sx = toScreenX(x, mapSize);
+                double sz = toScreenZ(z, mapSize);
+                double dx = sx - targetScreenX;
+                double dz = sz - targetScreenZ;
+                double distance = dx * dx + dz * dz;
+                if (distance > bestDistance) {
+                    continue;
+                }
+                SnapCandidate candidate = new SnapCandidate(x, from.y, z);
+                if (!filter.test(candidate)) {
+                    continue;
+                }
+                if (distance <= bestDistance) {
+                    bestDistance = distance;
+                    best = candidate;
+                }
+            }
+        }
+        // Every node of the world's existing aligned tracks is snappable too.
+        for (ClientRailMapData.SnapPoint point : railData.snapPoints()) {
+            if (!blockInDraftRange((int) Math.floor(point.x()), (int) Math.floor(point.z()))) {
+                continue;
+            }
+            double sx = toScreenX(point.x(), mapSize);
+            double sz = toScreenZ(point.z(), mapSize);
+            double dx = sx - targetScreenX;
+            double dz = sz - targetScreenZ;
+            double distance = dx * dx + dz * dz;
+            if (distance > bestDistance) {
+                continue;
+            }
+            SnapCandidate candidate = new SnapCandidate(point.x(), point.y(), point.z());
+            if (!filter.test(candidate)) {
+                continue;
+            }
+            if (distance <= bestDistance) {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+        return best;
+    }
+
     private PendingStart snapStartAt(double mouseX, double mouseY) {
         if (draft == null) {
             return null;
         }
-        UUID existingId = findNodeAt(mouseX, mouseY);
-        if (existingId != null) {
-            TrackPlan.PlanNode node = draft.plan.findNode(existingId);
-            if (node != null) {
-                return new PendingStart(node.x, node.y, node.z, node.id);
-            }
+        SnapCandidate snapped = findSnapNear(mouseX, mouseY, 8.0, candidate -> true);
+        if (snapped != null) {
+            return new PendingStart(snapped.x(), snapped.y(), snapped.z());
         }
         int mapSize = mapSize();
         double wx = worldXAt(mouseX, mapSize);
@@ -914,9 +984,15 @@ public final class TrackPlanningMapScreen extends Screen {
             localMessage(TrackPlan.errorKey("unsurveyed"));
             return null;
         }
-        return new PendingStart(cx, y, cz, null);
+        return new PendingStart(cx, y, cz);
     }
 
+    /**
+     * Straight-tool preview. The 16-way direction is chosen automatically from
+     * the start->mouse vector (the nearest of the 16 horizontal directions),
+     * then the length snaps to whole direction steps so the endpoint stays on
+     * the block-centre grid.
+     */
     private Preview computePreview(double mouseX, double mouseY) {
         if (draft == null || pendingStart == null) {
             return null;
@@ -924,42 +1000,54 @@ public final class TrackPlanningMapScreen extends Screen {
         int mapSize = mapSize();
         double rawX = worldXAt(mouseX, mapSize);
         double rawZ = worldZAt(mouseY, mapSize);
-        TrackPlan.Direction dir = TrackPlan.DIRECTIONS.get(selectedDirection);
         double dx = rawX - pendingStart.x;
         double dz = rawZ - pendingStart.z;
-        double denom = dir.stepX() * dir.stepX() + dir.stepZ() * dir.stepZ();
-        int steps = (int) Math.round((dx * dir.stepX() + dz * dir.stepZ()) / denom);
+        double horizontalLength = Math.hypot(dx, dz);
+        if (horizontalLength < 1.0E-9) {
+            TrackPlan.SegmentGeometry zero = TrackPlan.analyzePoints(
+                    pendingStart.x, pendingStart.y, pendingStart.z,
+                    pendingStart.x, pendingStart.y, pendingStart.z);
+            return new Preview(pendingStart.x, pendingStart.y, pendingStart.z, zero, zero.error());
+        }
+        int directionIndex = 0;
+        double bestDot = -Double.MAX_VALUE;
+        for (int i = 0; i < TrackPlan.DIRECTIONS.size(); i++) {
+            TrackPlan.Direction candidate = TrackPlan.DIRECTIONS.get(i);
+            double dot = (dx * candidate.stepX() + dz * candidate.stepZ())
+                    / (horizontalLength * candidate.stepLength());
+            if (dot > bestDot) {
+                bestDot = dot;
+                directionIndex = i;
+            }
+        }
+        TrackPlan.Direction direction = TrackPlan.DIRECTIONS.get(directionIndex);
+        double stepSquared = direction.stepX() * direction.stepX()
+                + direction.stepZ() * direction.stepZ();
+        double projection = (dx * direction.stepX() + dz * direction.stepZ()) / stepSquared;
+        int steps = (int) Math.round(projection);
         if (steps < 0) {
             steps = 0;
         }
-        double ex = pendingStart.x + dir.stepX() * steps;
-        double ez = pendingStart.z + dir.stepZ() * steps;
+        double ex = pendingStart.x + direction.stepX() * steps;
+        double ez = pendingStart.z + direction.stepZ() * steps;
         double ey = pendingStart.y;
-        UUID existingEndId = null;
+        // If an existing/planned aligned track node lies near the snapped end and
+        // is on the same 16-way line at the same height, snap to that exact node.
         if (steps >= 1) {
             double endScreenX = toScreenX(ex, mapSize);
             double endScreenZ = toScreenZ(ez, mapSize);
-            double bestDistance = 49.0; // 7 px snapping radius
-            TrackPlan.PlanNode best = null;
-            for (TrackPlan.PlanNode node : draft.plan.nodes) {
-                if (node.id.equals(pendingStart.existingNodeId)) {
-                    continue;
-                }
-                double sx = toScreenX(node.x, mapSize);
-                double sz = toScreenZ(node.z, mapSize);
-                double ddx = sx - endScreenX;
-                double ddz = sz - endScreenZ;
-                double distance = ddx * ddx + ddz * ddz;
-                if (distance <= bestDistance) {
-                    bestDistance = distance;
-                    best = node;
-                }
-            }
-            if (best != null) {
-                ex = best.x;
-                ez = best.z;
-                ey = best.y;
-                existingEndId = best.id;
+            final int wantedDirection = directionIndex;
+            final PendingStart start = pendingStart;
+            SnapCandidate snappedEnd = findSnapNear(endScreenX, endScreenZ, 7.0, candidate -> {
+                TrackPlan.SegmentGeometry test = TrackPlan.analyzePoints(
+                        start.x, start.y, start.z, candidate.x(), candidate.y(), candidate.z());
+                return test.valid() && test.directionIndex() == wantedDirection && test.steps() >= 1
+                        && Math.abs(candidate.y() - start.y) < 1.0E-6;
+            });
+            if (snappedEnd != null) {
+                ex = snappedEnd.x();
+                ey = snappedEnd.y();
+                ez = snappedEnd.z();
             }
         }
         TrackPlan.SegmentGeometry geometry = TrackPlan.analyzePoints(
@@ -968,16 +1056,7 @@ public final class TrackPlanningMapScreen extends Screen {
         if (error == null) {
             error = validateNewSegment(pendingStart.x, pendingStart.y, pendingStart.z, ex, ey, ez, geometry);
         }
-        if (error == null) {
-            UUID otherId = existingEndId;
-            UUID fromId = pendingStart.existingNodeId;
-            if (fromId != null && otherId != null && fromId.equals(otherId)) {
-                error = "zero_length";
-            } else if (fromId != null && otherId != null && draft.plan.hasDuplicateSegment(fromId, otherId)) {
-                error = "duplicate";
-            }
-        }
-        return new Preview(ex, ey, ez, existingEndId, geometry, error);
+        return new Preview(ex, ey, ez, geometry, error);
     }
 
     private String validateNewSegment(double ax, double ay, double az, double bx, double by, double bz,
@@ -998,6 +1077,73 @@ public final class TrackPlanningMapScreen extends Screen {
         return null;
     }
 
+    private UUID findPlanNodeIdAt(double x, double y, double z) {
+        if (draft == null) {
+            return null;
+        }
+        for (TrackPlan.PlanNode node : draft.plan.nodes) {
+            if (Math.abs(node.x - x) < 1.0E-6 && Math.abs(node.z - z) < 1.0E-6
+                    && Math.abs(node.y - y) < 1.0E-6) {
+                return node.id;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the existing plan node at this block centre, or creates one.
+     * If the point is an interior block node of an existing planned straight
+     * segment, that segment is split at the new node so the new connection
+     * attaches to a real shared node without changing the track geometry.
+     */
+    private TrackPlan.PlanNode resolveOrCreatePlanNode(double x, double y, double z) {
+        if (draft == null) {
+            return null;
+        }
+        for (TrackPlan.PlanNode node : draft.plan.nodes) {
+            if (Math.abs(node.x - x) < 1.0E-6 && Math.abs(node.z - z) < 1.0E-6
+                    && Math.abs(node.y - y) < 1.0E-6) {
+                return node;
+            }
+        }
+        for (int index = 0; index < draft.plan.segments.size(); index++) {
+            TrackPlan.PlanSegment segment = draft.plan.segments.get(index);
+            TrackPlan.PlanNode from = draft.plan.findNode(segment.from);
+            TrackPlan.PlanNode to = draft.plan.findNode(segment.to);
+            TrackPlan.SegmentGeometry geometry = draft.plan.analyze(segment);
+            if (from == null || to == null || !geometry.valid()) {
+                continue;
+            }
+            if (Math.abs(y - from.y) > 1.0E-6) {
+                continue;
+            }
+            TrackPlan.Direction direction = TrackPlan.DIRECTIONS.get(geometry.directionIndex());
+            double t;
+            if (direction.stepX() != 0) {
+                t = (x - from.x) / direction.stepX();
+            } else {
+                if (Math.abs(x - from.x) > 1.0E-6) {
+                    continue;
+                }
+                t = (z - from.z) / direction.stepZ();
+            }
+            double rounded = Math.rint(t);
+            if (rounded <= 0.0 || rounded >= geometry.steps() || Math.abs(t - rounded) > 1.0E-6) {
+                continue;
+            }
+            if (Math.abs(x - (from.x + direction.stepX() * rounded)) > 1.0E-6
+                    || Math.abs(z - (from.z + direction.stepZ() * rounded)) > 1.0E-6) {
+                continue;
+            }
+            draft.plan.segments.remove(index);
+            TrackPlan.PlanNode middle = draft.plan.addNode(x, y, z);
+            draft.plan.connect(from.id, middle.id);
+            draft.plan.connect(middle.id, to.id);
+            return middle;
+        }
+        return draft.plan.addNode(x, y, z);
+    }
+
     private void commitStraightClick(double mouseX, double mouseY) {
         if (draft == null || pendingStart == null) {
             return;
@@ -1014,19 +1160,40 @@ public final class TrackPlanningMapScreen extends Screen {
             localMessage(TrackPlan.errorKey("zero_length"));
             return;
         }
-        pushUndo();
-        TrackPlan.PlanNode from = pendingStart.existingNodeId == null
-                ? null : draft.plan.findNode(pendingStart.existingNodeId);
-        if (from == null) {
-            from = draft.plan.addNode(pendingStart.x, pendingStart.y, pendingStart.z);
+        UUID existingFrom = findPlanNodeIdAt(pendingStart.x, pendingStart.y, pendingStart.z);
+        UUID existingTo = findPlanNodeIdAt(preview.x(), preview.y(), preview.z());
+        if (existingFrom != null && existingTo != null) {
+            if (existingFrom.equals(existingTo)) {
+                localMessage(TrackPlan.errorKey("zero_length"));
+                return;
+            }
+            if (draft.plan.hasDuplicateSegment(existingFrom, existingTo)) {
+                localMessage(TrackPlan.errorKey("duplicate"));
+                return;
+            }
         }
-        TrackPlan.PlanNode to = preview.existingNodeId() == null
-                ? null : draft.plan.findNode(preview.existingNodeId());
-        if (to == null) {
-            to = draft.plan.addNode(preview.x(), preview.y(), preview.z());
+        pushUndo();
+        TrackPlan.PlanNode from = resolveOrCreatePlanNode(pendingStart.x, pendingStart.y, pendingStart.z);
+        TrackPlan.PlanNode to = resolveOrCreatePlanNode(preview.x(), preview.y(), preview.z());
+        if (from == null || to == null || from.id.equals(to.id)) {
+            if (!undoStack.isEmpty()) {
+                draft.plan.replaceWith(undoStack.pop());
+            }
+            localMessage(TrackPlan.errorKey("zero_length"));
+            refreshHeightTarget(true);
+            return;
+        }
+        if (draft.plan.hasDuplicateSegment(from.id, to.id)) {
+            if (!undoStack.isEmpty()) {
+                draft.plan.replaceWith(undoStack.pop());
+            }
+            localMessage(TrackPlan.errorKey("duplicate"));
+            refreshHeightTarget(true);
+            return;
         }
         TrackPlan.PlanSegment segment = draft.plan.connect(from.id, to.id);
         pendingStart = null;
+        straightDragging = false;
         selectedSegmentId = segment.id;
         selectedNodeId = null;
         markDirty();
@@ -1036,6 +1203,7 @@ public final class TrackPlanningMapScreen extends Screen {
     private void cancelPendingOrSelection() {
         if (pendingStart != null) {
             pendingStart = null;
+            straightDragging = false;
             refreshHeightTarget(true);
             return;
         }
@@ -1096,13 +1264,6 @@ public final class TrackPlanningMapScreen extends Screen {
         heightApplyButton.setMessage(Component.translatable(
                 "screen.create_oddities.track_planning_blueprint.height.apply"));
 
-        for (int i = 0; i < directionButtons.length; i++) {
-            Button button = directionButtons[i];
-            button.visible = planVisible;
-            button.active = planVisible;
-            String label = TrackPlan.DIRECTIONS.get(i).abbreviation();
-            button.setMessage(Component.literal((i == selectedDirection ? "● " : "") + label));
-        }
         setPlanWidgetVisible(toolStraightButton, planVisible);
         setPlanWidgetVisible(toolSelectButton, planVisible);
         setPlanWidgetVisible(undoButton, planVisible);
@@ -1232,6 +1393,8 @@ public final class TrackPlanningMapScreen extends Screen {
             graphics.fill(rx1, rz2 - 1, rx2, rz2, 0xFFB8CEDC);
             graphics.fill(rx1, rz1, rx1 + 1, rz2, 0xFFB8CEDC);
             graphics.fill(rx2 - 1, rz1, rx2, rz2, 0xFFB8CEDC);
+            // Existing Create tracks (only in surveyed range chunks), behind planned lines.
+            drawExistingRailOverlay(graphics, mapSize);
             // Station markers.
             for (StationEntry station : data.stations) {
                 double wx = station.pos().getX() + 0.5;
@@ -1395,38 +1558,35 @@ public final class TrackPlanningMapScreen extends Screen {
             return;
         }
         boolean hasStations = !draft.stations.isEmpty() && draft.range() != null;
-        graphics.drawString(font, tr("screen.create_oddities.track_planning_blueprint.direction.title"),
-                panelX, DIRECTION_TITLE_Y, 0xFFBFD4E2, false);
+        graphics.drawString(font, tr("screen.create_oddities.track_planning_blueprint.height.label"),
+                panelX, HEIGHT_ROW_Y + 4, 0xFFBFD4E2, false);
         if (!hasStations) {
             graphics.drawString(font, tr("screen.create_oddities.track_planning_blueprint.no_stations"),
                     panelX, INFO1_Y, 0xFFB8C4CC, false);
             return;
         }
-        TrackPlan.Direction dir = TrackPlan.DIRECTIONS.get(selectedDirection);
-        String dirType = tr(dir.longTrack() ? "screen.create_oddities.track_planning_blueprint.type.long"
-                : "screen.create_oddities.track_planning_blueprint.type.ordinary");
-        graphics.drawString(font, tr("screen.create_oddities.track_planning_blueprint.direction.selected",
-                dir.abbreviation(), dirType), panelX, SELECTED_DIR_Y, 0xFFE6EDF3, false);
-        graphics.drawString(font, tr("screen.create_oddities.track_planning_blueprint.height.label"),
-                panelX, HEIGHT_ROW_Y + 4, 0xFFBFD4E2, false);
-
         TrackPlan.PlanNode selNode = selectedNode();
         TrackPlan.PlanSegment selSegment = selectedSegmentId == null ? null : draft.plan.findSegment(selectedSegmentId);
-        Preview preview = null;
         String info1;
         String info2 = "";
         if (pendingStart != null) {
             info1 = tr("screen.create_oddities.track_planning_blueprint.line.pending",
                     (int) Math.floor(pendingStart.x), (int) Math.floor(pendingStart.z), pendingStart.y);
             if (insideMap(mouseX, mouseY)) {
-                preview = computePreview(mouseX, mouseY);
+                Preview preview = computePreview(mouseX, mouseY);
                 if (preview != null) {
                     if (preview.error() != null) {
                         info2 = tr("screen.create_oddities.track_planning_blueprint.line.preview_invalid",
                                 tr(TrackPlan.errorKey(preview.error())));
                     } else {
+                        TrackPlan.Direction pdir = TrackPlan.DIRECTIONS.get(
+                                preview.geometry().directionIndex());
+                        String ptype = tr(pdir.longTrack()
+                                ? "screen.create_oddities.track_planning_blueprint.type.long"
+                                : "screen.create_oddities.track_planning_blueprint.type.ordinary");
                         info2 = tr("screen.create_oddities.track_planning_blueprint.line.preview",
-                                preview.geometry().length(), preview.geometry().steps());
+                                pdir.abbreviation(), ptype, preview.geometry().length(),
+                                preview.geometry().steps());
                     }
                 }
             }
@@ -1437,9 +1597,13 @@ public final class TrackPlanningMapScreen extends Screen {
             TrackPlan.SegmentGeometry geometry = draft.plan.analyze(selSegment);
             if (geometry.valid()) {
                 TrackPlan.PlanNode from = draft.plan.findNode(selSegment.from);
+                TrackPlan.Direction dir = TrackPlan.DIRECTIONS.get(geometry.directionIndex());
+                String type = tr(dir.longTrack()
+                        ? "screen.create_oddities.track_planning_blueprint.type.long"
+                        : "screen.create_oddities.track_planning_blueprint.type.ordinary");
                 info1 = tr("screen.create_oddities.track_planning_blueprint.line.segment",
-                        TrackPlan.DIRECTIONS.get(geometry.directionIndex()).abbreviation(),
-                        geometry.steps(), geometry.length(), from == null ? 0.0 : from.y);
+                        dir.abbreviation(), type, geometry.steps(), geometry.length(),
+                        from == null ? 0.0 : from.y);
             } else {
                 info1 = tr("screen.create_oddities.track_planning_blueprint.line.segment_invalid",
                         tr(TrackPlan.errorKey(geometry.error())));
@@ -1496,6 +1660,33 @@ public final class TrackPlanningMapScreen extends Screen {
         }
     }
 
+    private void drawExistingRailOverlay(GuiGraphics graphics, int mapSize) {
+        if (draft == null || draft.range() == null || railData.polylines().isEmpty()) {
+            return;
+        }
+        TrackPlanRange range = draft.range();
+        for (ClientRailMapData.Polyline line : railData.polylines()) {
+            List<Vec3> points = line.points();
+            for (int i = 0; i + 1 < points.size(); i++) {
+                Vec3 a = points.get(i);
+                Vec3 b = points.get(i + 1);
+                double midX = (a.x + b.x) * 0.5;
+                double midZ = (a.z + b.z) * 0.5;
+                int bx = (int) Math.floor(midX);
+                int bz = (int) Math.floor(midZ);
+                if (!range.contains(midX, midZ)
+                        || !draft.terrain.containsKey(ChunkPos.asLong(bx >> 4, bz >> 4))) {
+                    continue;
+                }
+                double ax = toScreenX(a.x, mapSize);
+                double az = toScreenZ(a.z, mapSize);
+                double bx2 = toScreenX(b.x, mapSize);
+                double bz2 = toScreenZ(b.z, mapSize);
+                drawClippedLine(graphics, ax, az, bx2, bz2, mapSize, 0xFFD0D8E0, 1);
+            }
+        }
+    }
+
     private void drawPlanOverlay(GuiGraphics graphics, int mapSize, int mouseX, int mouseY) {
         if (draft == null || draft.stations.isEmpty() || draft.range() == null) {
             return;
@@ -1522,21 +1713,18 @@ public final class TrackPlanningMapScreen extends Screen {
             }
             drawClippedLine(graphics, ax, az, bx, bz, mapSize, color, 2);
         }
-        // Nodes
-        for (TrackPlan.PlanNode node : draft.plan.nodes) {
-            if (!range.contains(node.x, node.z)) {
-                continue;
+        // Straight track block centres are nodes implicitly (every block of an
+        // aligned line is snappable), so no endpoint markers are drawn. Only
+        // the explicitly selected node gets a temporary highlight.
+        TrackPlan.PlanNode selectedNode = selectedNodeId == null ? null : draft.plan.findNode(selectedNodeId);
+        if (selectedNode != null && range.contains(selectedNode.x, selectedNode.z)) {
+            int sx = (int) Math.round(toScreenX(selectedNode.x, mapSize));
+            int sz = (int) Math.round(toScreenZ(selectedNode.z, mapSize));
+            if (sx >= MAP_X - 4 && sx <= MAP_X + mapSize + 4
+                    && sz >= MAP_Y - 4 && sz <= MAP_Y + mapSize + 4) {
+                graphics.fill(sx - 5, sz - 5, sx + 5, sz + 5, 0xCC000000);
+                graphics.fill(sx - 4, sz - 4, sx + 4, sz + 4, 0xFFFFFF66);
             }
-            int sx = (int) Math.round(toScreenX(node.x, mapSize));
-            int sz = (int) Math.round(toScreenZ(node.z, mapSize));
-            if (sx < MAP_X - 4 || sx > MAP_X + mapSize + 4 || sz < MAP_Y - 4 || sz > MAP_Y + mapSize + 4) {
-                continue;
-            }
-            boolean selected = node.id.equals(selectedNodeId);
-            int color = selected ? 0xFFFFFF66 : 0xFFFFF2B0;
-            int r = selected ? 4 : 3;
-            graphics.fill(sx - r - 1, sz - r - 1, sx + r + 1, sz + r + 1, 0xCC000000);
-            graphics.fill(sx - r, sz - r, sx + r, sz + r, color);
         }
         // Pending start marker
         if (pendingStart != null) {
@@ -1685,11 +1873,16 @@ public final class TrackPlanningMapScreen extends Screen {
                     panStartY = mouseY;
                     return true;
                 }
-                // Straight tool
+                // Straight tool: press+drag auto-snaps to the nearest of 16
+                // directions; a plain click leaves the start pending for a
+                // second click (click-click mode also works).
                 if (pendingStart == null) {
                     PendingStart start = snapStartAt(mouseX, mouseY);
                     if (start != null) {
                         pendingStart = start;
+                        straightDragging = true;
+                        straightPressX = mouseX;
+                        straightPressY = mouseY;
                         selectedNodeId = null;
                         selectedSegmentId = null;
                         refreshHeightTarget(true);
@@ -1714,6 +1907,9 @@ public final class TrackPlanningMapScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (straightDragging && pendingStart != null) {
+            return true;
+        }
         if (draggingNodeId != null && draft != null) {
             int mapSize = mapSize();
             double wx = worldXAt(mouseX, mapSize);
@@ -1750,6 +1946,14 @@ public final class TrackPlanningMapScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (straightDragging) {
+            straightDragging = false;
+            if (pendingStart != null
+                    && (Math.abs(mouseX - straightPressX) > 3.0 || Math.abs(mouseY - straightPressY) > 3.0)) {
+                commitStraightClick(mouseX, mouseY);
+            }
+            return true;
+        }
         if (draggingNodeId != null) {
             draggingNodeId = null;
             dragUndoPushed = false;
