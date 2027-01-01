@@ -585,6 +585,31 @@ public final class BlueprintServer {
                 }
             }
         }
+        double maxCurveDistance = TrackCurveGeometry.maxPlacementLength();
+        for (TrackPlan.PlanCurve curve : plan.curves) {
+            TrackPlan.PlanNode from = plan.findNode(curve.from);
+            TrackPlan.PlanNode to = plan.findNode(curve.to);
+            TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(curve, from, to);
+            if (!info.valid()) {
+                return TrackPlan.errorKey(info.error());
+            }
+            double distance = Math.hypot(to.x - from.x, to.z - from.z);
+            if (distance > maxCurveDistance + 1.0E-6) {
+                return TrackPlan.errorKey("too_far");
+            }
+            try {
+                for (Vec3 point : TrackCurveGeometry.sample(
+                        TrackCurveGeometry.connection(curve, from, to), 800)) {
+                    int bx = (int) Math.floor(point.x);
+                    int bz = (int) Math.floor(point.z);
+                    if (!range.contains(point.x, point.z) || !isSurveyed(data, bx, bz)) {
+                        return TrackPlan.errorKey("unsurveyed");
+                    }
+                }
+            } catch (Throwable throwable) {
+                return TrackPlan.errorKey("curve_invalid");
+            }
+        }
         return null;
     }
 

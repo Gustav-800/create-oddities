@@ -24,6 +24,7 @@ import java.util.UUID;
 public final class TrackPlan {
     public static final int MAX_NODES = 1024;
     public static final int MAX_SEGMENTS = 2048;
+    public static final int MAX_CURVES = 1024;
     public static final String ERROR_PREFIX = "screen.create_oddities.track_planning_blueprint.err.";
 
     /**
@@ -86,6 +87,31 @@ public final class TrackPlan {
     }
 
     /**
+     * Horizontal Bezier curve between two straight-track nodes. The axes are
+     * unit tangent vectors pointing from each endpoint into the curve:
+     * {@code (a1x,a1z)} at {@code from}, {@code (a2x,a2z)} at {@code to}.
+     */
+    public static final class PlanCurve {
+        public final UUID id;
+        public final UUID from;
+        public final UUID to;
+        public double a1x;
+        public double a1z;
+        public double a2x;
+        public double a2z;
+
+        public PlanCurve(UUID id, UUID from, UUID to, double a1x, double a1z, double a2x, double a2z) {
+            this.id = id;
+            this.from = from;
+            this.to = to;
+            this.a1x = a1x;
+            this.a1z = a1z;
+            this.a2x = a2x;
+            this.a2z = a2z;
+        }
+    }
+
+    /**
      * Result of checking one segment against the 16-direction horizontal grid.
      * {@code error} is a short token (translated through {@link #errorKey}), or
      * null when valid.
@@ -105,6 +131,7 @@ public final class TrackPlan {
 
     public final List<PlanNode> nodes = new ArrayList<>();
     public final List<PlanSegment> segments = new ArrayList<>();
+    public final List<PlanCurve> curves = new ArrayList<>();
 
     public PlanNode findNode(UUID id) {
         if (id == null) {
@@ -146,6 +173,28 @@ public final class TrackPlan {
         return segments.removeIf(segment -> segment.id.equals(id));
     }
 
+    public PlanCurve addCurve(UUID from, UUID to, double a1x, double a1z, double a2x, double a2z) {
+        PlanCurve curve = new PlanCurve(UUID.randomUUID(), from, to, a1x, a1z, a2x, a2z);
+        curves.add(curve);
+        return curve;
+    }
+
+    public PlanCurve findCurve(UUID id) {
+        if (id == null) {
+            return null;
+        }
+        for (PlanCurve curve : curves) {
+            if (id.equals(curve.id)) {
+                return curve;
+            }
+        }
+        return null;
+    }
+
+    public boolean removeCurve(UUID id) {
+        return id != null && curves.removeIf(curve -> id.equals(curve.id));
+    }
+
     /** Removes a node together with every segment attached to it. */
     public int removeNode(UUID id) {
         if (id == null) {
@@ -156,6 +205,13 @@ public final class TrackPlan {
             PlanSegment segment = segments.get(i);
             if (id.equals(segment.from) || id.equals(segment.to)) {
                 segments.remove(i);
+                removed++;
+            }
+        }
+        for (int i = curves.size() - 1; i >= 0; i--) {
+            PlanCurve curve = curves.get(i);
+            if (id.equals(curve.from) || id.equals(curve.to)) {
+                curves.remove(i);
                 removed++;
             }
         }
@@ -171,6 +227,10 @@ public final class TrackPlan {
         for (PlanSegment segment : segments) {
             used.add(segment.from);
             used.add(segment.to);
+        }
+        for (PlanCurve curve : curves) {
+            used.add(curve.from);
+            used.add(curve.to);
         }
         int before = nodes.size();
         nodes.removeIf(node -> !used.contains(node.id));
@@ -195,12 +255,17 @@ public final class TrackPlan {
         for (PlanSegment segment : segments) {
             copy.segments.add(new PlanSegment(segment.id, segment.from, segment.to));
         }
+        for (PlanCurve curve : curves) {
+            copy.curves.add(new PlanCurve(curve.id, curve.from, curve.to,
+                    curve.a1x, curve.a1z, curve.a2x, curve.a2z));
+        }
         return copy;
     }
 
     public void replaceWith(TrackPlan other) {
         nodes.clear();
         segments.clear();
+        curves.clear();
         if (other == null) {
             return;
         }
@@ -209,6 +274,10 @@ public final class TrackPlan {
         }
         for (PlanSegment segment : other.segments) {
             segments.add(new PlanSegment(segment.id, segment.from, segment.to));
+        }
+        for (PlanCurve curve : other.curves) {
+            curves.add(new PlanCurve(curve.id, curve.from, curve.to,
+                    curve.a1x, curve.a1z, curve.a2x, curve.a2z));
         }
     }
 
@@ -233,6 +302,19 @@ public final class TrackPlan {
             segmentList.add(entry);
         }
         tag.put("segments", segmentList);
+        ListTag curveList = new ListTag();
+        for (PlanCurve curve : curves) {
+            CompoundTag entry = new CompoundTag();
+            entry.putUUID("id", curve.id);
+            entry.putUUID("from", curve.from);
+            entry.putUUID("to", curve.to);
+            entry.putDouble("a1x", curve.a1x);
+            entry.putDouble("a1z", curve.a1z);
+            entry.putDouble("a2x", curve.a2x);
+            entry.putDouble("a2z", curve.a2z);
+            curveList.add(entry);
+        }
+        tag.put("curves", curveList);
         return tag;
     }
 
@@ -255,6 +337,15 @@ public final class TrackPlan {
             if (entry.hasUUID("id") && entry.hasUUID("from") && entry.hasUUID("to")) {
                 plan.segments.add(new PlanSegment(entry.getUUID("id"), entry.getUUID("from"),
                         entry.getUUID("to")));
+            }
+        }
+        ListTag curveList = tag.getList("curves", Tag.TAG_COMPOUND);
+        for (int i = 0; i < curveList.size(); i++) {
+            CompoundTag entry = curveList.getCompound(i);
+            if (entry.hasUUID("id") && entry.hasUUID("from") && entry.hasUUID("to")) {
+                plan.curves.add(new PlanCurve(entry.getUUID("id"), entry.getUUID("from"),
+                        entry.getUUID("to"), entry.getDouble("a1x"), entry.getDouble("a1z"),
+                        entry.getDouble("a2x"), entry.getDouble("a2z")));
             }
         }
         return plan;
@@ -389,14 +480,32 @@ public final class TrackPlan {
         return new CostEstimate(normal, longBlocks, invalid);
     }
 
+    /** Adds the curve track blocks (normal track items) and invalid curve count to a straight-only estimate. */
+    public CostEstimate costWithCurves(int curveNormalBlocks, int invalidCurves) {
+        CostEstimate base = cost();
+        return new CostEstimate(base.normalBlocks() + curveNormalBlocks, base.longBlocks(),
+                base.invalidSegments() + invalidCurves);
+    }
+
     /**
      * Checks structural/geometry validity and returns a short error token, or
-     * null when the plan is structurally valid. Survey/range checks are world
-     * specific and are performed by the caller.
+     * null when the plan is structurally valid. Survey/range checks and the
+     * Create Bezier geometry checks are world/tool specific and are performed
+     * by the caller through TrackCurveGeometry.
      */
     public String firstErrorToken() {
-        if (nodes.size() > MAX_NODES || segments.size() > MAX_SEGMENTS) {
+        if (nodes.size() > MAX_NODES || segments.size() > MAX_SEGMENTS || curves.size() > MAX_CURVES) {
             return "limit";
+        }
+        Set<UUID> straightNodes = new HashSet<>();
+        for (PlanSegment segment : segments) {
+            straightNodes.add(segment.from);
+            straightNodes.add(segment.to);
+        }
+        Set<UUID> curveNodes = new HashSet<>();
+        for (PlanCurve curve : curves) {
+            curveNodes.add(curve.from);
+            curveNodes.add(curve.to);
         }
         Set<UUID> nodeIds = new HashSet<>();
         for (PlanNode node : nodes) {
@@ -407,13 +516,16 @@ public final class TrackPlan {
                     || node.y < -2048.0 || node.y > 4096.0) {
                 return "height";
             }
-            if (!isBlockCenter(node.x) || !isBlockCenter(node.z)) {
+            // Straight segments live on block centres. Curve-only endpoints may sit
+            // on an existing Create rail node (integer coordinate along the line).
+            if ((straightNodes.contains(node.id) || !curveNodes.contains(node.id))
+                    && (!isBlockCenter(node.x) || !isBlockCenter(node.z))) {
                 return "grid";
             }
         }
-        Set<UUID> segmentIds = new HashSet<>();
+        Set<UUID> allIds = new HashSet<>();
         for (PlanSegment segment : segments) {
-            if (segment.id == null || !segmentIds.add(segment.id)) {
+            if (segment.id == null || !allIds.add(segment.id) || segment.from == null || segment.to == null) {
                 return "invalid";
             }
             SegmentGeometry geometry = analyze(segment);
@@ -421,6 +533,66 @@ public final class TrackPlan {
                 return geometry.error();
             }
         }
+        for (PlanCurve curve : curves) {
+            if (curve.id == null || !allIds.add(curve.id) || curve.from == null || curve.to == null) {
+                return "invalid";
+            }
+            PlanNode from = findNode(curve.from);
+            PlanNode to = findNode(curve.to);
+            if (from == null || to == null) {
+                return "ref";
+            }
+            if (curve.from.equals(curve.to)) {
+                return "zero_length";
+            }
+            if (Math.abs(from.y - to.y) > 1.0E-6) {
+                return "curve_unequal_height";
+            }
+            if (!isUnitAxis(curve.a1x, curve.a1z) || !isUnitAxis(curve.a2x, curve.a2z)) {
+                return "invalid";
+            }
+            if (!tangentMatchesAttachedStraight(from.id, curve.a1x, curve.a1z)
+                    || !tangentMatchesAttachedStraight(to.id, curve.a2x, curve.a2z)) {
+                return "curve_tangent";
+            }
+        }
         return null;
+    }
+
+    private static boolean isUnitAxis(double x, double z) {
+        if (!Double.isFinite(x) || !Double.isFinite(z)) {
+            return false;
+        }
+        double length = Math.hypot(x, z);
+        return Math.abs(length - 1.0) < 1.0E-3;
+    }
+
+    /**
+     * When a curve endpoint is shared with planned straight segments, its
+     * tangent must still be parallel to at least one of them. Curve-only nodes
+     * (anchored to a world track) have no planned straight and pass freely.
+     */
+    private boolean tangentMatchesAttachedStraight(UUID nodeId, double axisX, double axisZ) {
+        boolean hasStraight = false;
+        for (PlanSegment segment : segments) {
+            if (!nodeId.equals(segment.from) && !nodeId.equals(segment.to)) {
+                continue;
+            }
+            SegmentGeometry geometry = analyze(segment);
+            if (!geometry.valid()) {
+                continue;
+            }
+            hasStraight = true;
+            double length = geometry.length();
+            if (length < 1.0E-9) {
+                continue;
+            }
+            double dx = geometry.dx() / length;
+            double dz = geometry.dz() / length;
+            if (Math.abs(axisX * dz - axisZ * dx) < 1.0E-6) {
+                return true;
+            }
+        }
+        return !hasStraight;
     }
 }

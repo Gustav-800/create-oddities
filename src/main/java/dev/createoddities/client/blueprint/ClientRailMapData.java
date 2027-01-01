@@ -24,7 +24,7 @@ import java.util.Set;
  * level changes.
  */
 public final class ClientRailMapData {
-    private static final ClientRailMapData EMPTY = new ClientRailMapData(List.of(), List.of());
+    private static final ClientRailMapData EMPTY = new ClientRailMapData(List.of(), List.of(), List.of());
 
     public record Polyline(List<Vec3> points) {
     }
@@ -32,12 +32,21 @@ public final class ClientRailMapData {
     public record SnapPoint(double x, double y, double z) {
     }
 
+    /**
+     * A straight-track block node usable as a curve endpoint. The axis is the
+     * undirected unit direction of the straight line at this node.
+     */
+    public record LineSnap(double x, double y, double z, double axisX, double axisZ) {
+    }
+
     private final List<Polyline> polylines;
     private final List<SnapPoint> snapPoints;
+    private final List<LineSnap> lineSnaps;
 
-    private ClientRailMapData(List<Polyline> polylines, List<SnapPoint> snapPoints) {
+    private ClientRailMapData(List<Polyline> polylines, List<SnapPoint> snapPoints, List<LineSnap> lineSnaps) {
         this.polylines = polylines;
         this.snapPoints = snapPoints;
+        this.lineSnaps = lineSnaps;
     }
 
     public static ClientRailMapData empty() {
@@ -52,12 +61,17 @@ public final class ClientRailMapData {
         return snapPoints;
     }
 
+    public List<LineSnap> lineSnaps() {
+        return lineSnaps;
+    }
+
     public static ClientRailMapData capture(ClientLevel level) {
         if (level == null || CreateClient.RAILWAYS == null || CreateClient.RAILWAYS.trackNetworks == null) {
             return EMPTY;
         }
         List<Polyline> lines = new ArrayList<>();
         List<SnapPoint> snaps = new ArrayList<>();
+        List<LineSnap> lineSnaps = new ArrayList<>();
         Set<Long> snapKeys = new HashSet<>();
         try {
             for (TrackGraph graph : CreateClient.RAILWAYS.trackNetworks.values()) {
@@ -133,6 +147,12 @@ public final class ClientRailMapData {
                             if (points.size() >= 2) {
                                 lines.add(new Polyline(List.copyOf(points)));
                             }
+                            double axisLen = dir.stepLength();
+                            double axisX = dir.stepX() / axisLen;
+                            double axisZ = dir.stepZ() / axisLen;
+                            for (Vec3 snapPoint : points) {
+                                lineSnaps.add(new LineSnap(snapPoint.x, snapPoint.y, snapPoint.z, axisX, axisZ));
+                            }
                         } else {
                             // Sloped/unsupported straight edge: draw it, keep only its endpoints snappable.
                             if (!start.equals(end)) {
@@ -145,9 +165,9 @@ public final class ClientRailMapData {
                 }
             }
         } catch (Throwable ignored) {
-            return new ClientRailMapData(List.copyOf(lines), List.copyOf(snaps));
+            return new ClientRailMapData(List.copyOf(lines), List.copyOf(snaps), List.copyOf(lineSnaps));
         }
-        return new ClientRailMapData(List.copyOf(lines), List.copyOf(snaps));
+        return new ClientRailMapData(List.copyOf(lines), List.copyOf(snaps), List.copyOf(lineSnaps));
     }
 
     private static void addSnapPoint(List<SnapPoint> snaps, Set<Long> keys, Vec3 point) {

@@ -3,6 +3,7 @@ package dev.createoddities.client.blueprint;
 import com.simibubi.create.CreateClient;
 import dev.createoddities.blueprint.BlueprintClientState;
 import dev.createoddities.blueprint.StationEntry;
+import dev.createoddities.blueprint.TrackCurveGeometry;
 import dev.createoddities.blueprint.TrackPlan;
 import dev.createoddities.blueprint.TrackPlanRange;
 import dev.createoddities.blueprint.TrackPlanningBlueprintData;
@@ -58,9 +59,17 @@ public final class TrackPlanningMapScreen extends Screen {
 
     private enum Tab { STATIONS, PLAN }
 
-    private enum Tool { STRAIGHT, SELECT }
+    private enum Tool { STRAIGHT, CURVE, SELECT }
 
     private record PendingStart(double x, double y, double z) {
+    }
+
+    /** A straight-track node (existing or planned) usable as a curve endpoint. */
+    private record CurveSnap(double x, double y, double z, double axisX, double axisZ) {
+    }
+
+    private record CurvePreview(CurveSnap end, double a1x, double a1z, double a2x, double a2z,
+                                double distance, TrackCurveGeometry.Info info, String error) {
     }
 
     private record Preview(double x, double y, double z, TrackPlan.SegmentGeometry geometry, String error) {
@@ -82,6 +91,7 @@ public final class TrackPlanningMapScreen extends Screen {
 
     // Plan tab widgets
     private Button toolStraightButton;
+    private Button toolCurveButton;
     private Button toolSelectButton;
     private EditBox heightBox;
     private Button heightMinus1Button;
@@ -131,7 +141,9 @@ public final class TrackPlanningMapScreen extends Screen {
     private final Deque<TrackPlan> redoStack = new ArrayDeque<>();
     private UUID selectedNodeId;
     private UUID selectedSegmentId;
+    private UUID selectedCurveId;
     private PendingStart pendingStart;
+    private CurveSnap curveStart;
     private UUID draggingNodeId;
     private boolean dragUndoPushed;
     private String heightTargetKey = "";
@@ -167,6 +179,7 @@ public final class TrackPlanningMapScreen extends Screen {
                         b -> {
                             tab = Tab.STATIONS;
                             pendingStart = null;
+                            curveStart = null;
                             straightDragging = false;
                             panning = false;
                             refreshHeightTarget(true);
@@ -177,6 +190,7 @@ public final class TrackPlanningMapScreen extends Screen {
                         b -> {
                             tab = Tab.PLAN;
                             straightDragging = false;
+                            curveStart = null;
                             panning = false;
                             refreshHeightTarget(true);
                         })
@@ -214,24 +228,36 @@ public final class TrackPlanningMapScreen extends Screen {
         toolStraightButton = Button.builder(Component.empty(), b -> {
                     tool = Tool.STRAIGHT;
                     pendingStart = null;
+                    curveStart = null;
                     straightDragging = false;
                     draggingNodeId = null;
                     refreshHeightTarget(true);
                 })
-                .bounds(panelX, 24, 44, 16).build();
+                .bounds(panelX, 24, 36, 16).build();
+        toolCurveButton = Button.builder(Component.empty(), b -> {
+                    tool = Tool.CURVE;
+                    pendingStart = null;
+                    curveStart = null;
+                    straightDragging = false;
+                    draggingNodeId = null;
+                    refreshHeightTarget(true);
+                })
+                .bounds(panelX + 38, 24, 36, 16).build();
         toolSelectButton = Button.builder(Component.empty(), b -> {
                     tool = Tool.SELECT;
                     pendingStart = null;
+                    curveStart = null;
                     straightDragging = false;
                     draggingNodeId = null;
                     refreshHeightTarget(true);
                 })
-                .bounds(panelX + 46, 24, 44, 16).build();
+                .bounds(panelX + 76, 24, 36, 16).build();
         undoButton = Button.builder(Component.empty(), b -> undo())
-                .bounds(panelX + 94, 24, 46, 16).build();
+                .bounds(panelX + 114, 24, 38, 16).build();
         redoButton = Button.builder(Component.empty(), b -> redo())
-                .bounds(panelX + 142, 24, 46, 16).build();
+                .bounds(panelX + 154, 24, 36, 16).build();
         addRenderableWidget(toolStraightButton);
+        addRenderableWidget(toolCurveButton);
         addRenderableWidget(toolSelectButton);
         addRenderableWidget(undoButton);
         addRenderableWidget(redoButton);
@@ -434,7 +460,9 @@ public final class TrackPlanningMapScreen extends Screen {
     private void clearTransientSelection() {
         selectedNodeId = null;
         selectedSegmentId = null;
+        selectedCurveId = null;
         pendingStart = null;
+        curveStart = null;
         straightDragging = false;
         draggingNodeId = null;
     }
@@ -475,6 +503,30 @@ public final class TrackPlanningMapScreen extends Screen {
                 if (!range.contains(bx + 0.5, bz + 0.5) || !isSurveyed(bx, bz)) {
                     return TrackPlan.errorKey("unsurveyed");
                 }
+            }
+        }
+        double maxCurveDistance = TrackCurveGeometry.maxPlacementLength();
+        for (TrackPlan.PlanCurve curve : draft.plan.curves) {
+            TrackPlan.PlanNode from = draft.plan.findNode(curve.from);
+            TrackPlan.PlanNode to = draft.plan.findNode(curve.to);
+            TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(curve, from, to);
+            if (!info.valid()) {
+                return TrackPlan.errorKey(info.error());
+            }
+            if (Math.hypot(to.x - from.x, to.z - from.z) > maxCurveDistance + 1.0E-6) {
+                return TrackPlan.errorKey("too_far");
+            }
+            try {
+                for (Vec3 point : TrackCurveGeometry.sample(
+                        TrackCurveGeometry.connection(curve, from, to), 800)) {
+                    int bx = (int) Math.floor(point.x);
+                    int bz = (int) Math.floor(point.z);
+                    if (!range.contains(point.x, point.z) || !isSurveyed(bx, bz)) {
+                        return TrackPlan.errorKey("unsurveyed");
+                    }
+                }
+            } catch (Throwable throwable) {
+                return TrackPlan.errorKey("curve_invalid");
             }
         }
         return null;
@@ -534,11 +586,18 @@ public final class TrackPlanningMapScreen extends Screen {
             draft.plan.removeSegment(selectedSegmentId);
             draft.plan.pruneOrphanNodes();
             changed = true;
+        } else if (selectedCurveId != null) {
+            pushUndo();
+            draft.plan.removeCurve(selectedCurveId);
+            draft.plan.pruneOrphanNodes();
+            changed = true;
         }
         if (changed) {
             selectedNodeId = null;
             selectedSegmentId = null;
+            selectedCurveId = null;
             pendingStart = null;
+            curveStart = null;
             markDirty();
             refreshHeightTarget(true);
         }
@@ -1131,6 +1190,216 @@ public final class TrackPlanningMapScreen extends Screen {
      * segment, that segment is split at the new node so the new connection
      * attaches to a real shared node without changing the track geometry.
      */
+    // ------------------------------------------------------------------
+    // Curve tool (M3): endpoints snap to existing/planned straight nodes
+    // ------------------------------------------------------------------
+
+    private boolean nodeHasStraight(UUID nodeId) {
+        if (draft == null || nodeId == null) {
+            return false;
+        }
+        for (TrackPlan.PlanSegment segment : draft.plan.segments) {
+            if (nodeId.equals(segment.from) || nodeId.equals(segment.to)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private UUID findCurveAt(double mouseX, double mouseY) {
+        if (draft == null) {
+            return null;
+        }
+        int mapSize = mapSize();
+        UUID best = null;
+        double bestDistance = 36.0;
+        for (TrackPlan.PlanCurve curve : draft.plan.curves) {
+            TrackPlan.PlanNode from = draft.plan.findNode(curve.from);
+            TrackPlan.PlanNode to = draft.plan.findNode(curve.to);
+            if (from == null || to == null) {
+                continue;
+            }
+            try {
+                List<Vec3> points = TrackCurveGeometry.sample(
+                        TrackCurveGeometry.connection(curve, from, to), 160);
+                for (int i = 0; i + 1 < points.size(); i++) {
+                    Vec3 a = points.get(i);
+                    Vec3 b = points.get(i + 1);
+                    double distance = pointSegmentDistanceSq(mouseX, mouseY,
+                            toScreenX(a.x, mapSize), toScreenZ(a.z, mapSize),
+                            toScreenX(b.x, mapSize), toScreenZ(b.z, mapSize));
+                    if (distance <= bestDistance) {
+                        bestDistance = distance;
+                        best = curve.id;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Nearest straight-track node within 10 GUI pixels. Candidates are every
+     * block node of the world's aligned Create straight tracks and every block
+     * node of planned straight segments. Both carry the straight line's
+     * tangent axis; unsnapped mouse positions are not valid curve endpoints.
+     */
+    private CurveSnap findCurveSnapAt(double mouseX, double mouseY) {
+        if (draft == null || draft.range() == null || !insideMap(mouseX, mouseY)) {
+            return null;
+        }
+        TrackPlanRange range = draft.range();
+        int mapSize = mapSize();
+        double bestDistance = 100.0; // 10 GUI px squared
+        CurveSnap best = null;
+        for (ClientRailMapData.LineSnap snap : railData.lineSnaps()) {
+            if (!range.contains(snap.x(), snap.z())) {
+                continue;
+            }
+            int bx = (int) Math.floor(snap.x());
+            int bz = (int) Math.floor(snap.z());
+            if (!isSurveyed(bx, bz)) {
+                continue;
+            }
+            double dx = toScreenX(snap.x(), mapSize) - mouseX;
+            double dz = toScreenZ(snap.z(), mapSize) - mouseY;
+            double distance = dx * dx + dz * dz;
+            if (distance <= bestDistance) {
+                bestDistance = distance;
+                best = new CurveSnap(snap.x(), snap.y(), snap.z(), snap.axisX(), snap.axisZ());
+            }
+        }
+        for (TrackPlan.PlanSegment segment : draft.plan.segments) {
+            TrackPlan.PlanNode from = draft.plan.findNode(segment.from);
+            TrackPlan.PlanNode to = draft.plan.findNode(segment.to);
+            if (from == null || to == null) {
+                continue;
+            }
+            TrackPlan.SegmentGeometry geometry = draft.plan.analyze(segment);
+            if (!geometry.valid()) {
+                continue;
+            }
+            TrackPlan.Direction dir = TrackPlan.DIRECTIONS.get(geometry.directionIndex());
+            double axisLen = dir.stepLength();
+            double axisX = dir.stepX() / axisLen;
+            double axisZ = dir.stepZ() / axisLen;
+            for (int i = 0; i <= geometry.steps(); i++) {
+                double x = from.x + dir.stepX() * i;
+                double z = from.z + dir.stepZ() * i;
+                double t = i / (double) geometry.steps();
+                double y = from.y + (to.y - from.y) * t;
+                if (!range.contains(x, z) || !isSurveyed((int) Math.floor(x), (int) Math.floor(z))) {
+                    continue;
+                }
+                double dx = toScreenX(x, mapSize) - mouseX;
+                double dz = toScreenZ(z, mapSize) - mouseY;
+                double distance = dx * dx + dz * dz;
+                if (distance <= bestDistance) {
+                    bestDistance = distance;
+                    best = new CurveSnap(x, y, z, axisX, axisZ);
+                }
+            }
+        }
+        return best;
+    }
+
+    private static double formatCoordValue(double value) {
+        return Math.rint(value * 2.0) / 2.0;
+    }
+
+    /**
+     * Auto-picks the tangent orientation at each endpoint (pointing from the
+     * endpoint into the curve) and evaluates Create's curve rules. If both
+     * straight lines are parallel, the end tangent is kept opposite so an
+     * offset S-curve is formed instead of a straight line.
+     */
+    private CurvePreview computeCurvePreview(CurveSnap start, CurveSnap end) {
+        if (start == null || end == null) {
+            return null;
+        }
+        double dx = end.x() - start.x();
+        double dz = end.z() - start.z();
+        double distance = Math.hypot(dx, dz);
+        double s1 = start.axisX() * dx + start.axisZ() * dz;
+        double sign1 = s1 < -1.0E-9 ? -1.0 : 1.0;
+        double a1x = start.axisX() * sign1;
+        double a1z = start.axisZ() * sign1;
+        double s2 = end.axisX() * (-dx) + end.axisZ() * (-dz);
+        double sign2 = s2 < -1.0E-9 ? -1.0 : 1.0;
+        double a2x = end.axisX() * sign2;
+        double a2z = end.axisZ() * sign2;
+        double cross = a1x * a2z - a1z * a2x;
+        double dot = a1x * a2x + a1z * a2z;
+        if (Math.abs(cross) < 1.0E-6 && dot > 0.0) {
+            a2x = -a2x;
+            a2z = -a2z;
+        }
+        TrackCurveGeometry.Info info = TrackCurveGeometry.analyzePoints(
+                start.x(), start.y(), start.z(), a1x, a1z,
+                end.x(), end.y(), end.z(), a2x, a2z);
+        String error = info.error();
+        if (error == null && distance > TrackCurveGeometry.maxPlacementLength() + 1.0E-6) {
+            error = "too_far";
+        }
+        if (error == null) {
+            try {
+                var connection = TrackCurveGeometry.build(start.x(), start.y(), start.z(), a1x, a1z,
+                        end.x(), end.y(), end.z(), a2x, a2z);
+                TrackPlanRange range = draft.range();
+                for (Vec3 point : TrackCurveGeometry.sample(connection, 800)) {
+                    int bx = (int) Math.floor(point.x);
+                    int bz = (int) Math.floor(point.z);
+                    if (range == null || !range.contains(point.x, point.z) || !isSurveyed(bx, bz)) {
+                        error = "unsurveyed";
+                        break;
+                    }
+                }
+            } catch (Throwable throwable) {
+                error = "curve_invalid";
+            }
+        }
+        return new CurvePreview(end, a1x, a1z, a2x, a2z, distance, info, error);
+    }
+
+    private void commitCurveClick(double mouseX, double mouseY) {
+        if (draft == null || curveStart == null) {
+            return;
+        }
+        CurveSnap end = findCurveSnapAt(mouseX, mouseY);
+        if (end == null) {
+            localMessage(TrackPlan.errorKey("curve_need_line"));
+            return;
+        }
+        CurvePreview preview = computeCurvePreview(curveStart, end);
+        if (preview == null) {
+            return;
+        }
+        if (preview.error() != null) {
+            localMessage(TrackPlan.errorKey(preview.error()));
+            return;
+        }
+        pushUndo();
+        TrackPlan.PlanNode from = resolveOrCreatePlanNode(curveStart.x(), curveStart.y(), curveStart.z());
+        TrackPlan.PlanNode to = resolveOrCreatePlanNode(preview.end().x(), preview.end().y(), preview.end().z());
+        if (from == null || to == null || from.id.equals(to.id)) {
+            if (!undoStack.isEmpty()) {
+                draft.plan.replaceWith(undoStack.pop());
+            }
+            localMessage(TrackPlan.errorKey("zero_length"));
+            refreshHeightTarget(true);
+            return;
+        }
+        TrackPlan.PlanCurve curve = draft.plan.addCurve(from.id, to.id,
+                preview.a1x(), preview.a1z(), preview.a2x(), preview.a2z());
+        curveStart = null;
+        selectedCurveId = curve.id;
+        selectedSegmentId = null;
+        selectedNodeId = null;
+        markDirty();
+        refreshHeightTarget(true);
+    }
+
     private TrackPlan.PlanNode resolveOrCreatePlanNode(double x, double y, double z) {
         if (draft == null) {
             return null;
@@ -1231,11 +1500,17 @@ public final class TrackPlanningMapScreen extends Screen {
         straightDragging = false;
         selectedSegmentId = segment.id;
         selectedNodeId = null;
+        selectedCurveId = null;
         markDirty();
         refreshHeightTarget(true);
     }
 
     private void cancelPendingOrSelection() {
+        if (curveStart != null) {
+            curveStart = null;
+            refreshHeightTarget(true);
+            return;
+        }
         if (pendingStart != null) {
             pendingStart = null;
             straightDragging = false;
@@ -1244,6 +1519,7 @@ public final class TrackPlanningMapScreen extends Screen {
         }
         selectedNodeId = null;
         selectedSegmentId = null;
+        selectedCurveId = null;
         draggingNodeId = null;
         refreshHeightTarget(true);
     }
@@ -1288,6 +1564,8 @@ public final class TrackPlanningMapScreen extends Screen {
         boolean planVisible = tab == Tab.PLAN && hasStations && draft != null;
         toolStraightButton.setMessage(Component.literal(
                 (tool == Tool.STRAIGHT ? "● " : "") + tr("screen.create_oddities.track_planning_blueprint.tool.straight")));
+        toolCurveButton.setMessage(Component.literal(
+                (tool == Tool.CURVE ? "● " : "") + tr("screen.create_oddities.track_planning_blueprint.tool.curve")));
         toolSelectButton.setMessage(Component.literal(
                 (tool == Tool.SELECT ? "● " : "") + tr("screen.create_oddities.track_planning_blueprint.tool.select")));
         undoButton.setMessage(Component.translatable("screen.create_oddities.track_planning_blueprint.action.undo"));
@@ -1300,6 +1578,7 @@ public final class TrackPlanningMapScreen extends Screen {
                 "screen.create_oddities.track_planning_blueprint.height.apply"));
 
         setPlanWidgetVisible(toolStraightButton, planVisible);
+        setPlanWidgetVisible(toolCurveButton, planVisible);
         setPlanWidgetVisible(toolSelectButton, planVisible);
         setPlanWidgetVisible(undoButton, planVisible);
         setPlanWidgetVisible(redoButton, planVisible);
@@ -1314,11 +1593,12 @@ public final class TrackPlanningMapScreen extends Screen {
 
         if (planVisible) {
             toolStraightButton.active = true;
+            toolCurveButton.active = true;
             toolSelectButton.active = true;
             undoButton.active = !undoStack.isEmpty();
             redoButton.active = !redoStack.isEmpty();
-            deleteButton.active = selectedNodeId != null || selectedSegmentId != null;
-            saveButton.active = dirty && !pendingSave && pendingStart == null;
+            deleteButton.active = selectedNodeId != null || selectedSegmentId != null || selectedCurveId != null;
+            saveButton.active = dirty && !pendingSave && pendingStart == null && curveStart == null;
             boolean canEditHeight = currentHeightValue() != null;
             heightBox.setEditable(canEditHeight);
             heightBox.active = canEditHeight;
@@ -1340,6 +1620,59 @@ public final class TrackPlanningMapScreen extends Screen {
 
     private static String tr(String key, Object... args) {
         return Component.translatable(key, args).getString();
+    }
+
+    private static String formatNum(double value) {
+        if (!Double.isFinite(value)) {
+            return "?";
+        }
+        String text = String.format(Locale.ROOT, "%.1f", value);
+        if (text.endsWith(".0")) {
+            text = text.substring(0, text.length() - 2);
+        }
+        return text;
+    }
+
+    private static String formatCoord(double value) {
+        return formatNum(formatCoordValue(value));
+    }
+
+    private static TrackPlan.CostEstimate fullCostEstimate(TrackPlan plan) {
+        int curveBlocks = 0;
+        int invalidCurves = 0;
+        for (TrackPlan.PlanCurve curve : plan.curves) {
+            TrackPlan.PlanNode from = plan.findNode(curve.from);
+            TrackPlan.PlanNode to = plan.findNode(curve.to);
+            TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(curve, from, to);
+            if (info.valid()) {
+                curveBlocks += info.trackCost();
+            } else {
+                invalidCurves++;
+            }
+        }
+        return plan.costWithCurves(curveBlocks, invalidCurves);
+    }
+
+    private void drawCurvePolyline(GuiGraphics graphics, int mapSize, TrackPlan.PlanCurve curve,
+                                   TrackPlan.PlanNode from, TrackPlan.PlanNode to,
+                                   int color, int thickness, boolean selected) {
+        try {
+            List<Vec3> points = TrackCurveGeometry.sample(
+                    TrackCurveGeometry.connection(curve, from, to), 400);
+            for (int i = 0; i + 1 < points.size(); i++) {
+                Vec3 a = points.get(i);
+                Vec3 b = points.get(i + 1);
+                double ax = toScreenX(a.x, mapSize);
+                double az = toScreenZ(a.z, mapSize);
+                double bx = toScreenX(b.x, mapSize);
+                double bz = toScreenZ(b.z, mapSize);
+                if (selected) {
+                    drawClippedLine(graphics, ax, az, bx, bz, mapSize, 0xFFFFFFFF, 4);
+                }
+                drawClippedLine(graphics, ax, az, bx, bz, mapSize, color, thickness);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Current live station entry (renames / track point refreshes) matched by station id. */
@@ -1613,6 +1946,7 @@ public final class TrackPlanningMapScreen extends Screen {
         }
         TrackPlan.PlanNode selNode = selectedNode();
         TrackPlan.PlanSegment selSegment = selectedSegmentId == null ? null : draft.plan.findSegment(selectedSegmentId);
+        TrackPlan.PlanCurve selCurve = selectedCurveId == null ? null : draft.plan.findCurve(selectedCurveId);
         String info1;
         String info2 = "";
         if (pendingStart != null) {
@@ -1636,6 +1970,41 @@ public final class TrackPlanningMapScreen extends Screen {
                     }
                 }
             }
+        } else if (tool == Tool.CURVE && curveStart != null) {
+            info1 = tr("screen.create_oddities.track_planning_blueprint.curve.pending",
+                    formatCoord(curveStart.x()), formatCoord(curveStart.z()));
+            if (insideMap(mouseX, mouseY)) {
+                CurveSnap snap = findCurveSnapAt(mouseX, mouseY);
+                if (snap == null) {
+                    info2 = tr("screen.create_oddities.track_planning_blueprint.curve.snap_hint");
+                } else {
+                    CurvePreview preview = computeCurvePreview(curveStart, snap);
+                    if (preview != null) {
+                        if (preview.error() != null) {
+                            info2 = tr("screen.create_oddities.track_planning_blueprint.curve.preview_invalid",
+                                    tr(TrackPlan.errorKey(preview.error())));
+                        } else {
+                            info2 = tr("screen.create_oddities.track_planning_blueprint.curve.preview",
+                                    formatNum(preview.distance()),
+                                    TrackCurveGeometry.maxPlacementLength(), formatNum(preview.info().radius()));
+                        }
+                    }
+                }
+            }
+        } else if (selCurve != null) {
+            TrackPlan.PlanNode cf = draft.plan.findNode(selCurve.from);
+            TrackPlan.PlanNode ct = draft.plan.findNode(selCurve.to);
+            TrackCurveGeometry.Info ci = TrackCurveGeometry.analyze(selCurve, cf, ct);
+            if (ci.valid()) {
+                info1 = tr("screen.create_oddities.track_planning_blueprint.curve.info1",
+                        formatNum(ci.length()), ci.trackCost());
+                info2 = tr("screen.create_oddities.track_planning_blueprint.curve.info2",
+                        formatNum(ci.radius()), formatNum(Math.hypot(ct.x - cf.x, ct.z - cf.z)),
+                        TrackCurveGeometry.maxPlacementLength());
+            } else {
+                info1 = tr("screen.create_oddities.track_planning_blueprint.curve.selected_invalid",
+                        tr(TrackPlan.errorKey(ci.error())));
+            }
         } else if (selNode != null) {
             info1 = tr("screen.create_oddities.track_planning_blueprint.line.node",
                     (int) Math.floor(selNode.x), (int) Math.floor(selNode.z), selNode.y);
@@ -1657,6 +2026,8 @@ public final class TrackPlanningMapScreen extends Screen {
         } else {
             info1 = tr(tool == Tool.STRAIGHT
                     ? "screen.create_oddities.track_planning_blueprint.line.hint.straight"
+                    : tool == Tool.CURVE
+                    ? "screen.create_oddities.track_planning_blueprint.line.hint.curve"
                     : "screen.create_oddities.track_planning_blueprint.line.hint.select");
         }
         graphics.drawString(font, font.plainSubstrByWidth(info1, PANEL_WIDTH), panelX, INFO1_Y, 0xFFBFD4E2, false);
@@ -1665,7 +2036,7 @@ public final class TrackPlanningMapScreen extends Screen {
                     0xFFBFD4E2, false);
         }
 
-        TrackPlan.CostEstimate cost = draft.plan.cost();
+        TrackPlan.CostEstimate cost = fullCostEstimate(draft.plan);
         graphics.drawString(font, tr("screen.create_oddities.track_planning_blueprint.cost",
                 cost.normalBlocks(), cost.longBlocks(), cost.totalBlocks()), panelX, COST_Y, 0xFFD9E8F2, false);
         String stateText;
@@ -1738,6 +2109,20 @@ public final class TrackPlanningMapScreen extends Screen {
             return;
         }
         TrackPlanRange range = draft.range();
+        // Planned Bezier curves (drawn with Create's own curve geometry).
+        for (TrackPlan.PlanCurve curve : draft.plan.curves) {
+            TrackPlan.PlanNode a = draft.plan.findNode(curve.from);
+            TrackPlan.PlanNode b = draft.plan.findNode(curve.to);
+            if (a == null || b == null) {
+                continue;
+            }
+            if (!range.contains(a.x, a.z) && !range.contains(b.x, b.z)) {
+                continue;
+            }
+            TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(curve, a, b);
+            int color = info.valid() ? 0xFFFF7FC0 : 0xFFFF4040;
+            drawCurvePolyline(graphics, mapSize, curve, a, b, color, 2, curve.id.equals(selectedCurveId));
+        }
         // Draw segments (valid = pink/unbuilt-non-aligned for now; invalid = red).
         for (TrackPlan.PlanSegment segment : draft.plan.segments) {
             TrackPlan.PlanNode a = draft.plan.findNode(segment.from);
@@ -1808,6 +2193,44 @@ public final class TrackPlanningMapScreen extends Screen {
                 int color = hover.valid() ? 0xFFFFE07A : 0xFFFF5A5A;
                 graphics.fill(sx - 4, sz - 4, sx + 5, sz + 5, 0xCC000000);
                 graphics.fill(sx - 3, sz - 3, sx + 4, sz + 4, color);
+            }
+        }
+        if (tab == Tab.PLAN && tool == Tool.CURVE && insideMap(mouseX, mouseY)) {
+            CurveSnap snap = findCurveSnapAt(mouseX, mouseY);
+            if (curveStart != null) {
+                int ssx = (int) Math.round(toScreenX(curveStart.x(), mapSize));
+                int ssz = (int) Math.round(toScreenZ(curveStart.z(), mapSize));
+                graphics.fill(ssx - 5, ssz - 5, ssx + 5, ssz + 5, 0xCC000000);
+                graphics.fill(ssx - 4, ssz - 4, ssx + 4, ssz + 4, 0xFF66E0FF);
+                if (snap != null) {
+                    CurvePreview preview = computeCurvePreview(curveStart, snap);
+                    if (preview != null) {
+                        int color = preview.error() == null ? 0xFFFF9BCB : 0xFFFF3030;
+                        try {
+                            var connection = TrackCurveGeometry.build(curveStart.x(), curveStart.y(), curveStart.z(),
+                                    preview.a1x(), preview.a1z(), snap.x(), snap.y(), snap.z(),
+                                    preview.a2x(), preview.a2z());
+                            List<Vec3> points = TrackCurveGeometry.sample(connection, 400);
+                            for (int i = 0; i + 1 < points.size(); i++) {
+                                Vec3 a = points.get(i);
+                                Vec3 b = points.get(i + 1);
+                                drawClippedLine(graphics, toScreenX(a.x, mapSize), toScreenZ(a.z, mapSize),
+                                        toScreenX(b.x, mapSize), toScreenZ(b.z, mapSize), mapSize, color, 2);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                        int ex = (int) Math.round(toScreenX(snap.x(), mapSize));
+                        int ez = (int) Math.round(toScreenZ(snap.z(), mapSize));
+                        graphics.fill(ex - 4, ez - 4, ex + 5, ez + 5, 0xCC000000);
+                        graphics.fill(ex - 3, ez - 3, ex + 4, ez + 4, color);
+                    }
+                }
+            } else if (snap != null) {
+                int sx = (int) Math.round(toScreenX(snap.x(), mapSize));
+                int sz = (int) Math.round(toScreenZ(snap.z(), mapSize));
+                graphics.fill(sx - 5, sz - 5, sx + 6, sz + 6, 0xCC000000);
+                graphics.fill(sx - 4, sz - 4, sx + 5, sz + 5, 0xFF66E0FF);
+                graphics.fill(sx - 1, sz - 1, sx + 2, sz + 2, 0xFF14323C);
             }
         }
     }
@@ -1912,7 +2335,10 @@ public final class TrackPlanningMapScreen extends Screen {
                     if (nodeHit != null) {
                         selectedNodeId = nodeHit;
                         selectedSegmentId = null;
-                        draggingNodeId = nodeHit;
+                        selectedCurveId = null;
+                        // Curve-only anchors on existing tracks stay fixed; nodes shared
+                        // with planned straight segments keep the existing 16-way drag.
+                        draggingNodeId = nodeHasStraight(nodeHit) ? nodeHit : null;
                         dragUndoPushed = false;
                         refreshHeightTarget(true);
                         return true;
@@ -1921,17 +2347,45 @@ public final class TrackPlanningMapScreen extends Screen {
                     if (segmentHit != null) {
                         selectedSegmentId = segmentHit;
                         selectedNodeId = null;
+                        selectedCurveId = null;
+                        refreshHeightTarget(true);
+                        return true;
+                    }
+                    UUID curveHit = findCurveAt(mouseX, mouseY);
+                    if (curveHit != null) {
+                        selectedCurveId = curveHit;
+                        selectedNodeId = null;
+                        selectedSegmentId = null;
                         refreshHeightTarget(true);
                         return true;
                     }
                     selectedNodeId = null;
                     selectedSegmentId = null;
+                    selectedCurveId = null;
                     refreshHeightTarget(true);
                     panning = true;
                     panButton = 0;
                     panMoved = false;
                     panStartX = mouseX;
                     panStartY = mouseY;
+                    return true;
+                }
+                if (tool == Tool.CURVE) {
+                    CurveSnap snap = findCurveSnapAt(mouseX, mouseY);
+                    if (snap == null) {
+                        localMessage(TrackPlan.errorKey("curve_need_line"));
+                        return true;
+                    }
+                    if (curveStart == null) {
+                        curveStart = snap;
+                        pendingStart = null;
+                        selectedNodeId = null;
+                        selectedSegmentId = null;
+                        selectedCurveId = null;
+                        refreshHeightTarget(true);
+                    } else {
+                        commitCurveClick(mouseX, mouseY);
+                    }
                     return true;
                 }
                 // Straight tool: press+drag auto-snaps to the nearest of 16
