@@ -223,6 +223,21 @@ public final class WrenchTrackRemoval {
                 createoddities$sendClear(level, player);
             }
             createoddities$tell(player, "exited");
+            return;
+        }
+        // If either selected track block was removed (broken manually, by the
+        // batch removal, explosions, another mod, etc.), cancel the selection
+        // and clear the client highlight instead of keeping a stale preview.
+        if (player.level() instanceof ServerLevel level) {
+            boolean firstMissing = level.hasChunkAt(selection.first())
+                    && !createoddities$isAlignedTrack(level.getBlockState(selection.first()));
+            boolean secondMissing = selection.second() != null && level.hasChunkAt(selection.second())
+                    && !createoddities$isAlignedTrack(level.getBlockState(selection.second()));
+            if (firstMissing || secondMissing) {
+                SELECTIONS.remove(player.getUUID());
+                createoddities$sendClear(level, player);
+                createoddities$tell(player, "deselected");
+            }
         }
     }
 

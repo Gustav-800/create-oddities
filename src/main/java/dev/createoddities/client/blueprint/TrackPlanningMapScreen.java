@@ -16,6 +16,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -158,7 +159,7 @@ public final class TrackPlanningMapScreen extends Screen {
     private UUID selectedCurveId;
     private PendingStart pendingStart;
     private CurveSnap curveStart;
-    /** Wheel notches rotating a free second endpoint's axis relative to the first endpoint (default 0 = same). */
+    /** E/Q rotations of a free second endpoint's axis relative to the first endpoint (default 0 = same). */
     private int curveEndTurn;
     private UUID draggingNodeId;
     private boolean dragUndoPushed;
@@ -1588,8 +1589,8 @@ public final class TrackPlanningMapScreen extends Screen {
      * Direction of the second endpoint. If it snaps to a straight line (world
      * or planned) or a planned curve endpoint, that line's own axis is kept.
      * For a free point the default is the first endpoint's direction; each
-     * mouse-wheel notch rotates the free endpoint's axis by one aligned
-     * orientation (8 undirected axes). Shift forces the default direction.
+     * E/Q key press rotates the free endpoint's axis by one aligned
+     * orientation (8 undirected axes; Q previous, E next). Shift forces the default.
      */
     private double[] secondAxis(CurveSnap start, CurveSnap end) {
         if (Math.hypot(end.axisX(), end.axisZ()) > 1.0E-9) {
@@ -2922,14 +2923,6 @@ public final class TrackPlanningMapScreen extends Screen {
                 return true;
             }
         }
-        if (tab == Tab.PLAN && tool == Tool.CURVE && curveStart != null && insideMap(mouseX, mouseY)) {
-            if (scrollY > 0.0) {
-                curveEndTurn = (curveEndTurn + 1) % CURVE_AXES.length;
-            } else if (scrollY < 0.0) {
-                curveEndTurn = (curveEndTurn + CURVE_AXES.length - 1) % CURVE_AXES.length;
-            }
-            return true;
-        }
         TrackPlanningBlueprintData data = visibleData();
         TrackPlanRange range = data == null ? null : data.range();
         if (range != null && insideMap(mouseX, mouseY)) {
@@ -2956,6 +2949,16 @@ public final class TrackPlanningMapScreen extends Screen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (heightBox != null && heightBox.isFocused() && (keyCode == 257 || keyCode == 335)) {
             applyHeightFromBox();
+            return true;
+        }
+        if (tab == Tab.PLAN && tool == Tool.CURVE && curveStart != null
+                && (heightBox == null || !heightBox.isFocused())
+                && (keyCode == GLFW.GLFW_KEY_E || keyCode == GLFW.GLFW_KEY_Q)) {
+            if (keyCode == GLFW.GLFW_KEY_E) {
+                curveEndTurn = (curveEndTurn + 1) % CURVE_AXES.length;
+            } else {
+                curveEndTurn = (curveEndTurn + CURVE_AXES.length - 1) % CURVE_AXES.length;
+            }
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);

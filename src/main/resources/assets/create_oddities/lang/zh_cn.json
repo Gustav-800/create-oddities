@@ -122,7 +122,7 @@
   "screen.create_oddities.track_planning_blueprint.err.unsurveyed": "路径经过未测绘或范围外区域",
   "screen.create_oddities.track_planning_blueprint.err.stale": "计划已被其他操作修改，请重新打开或等待同步",
   "screen.create_oddities.track_planning_blueprint.tool.curve": "弯道",
-  "screen.create_oddities.track_planning_blueprint.line.hint.curve": "弯道：点击两点；第二点默认同向，滚轮换向，Ctrl 最平滑；吸附直线时随直线方向",
+  "screen.create_oddities.track_planning_blueprint.line.hint.curve": "弯道：点击两点；第二点默认同向，Q/E 切换朝向，Ctrl 最平滑；吸附直线时随直线方向",
   "screen.create_oddities.track_planning_blueprint.curve.pending": "起点 (%s, %s) 端2 %s",
   "screen.create_oddities.track_planning_blueprint.curve.snap_hint": "靠近已有/规划直线节点以吸附",
   "screen.create_oddities.track_planning_blueprint.curve.preview": "距 %s/%s R %s",
