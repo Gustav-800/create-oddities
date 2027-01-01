@@ -2594,6 +2594,8 @@ public final class TrackPlanningMapScreen extends Screen {
             if (insideMap(mouseX, mouseY)) {
                 Preview preview = computePreview(mouseX, mouseY);
                 if (preview != null) {
+                    info1 = info1 + tr("screen.create_oddities.track_planning_blueprint.line.end",
+                            (int) Math.floor(preview.x()), (int) Math.floor(preview.z()), preview.y());
                     if (preview.error() != null) {
                         info2 = tr("screen.create_oddities.track_planning_blueprint.line.preview_invalid",
                                 tr(TrackPlan.errorKey(preview.error())));
@@ -2601,7 +2603,7 @@ public final class TrackPlanningMapScreen extends Screen {
                         TrackPlan.Direction pdir = TrackPlan.DIRECTIONS.get(
                                 preview.geometry().directionIndex());
                         String ptype = tr(pdir.longTrack()
-                                ? "screen.create_oddities.track_planning_blueprint.type.long"
+                                ? "screen.create_oddities.track_planning_blueprint.type.longshort"
                                 : "screen.create_oddities.track_planning_blueprint.type.ordinary");
                         info2 = tr("screen.create_oddities.track_planning_blueprint.line.preview",
                                 pdir.abbreviation(), ptype, Math.round(preview.geometry().length()),
@@ -2676,7 +2678,7 @@ public final class TrackPlanningMapScreen extends Screen {
                         ? "screen.create_oddities.track_planning_blueprint.type.long"
                         : "screen.create_oddities.track_planning_blueprint.type.ordinary");
                 info1 = tr("screen.create_oddities.track_planning_blueprint.line.segment",
-                        dir.abbreviation(), type, geometry.steps(), Math.round(geometry.length()),
+                        dir.abbreviation(), type, geometry.steps(), (double) Math.round(geometry.length()),
                         from == null ? 0.0 : from.y);
             } else {
                 info1 = tr("screen.create_oddities.track_planning_blueprint.line.segment_invalid",
