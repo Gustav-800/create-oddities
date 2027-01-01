@@ -2455,7 +2455,7 @@ public final class TrackPlanningMapScreen extends Screen {
 
         TrackPlan.CostEstimate cost = fullCostEstimate(draft.plan);
         graphics.drawString(font, tr("screen.create_oddities.track_planning_blueprint.cost",
-                cost.normalBlocks(), cost.longBlocks(), cost.totalBlocks()), panelX, COST_Y, 0xFFD9E8F2, false);
+                cost.normalBlocks(), cost.longBlocks()), panelX, COST_Y, 0xFFD9E8F2, false);
         String stateText;
         int stateColor;
         if (pendingSave) {

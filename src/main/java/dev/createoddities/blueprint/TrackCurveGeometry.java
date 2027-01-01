@@ -113,8 +113,11 @@ public final class TrackCurveGeometry {
             }
             double length = connection.getLength();
             double radius = connection.getRadius();
+            if (Double.isFinite(radius) && radius <= 0.0) {
+                radius = fitEquivalentRadius(connection);
+            }
             double handle = connection.getHandleLength();
-            // S-shaped (parallel) curves have no single radius: Create leaves it at 0.
+            // S-shaped (parallel) curves have no single radius from Create; use the fitted equivalent.
             if (!Double.isFinite(length) || length <= 0.0 || !Double.isFinite(radius) || radius < 0.0
                     || !Double.isFinite(handle) || handle <= 0.0) {
                 return Info.invalid("curve_invalid");
@@ -175,5 +178,133 @@ public final class TrackCurveGeometry {
             result.add(blockCenter2);
         }
         return result;
+    }
+
+    /**
+     * Fits an equivalent turning radius for S-shaped (parallel / anti-parallel)
+     * curves, for which Create leaves {@code getRadius()} at 0. An S bend is two
+     * ordinary bends with opposite curvature meeting at an inflection point:
+     * locate that point from the sign change of the discrete turning cross
+     * product, fit a circle to each half by least squares, then average both
+     * radii weighted by their arc length. Returns 0 when no fit is possible.
+     */
+    public static double fitEquivalentRadius(BezierConnection connection) {
+        if (connection == null) {
+            return 0.0;
+        }
+        final int sampleCount = 60;
+        double[] px = new double[sampleCount + 1];
+        double[] pz = new double[sampleCount + 1];
+        int count = 0;
+        for (int i = 0; i <= sampleCount; i++) {
+            try {
+                Vec3 point = connection.getPosition(i / (double) sampleCount);
+                if (point != null && Double.isFinite(point.x) && Double.isFinite(point.z)) {
+                    px[count] = point.x;
+                    pz[count] = point.z;
+                    count++;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (count < 12) {
+            return 0.0;
+        }
+        double previousSign = 0.0;
+        int inflection = -1;
+        for (int i = 2; i <= count - 3; i++) {
+            double cross = (px[i] - px[i - 2]) * (pz[i + 2] - pz[i])
+                    - (pz[i] - pz[i - 2]) * (px[i + 2] - px[i]);
+            if (Math.abs(cross) < 1.0E-9) {
+                continue;
+            }
+            double sign = Math.signum(cross);
+            if (previousSign != 0.0 && sign != previousSign) {
+                inflection = i;
+                break;
+            }
+            previousSign = sign;
+        }
+        if (inflection < 3 || inflection > count - 4) {
+            return 0.0;
+        }
+        double firstRadius = fitCircleRadius(px, pz, 0, inflection);
+        double secondRadius = fitCircleRadius(px, pz, inflection, count - 1);
+        if (firstRadius > 0.0 && secondRadius > 0.0) {
+            double firstLength = pathLength(px, pz, 0, inflection);
+            double secondLength = pathLength(px, pz, inflection, count - 1);
+            double total = firstLength + secondLength;
+            if (total > 0.0) {
+                return (firstRadius * firstLength + secondRadius * secondLength) / total;
+            }
+            return (firstRadius + secondRadius) * 0.5;
+        }
+        return firstRadius > 0.0 ? firstRadius : Math.max(0.0, secondRadius);
+    }
+
+    /** Least-squares circle fit (Kasa method); returns the fitted radius or 0 when degenerate. */
+    private static double fitCircleRadius(double[] px, double[] pz, int from, int to) {
+        int n = to - from + 1;
+        if (n < 4) {
+            return 0.0;
+        }
+        double meanX = 0.0;
+        double meanZ = 0.0;
+        for (int i = from; i <= to; i++) {
+            meanX += px[i];
+            meanZ += pz[i];
+        }
+        meanX /= n;
+        meanZ /= n;
+        double sxx = 0.0, sxz = 0.0, szz = 0.0, sx = 0.0, sz = 0.0;
+        double sx3 = 0.0, sxzz = 0.0, sxxz = 0.0, sz3 = 0.0;
+        for (int i = from; i <= to; i++) {
+            double x = px[i] - meanX;
+            double z = pz[i] - meanZ;
+            double xx = x * x;
+            double zz = z * z;
+            sxx += xx;
+            sxz += x * z;
+            szz += zz;
+            sx += x;
+            sz += z;
+            sx3 += xx * x;
+            sxzz += x * zz;
+            sxxz += xx * z;
+            sz3 += zz * z;
+        }
+        // Normal equations of x^2 + z^2 + D*x + E*z + F = 0.
+        double r0 = -(sx3 + sxzz);
+        double r1 = -(sxxz + sz3);
+        double r2 = -(sxx + szz);
+        double det = determinant3(sxx, sxz, sx, sxz, szz, sz, sx, sz, n);
+        if (Math.abs(det) < 1.0E-12) {
+            return 0.0;
+        }
+        double d = determinant3(r0, sxz, sx, r1, szz, sz, r2, sz, n) / det;
+        double e = determinant3(sxx, r0, sx, sxz, r1, sz, sx, r2, n) / det;
+        double f = determinant3(sxx, sxz, r0, sxz, szz, r1, sx, sz, r2) / det;
+        double centerX = -d * 0.5;
+        double centerZ = -e * 0.5;
+        double radiusSq = centerX * centerX + centerZ * centerZ - f;
+        if (!Double.isFinite(radiusSq) || radiusSq <= 0.0) {
+            return 0.0;
+        }
+        double radius = Math.sqrt(radiusSq);
+        return Double.isFinite(radius) ? radius : 0.0;
+    }
+
+    private static double determinant3(double a, double b, double c,
+                                      double d, double e, double f,
+                                      double g, double h, double i) {
+        return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+    }
+
+    private static double pathLength(double[] px, double[] pz, int from, int to) {
+        double length = 0.0;
+        for (int i = from; i < to; i++) {
+            length += Math.hypot(px[i + 1] - px[i], pz[i + 1] - pz[i]);
+        }
+        return length;
     }
 }

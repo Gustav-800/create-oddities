@@ -191,8 +191,11 @@ class TrackCurveTest {
         assertNull(plan.firstErrorToken());
         TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(curve, from, to);
         assertTrue(info.valid(), () -> "stored S curve error=" + info.error());
-        assertEquals(0.0, info.radius(), 1.0E-9);
+        assertTrue(Double.isFinite(info.radius()) && info.radius() > 0.0,
+                () -> "S curve radius should be fitted, got " + info.radius());
+        assertEquals(r1.info().radius(), info.radius(), 1.0E-6);
         assertEquals(r1.info().length(), info.length(), 1.0E-6);
+        System.out.println("S fitted radius=" + info.radius() + " length=" + info.length());
     }
 
     @Test

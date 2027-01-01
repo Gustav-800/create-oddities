@@ -106,7 +106,7 @@
   "screen.create_oddities.track_planning_blueprint.line.segment_invalid": "Invalid segment: %s",
   "screen.create_oddities.track_planning_blueprint.line.hint.straight": "Line: drag, or click start/end; auto-snaps to 16 ways",
   "screen.create_oddities.track_planning_blueprint.line.hint.select": "Select: click a node/segment; drag a node to move",
-  "screen.create_oddities.track_planning_blueprint.cost": "Estimate: standard %d long %d total %d",
+  "screen.create_oddities.track_planning_blueprint.cost": "Estimate: standard %d long %d",
   "screen.create_oddities.track_planning_blueprint.err.ref": "Segment references a missing node",
   "screen.create_oddities.track_planning_blueprint.err.duplicate": "A segment already connects these nodes",
   "screen.create_oddities.track_planning_blueprint.err.invalid": "Invalid plan data",

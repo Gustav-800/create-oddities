@@ -201,9 +201,12 @@ public final class CreateCurvePlacement {
                     true, false, curveMaterial());
             double length = curve.getLength();
             double radius = curve.getRadius();
+            if (Double.isFinite(radius) && radius <= 0.0) {
+                radius = TrackCurveGeometry.fitEquivalentRadius(curve);
+            }
             double handle = curve.getHandleLength();
-            // Create's BezierConnection leaves radius at 0 for S-shaped (parallel) curves,
-            // where no single turning radius exists; only reject negative/non-finite values.
+            // Create's BezierConnection leaves radius at 0 for S-shaped (parallel)
+            // curves; use the fitted equivalent radius (0 only when no fit is possible).
             if (!Double.isFinite(length) || length <= 0.0 || !Double.isFinite(radius) || radius < 0.0
                     || !Double.isFinite(handle) || handle <= 0.0) {
                 return Result.invalid("curve_invalid");
