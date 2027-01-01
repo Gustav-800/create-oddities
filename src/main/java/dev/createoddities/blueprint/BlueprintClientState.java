@@ -9,6 +9,9 @@ import java.util.UUID;
 public final class BlueprintClientState {
     private static volatile TrackPlanningBlueprintData data;
     private static volatile List<StationEntry> stations = List.of();
+    private static volatile boolean lastPlanSaveSuccess;
+    private static volatile String lastPlanMessageKey = "";
+    private static volatile long lastPlanMessageTime;
 
     private BlueprintClientState() {
     }
@@ -32,16 +35,40 @@ public final class BlueprintClientState {
         stations = List.copyOf(entries);
     }
 
+    public static void acceptPlanResult(boolean success, String messageKey) {
+        lastPlanSaveSuccess = success;
+        lastPlanMessageKey = messageKey == null ? "" : messageKey;
+        lastPlanMessageTime = System.currentTimeMillis();
+    }
+
+    public static boolean lastPlanSaveSuccess() {
+        return lastPlanSaveSuccess;
+    }
+
+    public static String lastPlanMessageKey() {
+        return lastPlanMessageKey;
+    }
+
+    public static long lastPlanMessageTime() {
+        return lastPlanMessageTime;
+    }
+
     public static void resetForOpen(UUID id) {
         TrackPlanningBlueprintData current = data;
         if (id == null || current == null || current.id == null || !id.equals(current.id)) {
             data = null;
             stations = List.of();
+            lastPlanSaveSuccess = false;
+            lastPlanMessageKey = "";
+            lastPlanMessageTime = 0L;
         }
     }
 
     public static void clear() {
         data = null;
         stations = List.of();
+        lastPlanSaveSuccess = false;
+        lastPlanMessageKey = "";
+        lastPlanMessageTime = 0L;
     }
 }

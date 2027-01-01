@@ -7,6 +7,8 @@ import com.simibubi.create.content.trains.station.GlobalStation;
 import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.content.blueprint.TrackPlanningBlueprintItem;
 import dev.createoddities.network.BlueprintActionPayload;
+import dev.createoddities.network.BlueprintPlanResultPayload;
+import dev.createoddities.network.BlueprintPlanSavePayload;
 import dev.createoddities.network.BlueprintStationListPayload;
 import dev.createoddities.network.BlueprintSyncPayload;
 import net.minecraft.core.BlockPos;
@@ -402,6 +404,91 @@ public final class BlueprintServer {
             }
         }
         return heights;
+    }
+
+    /**
+     * Saves a client-drafted plan after re-validating every segment against
+     * the 16-direction grid, the blueprint's current range and its surveyed
+     * chunks. The plan revision is used as an optimistic lock.
+     */
+    public static void handleSavePlan(ServerPlayer player, BlueprintPlanSavePayload payload) {
+        if (payload == null || payload.blueprintId() == null) {
+            return;
+        }
+        if (!OdditiesServerConfig.isTrackPlanningBlueprintEnabled()) {
+            sendPlanResult(player, false, "message.create_oddities.track_planning_blueprint.disabled");
+            return;
+        }
+        ItemStack stack = findBlueprint(player, payload.blueprintId());
+        TrackPlanningBlueprintData data = stack.isEmpty() ? null : TrackPlanningBlueprintData.read(stack);
+        if (data == null || data.id == null || !data.id.equals(payload.blueprintId())) {
+            sendPlanResult(player, false, "message.create_oddities.track_planning_blueprint.not_found");
+            return;
+        }
+        if (data.dimension == null || !player.level().dimension().location().equals(data.dimension)) {
+            sendPlanResult(player, false, "message.create_oddities.track_planning_blueprint.wrong_dimension");
+            return;
+        }
+        if (payload.basePlanRevision() != data.planRevision) {
+            sendPlanResult(player, false, TrackPlan.errorKey("stale"));
+            return;
+        }
+        TrackPlan plan = TrackPlan.fromTag(payload.plan());
+        String errorKey = validatePlan(plan, data);
+        if (errorKey != null) {
+            sendPlanResult(player, false, errorKey);
+            return;
+        }
+        data.plan.replaceWith(plan);
+        data.planRevision++;
+        data.revision++;
+        data.write(stack);
+        player.getInventory().setChanged();
+        sendSync(player, data);
+        sendPlanResult(player, true, "screen.create_oddities.track_planning_blueprint.save.saved");
+    }
+
+    /** Returns a translation key for the first validation failure, or null when valid. */
+    private static String validatePlan(TrackPlan plan, TrackPlanningBlueprintData data) {
+        TrackPlanRange range = data.range();
+        if (range == null) {
+            return "message.create_oddities.track_planning_blueprint.need_station";
+        }
+        String geometryError = plan.firstErrorToken();
+        if (geometryError != null) {
+            return TrackPlan.errorKey(geometryError);
+        }
+        for (TrackPlan.PlanNode node : plan.nodes) {
+            if (!range.contains(node.x, node.z)
+                    || !isSurveyed(data, (int) Math.floor(node.x), (int) Math.floor(node.z))) {
+                return TrackPlan.errorKey("unsurveyed");
+            }
+        }
+        for (TrackPlan.PlanSegment segment : plan.segments) {
+            TrackPlan.SegmentGeometry geometry = plan.analyze(segment);
+            if (!geometry.valid()) {
+                return TrackPlan.errorKey(geometry.error());
+            }
+            TrackPlan.PlanNode from = plan.findNode(segment.from);
+            for (int[] block : TrackPlan.blockPositions(from, geometry)) {
+                int bx = block[0];
+                int bz = block[1];
+                if (!range.contains(bx + 0.5, bz + 0.5) || !isSurveyed(data, bx, bz)) {
+                    return TrackPlan.errorKey("unsurveyed");
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isSurveyed(TrackPlanningBlueprintData data, int blockX, int blockZ) {
+        int chunkX = blockX >> 4;
+        int chunkZ = blockZ >> 4;
+        return data.terrain.containsKey(ChunkPos.asLong(chunkX, chunkZ));
+    }
+
+    private static void sendPlanResult(ServerPlayer player, boolean success, String messageKey) {
+        PacketDistributor.sendToPlayer(player, new BlueprintPlanResultPayload(success, messageKey));
     }
 
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {

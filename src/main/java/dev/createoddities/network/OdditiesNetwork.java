@@ -48,5 +48,19 @@ public final class OdditiesNetwork {
                         dev.createoddities.blueprint.BlueprintServer.handleAction(player, payload);
                     }
                 }));
+        event.registrar("1").playToServer(
+                BlueprintPlanSavePayload.TYPE,
+                BlueprintPlanSavePayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof net.minecraft.server.level.ServerPlayer player) {
+                        dev.createoddities.blueprint.BlueprintServer.handleSavePlan(player, payload);
+                    }
+                }));
+        event.registrar("1").playToClient(
+                BlueprintPlanResultPayload.TYPE,
+                BlueprintPlanResultPayload.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() ->
+                        dev.createoddities.blueprint.BlueprintClientState.acceptPlanResult(
+                                payload.success(), payload.messageKey())));
     }
 }

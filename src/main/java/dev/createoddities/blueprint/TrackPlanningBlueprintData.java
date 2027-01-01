@@ -18,14 +18,17 @@ import java.util.UUID;
 /** Persistent data of one Track Planning Blueprint item. */
 public final class TrackPlanningBlueprintData {
     public static final String ROOT_KEY = "TrackPlanningBlueprint";
-    public static final int FORMAT_VERSION = 2;
+    public static final int FORMAT_VERSION = 3;
     public static final int SAMPLE_SIZE = 4;
     public static final int SAMPLES_PER_CHUNK = SAMPLE_SIZE * SAMPLE_SIZE;
 
     public UUID id;
     public ResourceLocation dimension;
     public int revision;
+    public int planRevision;
     public boolean surveying;
+    /** Saved planning geometry (straight segments for now; curves/ramps later). */
+    public final TrackPlan plan = new TrackPlan();
     public final List<StationEntry> stations = new ArrayList<>();
     /** Chunk long -> 16 surface heights (4x4 samples at local x/z = sx*4+2). */
     public final Map<Long, int[]> terrain = new HashMap<>();
@@ -50,6 +53,22 @@ public final class TrackPlanningBlueprintData {
             points.add(new int[]{station.pos().getX(), station.pos().getZ()});
         }
         return TrackPlanRange.fromStationBlocks(points);
+    }
+
+    /** Deep copy, used for the client-side unsaved draft and sync merging. */
+    public TrackPlanningBlueprintData copy() {
+        TrackPlanningBlueprintData copy = new TrackPlanningBlueprintData();
+        copy.id = id;
+        copy.dimension = dimension;
+        copy.revision = revision;
+        copy.planRevision = planRevision;
+        copy.surveying = surveying;
+        copy.stations.addAll(stations);
+        for (Map.Entry<Long, int[]> entry : terrain.entrySet()) {
+            copy.terrain.put(entry.getKey(), entry.getValue().clone());
+        }
+        copy.plan.replaceWith(plan);
+        return copy;
     }
 
     public int cleanOutside(TrackPlanRange range) {
@@ -79,6 +98,7 @@ public final class TrackPlanningBlueprintData {
             tag.putString("dimension", dimension.toString());
         }
         tag.putInt("revision", revision);
+        tag.putInt("planRevision", planRevision);
         tag.putBoolean("surveying", surveying);
         ListTag stationList = new ListTag();
         for (StationEntry station : stations) {
@@ -94,6 +114,7 @@ public final class TrackPlanningBlueprintData {
             terrainList.add(chunk);
         }
         tag.put("terrain", terrainList);
+        tag.put("plan", plan.toTag());
         return tag;
     }
 
@@ -106,6 +127,7 @@ public final class TrackPlanningBlueprintData {
         data.dimension = tag.contains("dimension", Tag.TAG_STRING)
                 ? ResourceLocation.tryParse(tag.getString("dimension")) : null;
         data.revision = tag.getInt("revision");
+        data.planRevision = tag.getInt("planRevision");
         data.surveying = tag.getBoolean("surveying");
         ListTag stationList = tag.getList("stations", Tag.TAG_COMPOUND);
         for (int i = 0; i < stationList.size(); i++) {
@@ -123,10 +145,12 @@ public final class TrackPlanningBlueprintData {
             }
         }
         // Format 1 heights included trees/grass; drop them so the map is re-surveyed
-        // with the clean ground-surface sampling.
+        // with the clean ground-surface sampling. Format 3 only adds the planning
+        // geometry and keeps all existing survey data.
         if (tag.getInt("formatVersion") < 2) {
             data.terrain.clear();
         }
+        data.plan.replaceWith(TrackPlan.fromTag(tag.getCompound("plan")));
         return data;
     }
 
