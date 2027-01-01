@@ -158,6 +158,8 @@ public final class TrackPlanningMapScreen extends Screen {
     private UUID selectedCurveId;
     private PendingStart pendingStart;
     private CurveSnap curveStart;
+    /** Wheel notches rotating a free second endpoint's axis relative to the first endpoint (default 0 = same). */
+    private int curveEndTurn;
     private UUID draggingNodeId;
     private boolean dragUndoPushed;
     private String heightTargetKey = "";
@@ -477,6 +479,7 @@ public final class TrackPlanningMapScreen extends Screen {
         selectedCurveId = null;
         pendingStart = null;
         curveStart = null;
+        curveEndTurn = 0;
         straightDragging = false;
         draggingNodeId = null;
     }
@@ -1559,6 +1562,68 @@ public final class TrackPlanningMapScreen extends Screen {
      * while placing the second endpoint forces its axis equal to the first
      * endpoint's axis (parallel/S connection).</p>
      */
+    /** Raw axis of the first endpoint (free first endpoint defaults to E-W). */
+    private double[] firstAxis(CurveSnap start) {
+        if (Math.hypot(start.axisX(), start.axisZ()) > 1.0E-9) {
+            return new double[]{start.axisX(), start.axisZ()};
+        }
+        return new double[]{CURVE_AXES[0][0], CURVE_AXES[0][1]};
+    }
+
+    private int axisIndex(double x, double z) {
+        double len = Math.hypot(x, z);
+        if (len < 1.0E-9) {
+            return 0;
+        }
+        for (int i = 0; i < CURVE_AXES.length; i++) {
+            double cross = x * CURVE_AXES[i][1] - z * CURVE_AXES[i][0];
+            if (Math.abs(cross) < 1.0E-6 * len) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Direction of the second endpoint. If it snaps to a straight line (world
+     * or planned) or a planned curve endpoint, that line's own axis is kept.
+     * For a free point the default is the first endpoint's direction; each
+     * mouse-wheel notch rotates the free endpoint's axis by one aligned
+     * orientation (8 undirected axes). Shift forces the default direction.
+     */
+    private double[] secondAxis(CurveSnap start, CurveSnap end) {
+        if (Math.hypot(end.axisX(), end.axisZ()) > 1.0E-9) {
+            return new double[]{end.axisX(), end.axisZ()};
+        }
+        double[] first = firstAxis(start);
+        if (net.minecraft.client.gui.screens.Screen.hasShiftDown() || curveEndTurn == 0) {
+            return first;
+        }
+        int base = axisIndex(first[0], first[1]);
+        int index = ((base + curveEndTurn) % CURVE_AXES.length + CURVE_AXES.length) % CURVE_AXES.length;
+        return new double[]{CURVE_AXES[index][0], CURVE_AXES[index][1]};
+    }
+
+    private static String axisLabel(double axisX, double axisZ) {
+        double len = Math.hypot(axisX, axisZ);
+        if (len < 1.0E-9) {
+            return "-";
+        }
+        for (int i = 0; i < CURVE_AXES.length; i++) {
+            double cross = axisX * CURVE_AXES[i][1] - axisZ * CURVE_AXES[i][0];
+            if (Math.abs(cross) < 1.0E-6 * len) {
+                return TrackPlan.DIRECTIONS.get(i).abbreviation();
+            }
+        }
+        return "?";
+    }
+
+    /**
+     * Curve preview built from Create's own placement algorithm (ported
+     * TrackPlacement.tryConnect): axis flips, sharpness/turn limits, endpoint
+     * extents (lead-in straight blocks) and the final BezierConnection.
+     * Ctrl passes maximiseTurn (Create's smoothest-turn branch).
+     */
     private CurvePreview computeCurvePreview(CurveSnap start, CurveSnap end) {
         if (start == null || end == null) {
             return null;
@@ -1583,50 +1648,20 @@ public final class TrackPlanningMapScreen extends Screen {
         if (Math.abs(startY - blockY1) > 1.0E-3 || Math.abs(endY - blockY2) > 1.0E-3) {
             return new CurvePreview(end, startY, endY, distance, null, "curve_height_grid");
         }
-        boolean shift = net.minecraft.client.gui.screens.Screen.hasShiftDown();
         boolean maximiseTurn = net.minecraft.client.gui.screens.Screen.hasControlDown();
-        double[][] startAxes = startSnapped
-                ? new double[][]{{start.axisX(), start.axisZ()}} : CURVE_AXES;
-        double[][] fixedEndAxes = endSnapped
-                ? new double[][]{{end.axisX(), end.axisZ()}} : CURVE_AXES;
-        CreateCurvePlacement.Result best = null;
-        String firstError = null;
-        for (double[] axis1 : startAxes) {
-            double[][] endAxes = shift
-                    ? new double[][]{{axis1[0], axis1[1]}}
-                    : fixedEndAxes;
-            for (double[] axis2 : endAxes) {
-                CreateCurvePlacement.Result result = CreateCurvePlacement.place(
-                        pos1, axis1[0], axis1[1], pos2, axis2[0], axis2[1], maximiseTurn);
-                if (!result.valid() || result.curve() == null) {
-                    if (firstError == null) {
-                        firstError = result.error() == null ? "curve_invalid" : result.error();
-                    }
-                    continue;
-                }
-                String surveyError = placementSurveyError(result);
-                if (surveyError != null) {
-                    if (firstError == null) {
-                        firstError = surveyError;
-                    }
-                    continue;
-                }
-                if (best == null) {
-                    best = result;
-                    continue;
-                }
-                double score = maximiseTurn ? result.info().radius() : result.info().length();
-                double bestScore = maximiseTurn ? best.info().radius() : best.info().length();
-                if (maximiseTurn ? score > bestScore + 1.0E-9 : score < bestScore - 1.0E-9) {
-                    best = result;
-                }
-            }
-        }
-        if (best == null) {
+        double[] axis1 = firstAxis(start);
+        double[] axis2 = secondAxis(start, end);
+        CreateCurvePlacement.Result result = CreateCurvePlacement.place(
+                pos1, axis1[0], axis1[1], pos2, axis2[0], axis2[1], maximiseTurn);
+        if (!result.valid() || result.curve() == null) {
             return new CurvePreview(end, blockY1, blockY2, distance, null,
-                    firstError == null ? "curve_invalid" : firstError);
+                    result.error() == null ? "curve_invalid" : result.error());
         }
-        return new CurvePreview(end, blockY1, blockY2, distance, best, null);
+        String surveyError = placementSurveyError(result);
+        if (surveyError != null) {
+            return new CurvePreview(end, blockY1, blockY2, distance, null, surveyError);
+        }
+        return new CurvePreview(end, blockY1, blockY2, distance, result, null);
     }
 
     private boolean plannedStraightCovers(double cx, double cy, double cz, double rawAxisX, double rawAxisZ) {
@@ -1750,6 +1785,7 @@ public final class TrackPlanningMapScreen extends Screen {
             TrackPlan.PlanCurve curve = draft.plan.addCurve(from.id, to.id,
                     placement.a1x(), placement.a1z(), placement.a2x(), placement.a2z());
             curveStart = null;
+            curveEndTurn = 0;
             selectedCurveId = curve.id;
             selectedSegmentId = null;
             selectedNodeId = null;
@@ -1872,6 +1908,7 @@ public final class TrackPlanningMapScreen extends Screen {
     private void cancelPendingOrSelection() {
         if (curveStart != null) {
             curveStart = null;
+            curveEndTurn = 0;
             refreshHeightTarget(true);
             return;
         }
@@ -2331,16 +2368,18 @@ public final class TrackPlanningMapScreen extends Screen {
                                 ? "screen.create_oddities.track_planning_blueprint.type.long"
                                 : "screen.create_oddities.track_planning_blueprint.type.ordinary");
                         info2 = tr("screen.create_oddities.track_planning_blueprint.line.preview",
-                                pdir.abbreviation(), ptype, preview.geometry().length(),
+                                pdir.abbreviation(), ptype, Math.round(preview.geometry().length()),
                                 preview.geometry().steps());
                     }
                 }
             }
         } else if (tool == Tool.CURVE && curveStart != null) {
+            CurveSnap hoverSnap = insideMap(mouseX, mouseY) ? findCurveSnapAt(mouseX, mouseY) : null;
+            double[] endAxisNow = hoverSnap == null ? firstAxis(curveStart) : secondAxis(curveStart, hoverSnap);
             info1 = tr("screen.create_oddities.track_planning_blueprint.curve.pending",
-                    formatCoord(curveStart.x()), formatCoord(curveStart.z()));
+                    formatCoord(curveStart.x()), formatCoord(curveStart.z()), axisLabel(endAxisNow[0], endAxisNow[1]));
             if (insideMap(mouseX, mouseY)) {
-                CurveSnap snap = findCurveSnapAt(mouseX, mouseY);
+                CurveSnap snap = hoverSnap;
                 if (snap == null) {
                     info2 = tr("screen.create_oddities.track_planning_blueprint.curve.snap_hint");
                 } else {
@@ -2363,7 +2402,7 @@ public final class TrackPlanningMapScreen extends Screen {
             TrackCurveGeometry.Info ci = TrackCurveGeometry.analyze(selCurve, cf, ct);
             if (ci.valid()) {
                 info1 = tr("screen.create_oddities.track_planning_blueprint.curve.info1",
-                        formatNum(ci.length()), ci.trackCost());
+                        Math.round(ci.length()), ci.trackCost());
                 info2 = tr("screen.create_oddities.track_planning_blueprint.curve.info2",
                         formatNum(ci.radius()), formatNum(Math.hypot(ct.x - cf.x, ct.z - cf.z)),
                         TrackCurveGeometry.maxPlacementLength());
@@ -2383,7 +2422,7 @@ public final class TrackPlanningMapScreen extends Screen {
                         ? "screen.create_oddities.track_planning_blueprint.type.long"
                         : "screen.create_oddities.track_planning_blueprint.type.ordinary");
                 info1 = tr("screen.create_oddities.track_planning_blueprint.line.segment",
-                        dir.abbreviation(), type, geometry.steps(), geometry.length(),
+                        dir.abbreviation(), type, geometry.steps(), Math.round(geometry.length()),
                         from == null ? 0.0 : from.y);
             } else {
                 info1 = tr("screen.create_oddities.track_planning_blueprint.line.segment_invalid",
@@ -2763,6 +2802,7 @@ public final class TrackPlanningMapScreen extends Screen {
                     }
                     if (curveStart == null) {
                         curveStart = snap;
+                        curveEndTurn = 0;
                         pendingStart = null;
                         selectedNodeId = null;
                         selectedSegmentId = null;
@@ -2881,6 +2921,14 @@ public final class TrackPlanningMapScreen extends Screen {
                 stationScroll = Math.max(0, stationScroll - (int) Math.signum(scrollY) * 3);
                 return true;
             }
+        }
+        if (tab == Tab.PLAN && tool == Tool.CURVE && curveStart != null && insideMap(mouseX, mouseY)) {
+            if (scrollY > 0.0) {
+                curveEndTurn = (curveEndTurn + 1) % CURVE_AXES.length;
+            } else if (scrollY < 0.0) {
+                curveEndTurn = (curveEndTurn + CURVE_AXES.length - 1) % CURVE_AXES.length;
+            }
+            return true;
         }
         TrackPlanningBlueprintData data = visibleData();
         TrackPlanRange range = data == null ? null : data.range();
