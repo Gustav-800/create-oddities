@@ -2035,6 +2035,17 @@ public final class TrackPlanningMapScreen extends Screen {
         return text;
     }
 
+    /** Create reports radius 0 for S-shaped curves, which have no single turning radius. */
+    private static String formatRadius(double radius) {
+        if (!Double.isFinite(radius)) {
+            return "?";
+        }
+        if (radius <= 0.0) {
+            return tr("screen.create_oddities.track_planning_blueprint.curve.radius_infinite");
+        }
+        return formatNum(radius);
+    }
+
     private static String formatCoord(double value) {
         return formatNum(formatCoordValue(value));
     }
@@ -2176,7 +2187,7 @@ public final class TrackPlanningMapScreen extends Screen {
             graphics.fill(rx1, rz1, rx1 + 1, rz2, 0xFFB8CEDC);
             graphics.fill(rx2 - 1, rz1, rx2, rz2, 0xFFB8CEDC);
             // Existing Create tracks (only in surveyed range chunks), behind planned lines.
-            drawExistingRailOverlay(graphics, mapSize);
+            drawExistingRailOverlay(graphics, mapSize, mouseX, mouseY);
             // Station markers.
             for (StationEntry station : data.stations) {
                 StationEntry liveStation = liveStation(station);
@@ -2392,7 +2403,7 @@ public final class TrackPlanningMapScreen extends Screen {
                         } else {
                             info2 = tr("screen.create_oddities.track_planning_blueprint.curve.preview",
                                     formatNum(preview.distance()), TrackCurveGeometry.maxPlacementLength(),
-                                    formatNum(preview.placement().info().radius()));
+                                    formatRadius(preview.placement().info().radius()));
                         }
                     }
                 }
@@ -2405,7 +2416,7 @@ public final class TrackPlanningMapScreen extends Screen {
                 info1 = tr("screen.create_oddities.track_planning_blueprint.curve.info1",
                         Math.round(ci.length()), ci.trackCost());
                 info2 = tr("screen.create_oddities.track_planning_blueprint.curve.info2",
-                        formatNum(ci.radius()), formatNum(Math.hypot(ct.x - cf.x, ct.z - cf.z)),
+                        formatRadius(ci.radius()), formatNum(Math.hypot(ct.x - cf.x, ct.z - cf.z)),
                         TrackCurveGeometry.maxPlacementLength());
             } else {
                 info1 = tr("screen.create_oddities.track_planning_blueprint.curve.selected_invalid",
@@ -2483,11 +2494,22 @@ public final class TrackPlanningMapScreen extends Screen {
         }
     }
 
-    private void drawExistingRailOverlay(GuiGraphics graphics, int mapSize) {
+    /**
+     * Screen distance (in GUI pixels) within which an existing rail (drawn in
+     * grey) is considered covered by a planned or actively previewed line and
+     * is therefore not drawn. The planned lines themselves are drawn on top;
+     * skipping the grey pixels underneath prevents the two 2px strokes from
+     * showing a doubled/offset line where they overlap, while parts of the
+     * existing rail that are not covered keep their normal grey stroke.
+     */
+    private static final double PLAN_OVERLAP_TOLERANCE = 2.0;
+
+    private void drawExistingRailOverlay(GuiGraphics graphics, int mapSize, int mouseX, int mouseY) {
         if (draft == null || draft.range() == null || railData.polylines().isEmpty()) {
             return;
         }
         TrackPlanRange range = draft.range();
+        List<double[]> planLines = planScreenCenterlines(mapSize, mouseX, mouseY);
         for (ClientRailMapData.Polyline line : railData.polylines()) {
             List<Vec3> points = line.points();
             for (int i = 0; i + 1 < points.size(); i++) {
@@ -2505,9 +2527,179 @@ public final class TrackPlanningMapScreen extends Screen {
                 double az = toScreenZ(a.z, mapSize);
                 double bx2 = toScreenX(b.x, mapSize);
                 double bz2 = toScreenZ(b.z, mapSize);
-                drawClippedLine(graphics, ax, az, bx2, bz2, mapSize, 0xFFD0D8E0, 2);
+                drawExistingRailLine(graphics, ax, az, bx2, bz2, mapSize, planLines);
             }
         }
+    }
+
+    /**
+     * Screen-space centre lines of everything that is planned or currently
+     * previewed: saved straight segments, saved curves (with their block-centre
+     * stubs), the straight-tool preview and the curve-tool preview (lead-in
+     * straights plus the Bezier itself). Existing grey rails are hidden within
+     * {@link #PLAN_OVERLAP_TOLERANCE} of these.
+     */
+    private List<double[]> planScreenCenterlines(int mapSize, int mouseX, int mouseY) {
+        List<double[]> lines = new ArrayList<>();
+        if (draft == null || draft.plan == null) {
+            return lines;
+        }
+        for (TrackPlan.PlanCurve curve : draft.plan.curves) {
+            TrackPlan.PlanNode a = draft.plan.findNode(curve.from);
+            TrackPlan.PlanNode b = draft.plan.findNode(curve.to);
+            if (a == null || b == null) {
+                continue;
+            }
+            try {
+                List<Vec3> points = TrackCurveGeometry.polyline(
+                        TrackCurveGeometry.connection(curve, a, b), new Vec3(a.x, a.y, a.z), new Vec3(b.x, b.y, b.z));
+                for (int i = 0; i + 1 < points.size(); i++) {
+                    Vec3 p = points.get(i);
+                    Vec3 q = points.get(i + 1);
+                    lines.add(new double[]{toScreenX(p.x, mapSize), toScreenZ(p.z, mapSize),
+                            toScreenX(q.x, mapSize), toScreenZ(q.z, mapSize)});
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        for (TrackPlan.PlanSegment segment : draft.plan.segments) {
+            TrackPlan.PlanNode a = draft.plan.findNode(segment.from);
+            TrackPlan.PlanNode b = draft.plan.findNode(segment.to);
+            if (a == null || b == null) {
+                continue;
+            }
+            lines.add(new double[]{toScreenX(a.x, mapSize), toScreenZ(a.z, mapSize),
+                    toScreenX(b.x, mapSize), toScreenZ(b.z, mapSize)});
+        }
+        // Active straight-tool preview.
+        if (pendingStart != null && insideMap(mouseX, mouseY)) {
+            Preview preview = computePreview(mouseX, mouseY);
+            if (preview != null) {
+                lines.add(new double[]{toScreenX(pendingStart.x, mapSize), toScreenZ(pendingStart.z, mapSize),
+                        toScreenX(preview.x(), mapSize), toScreenZ(preview.z(), mapSize)});
+            }
+        }
+        // Active curve-tool preview (lead-in straights + Bezier).
+        if (curveStart != null && insideMap(mouseX, mouseY)) {
+            CurveSnap snap = findCurveSnapAt(mouseX, mouseY);
+            CurvePreview preview = snap == null ? null : computeCurvePreview(curveStart, snap);
+            if (preview != null && preview.error() == null && preview.placement() != null) {
+                try {
+                    CreateCurvePlacement.Result placement = preview.placement();
+                    if (placement.end1Extent() > 0) {
+                        lines.add(new double[]{
+                                toScreenX(placement.pos1().getX() + 0.5, mapSize),
+                                toScreenZ(placement.pos1().getZ() + 0.5, mapSize),
+                                toScreenX(placement.target1().getX() + 0.5, mapSize),
+                                toScreenZ(placement.target1().getZ() + 0.5, mapSize)});
+                    }
+                    if (placement.end2Extent() > 0) {
+                        lines.add(new double[]{
+                                toScreenX(placement.pos2().getX() + 0.5, mapSize),
+                                toScreenZ(placement.pos2().getZ() + 0.5, mapSize),
+                                toScreenX(placement.target2().getX() + 0.5, mapSize),
+                                toScreenZ(placement.target2().getZ() + 0.5, mapSize)});
+                    }
+                    Vec3 c1 = new Vec3(placement.target1().getX() + 0.5,
+                            placement.target1().getY(), placement.target1().getZ() + 0.5);
+                    Vec3 c2 = new Vec3(placement.target2().getX() + 0.5,
+                            placement.target2().getY(), placement.target2().getZ() + 0.5);
+                    List<Vec3> points = TrackCurveGeometry.polyline(placement.curve(), c1, c2);
+                    for (int i = 0; i + 1 < points.size(); i++) {
+                        Vec3 p = points.get(i);
+                        Vec3 q = points.get(i + 1);
+                        lines.add(new double[]{toScreenX(p.x, mapSize), toScreenZ(p.z, mapSize),
+                                toScreenX(q.x, mapSize), toScreenZ(q.z, mapSize)});
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return lines;
+    }
+
+    /** Clipped 2px grey stroke that skips pixels covered by any planned/preview line. */
+    private static void drawExistingRailLine(GuiGraphics graphics, double x0, double y0,
+                                             double x1, double y1, int mapSize, List<double[]> planLines) {
+        double minX = MAP_X;
+        double minY = MAP_Y;
+        double maxX = MAP_X + mapSize;
+        double maxY = MAP_Y + mapSize;
+        double dx = x1 - x0;
+        double dy = y1 - y0;
+        double t0 = 0.0;
+        double t1 = 1.0;
+        double[] p = {-dx, dx, -dy, dy};
+        double[] q = {x0 - minX, maxX - x0, y0 - minY, maxY - y0};
+        for (int i = 0; i < 4; i++) {
+            if (Math.abs(p[i]) < 1.0E-9) {
+                if (q[i] < 0.0) {
+                    return;
+                }
+            } else {
+                double r = q[i] / p[i];
+                if (p[i] < 0.0) {
+                    t0 = Math.max(t0, r);
+                } else {
+                    t1 = Math.min(t1, r);
+                }
+            }
+        }
+        if (t0 > t1) {
+            return;
+        }
+        int sx0 = (int) Math.round(x0 + t0 * dx);
+        int sy0 = (int) Math.round(y0 + t0 * dy);
+        int sx1 = (int) Math.round(x0 + t1 * dx);
+        int sy1 = (int) Math.round(y0 + t1 * dy);
+        int steps = Math.max(Math.abs(sx1 - sx0), Math.abs(sy1 - sy0));
+        if (steps == 0) {
+            for (int ox = -1; ox <= 0; ox++) {
+                for (int oy = -1; oy <= 0; oy++) {
+                    drawExistingRailPixel(graphics, sx0 + ox, sy0 + oy, planLines);
+                }
+            }
+            return;
+        }
+        for (int i = 0; i <= steps; i++) {
+            double t = i / (double) steps;
+            int x = (int) Math.round(sx0 + (sx1 - sx0) * t);
+            int y = (int) Math.round(sy0 + (sy1 - sy0) * t);
+            for (int ox = -1; ox <= 0; ox++) {
+                for (int oy = -1; oy <= 0; oy++) {
+                    drawExistingRailPixel(graphics, x + ox, y + oy, planLines);
+                }
+            }
+        }
+    }
+
+    private static void drawExistingRailPixel(GuiGraphics graphics, int px, int py, List<double[]> planLines) {
+        if (isCoveredByPlanLine(px + 0.5, py + 0.5, planLines)) {
+            return;
+        }
+        graphics.fill(px, py, px + 1, py + 1, 0xFFD0D8E0);
+    }
+
+    private static boolean isCoveredByPlanLine(double px, double py, List<double[]> planLines) {
+        double toleranceSq = PLAN_OVERLAP_TOLERANCE * PLAN_OVERLAP_TOLERANCE;
+        for (double[] s : planLines) {
+            if (distanceSqPointSegment(px, py, s[0], s[1], s[2], s[3]) <= toleranceSq) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static double distanceSqPointSegment(double px, double py,
+                                                 double ax, double ay, double bx, double by) {
+        double dx = bx - ax;
+        double dy = by - ay;
+        double len2 = dx * dx + dy * dy;
+        double t = len2 < 1.0E-12 ? 0.0
+                : Mth.clamp(((px - ax) * dx + (py - ay) * dy) / len2, 0.0, 1.0);
+        double qx = ax + t * dx - px;
+        double qy = ay + t * dy - py;
+        return qx * qx + qy * qy;
     }
 
     private void drawPlanOverlay(GuiGraphics graphics, int mapSize, int mouseX, int mouseY) {

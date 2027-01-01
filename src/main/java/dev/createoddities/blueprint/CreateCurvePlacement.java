@@ -202,7 +202,9 @@ public final class CreateCurvePlacement {
             double length = curve.getLength();
             double radius = curve.getRadius();
             double handle = curve.getHandleLength();
-            if (!Double.isFinite(length) || length <= 0.0 || !Double.isFinite(radius) || radius <= 0.0
+            // Create's BezierConnection leaves radius at 0 for S-shaped (parallel) curves,
+            // where no single turning radius exists; only reject negative/non-finite values.
+            if (!Double.isFinite(length) || length <= 0.0 || !Double.isFinite(radius) || radius < 0.0
                     || !Double.isFinite(handle) || handle <= 0.0) {
                 return Result.invalid("curve_invalid");
             }

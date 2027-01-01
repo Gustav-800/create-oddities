@@ -165,6 +165,37 @@ class TrackCurveTest {
     }
 
     @Test
+    void sShapedCurveIsPlaceable() {
+        CreateCurvePlacement.Result r1 = CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
+                new BlockPos(20, 64, 6), 1.0, 0.0, false);
+        assertTrue(r1.valid(), () -> "same direction error=" + r1.error() + " extents=" + r1.end1Extent() + "," + r1.end2Extent());
+        CreateCurvePlacement.Result r2 = CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
+                new BlockPos(20, 64, 6), -1.0, 0.0, false);
+        assertTrue(r2.valid(), () -> "opposite direction error=" + r2.error());
+        assertEquals(r1.info().length(), r2.info().length(), 1.0E-6);
+        // Try a tighter lateral offset typical of adjacent parallel tracks.
+        for (int dz = 1; dz <= 8; dz++) {
+            CreateCurvePlacement.Result r = CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
+                    new BlockPos(20, 64, dz), 1.0, 0.0, false);
+            System.out.println("S dz=" + dz + " valid=" + r.valid() + " error=" + r.error() + " ext=" + r.end1Extent() + "/" + r.end2Extent());
+        }
+        // Stored representation: Create leaves radius at 0 for S-shaped bends
+        // (no single turning radius). A saved S curve must still validate.
+        TrackPlan plan = new TrackPlan();
+        TrackPlan.PlanNode from = plan.addNode(r1.target1().getX() + 0.5, r1.target1().getY(),
+                r1.target1().getZ() + 0.5);
+        TrackPlan.PlanNode to = plan.addNode(r1.target2().getX() + 0.5, r1.target2().getY(),
+                r1.target2().getZ() + 0.5);
+        TrackPlan.PlanCurve curve = plan.addCurve(from.id, to.id,
+                r1.a1x(), r1.a1z(), r1.a2x(), r1.a2z());
+        assertNull(plan.firstErrorToken());
+        TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(curve, from, to);
+        assertTrue(info.valid(), () -> "stored S curve error=" + info.error());
+        assertEquals(0.0, info.radius(), 1.0E-9);
+        assertEquals(r1.info().length(), info.length(), 1.0E-6);
+    }
+
+    @Test
     void createPlacementRejectsTooFarAndTooSharp() {
         assertEquals("too_far", CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
                 new BlockPos(2000, 64, 0), 1.0, 0.0, false).error());

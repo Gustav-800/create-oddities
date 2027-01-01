@@ -114,7 +114,8 @@ public final class TrackCurveGeometry {
             double length = connection.getLength();
             double radius = connection.getRadius();
             double handle = connection.getHandleLength();
-            if (!Double.isFinite(length) || length <= 0.0 || !Double.isFinite(radius) || radius <= 0.0
+            // S-shaped (parallel) curves have no single radius: Create leaves it at 0.
+            if (!Double.isFinite(length) || length <= 0.0 || !Double.isFinite(radius) || radius < 0.0
                     || !Double.isFinite(handle) || handle <= 0.0) {
                 return Info.invalid("curve_invalid");
             }
