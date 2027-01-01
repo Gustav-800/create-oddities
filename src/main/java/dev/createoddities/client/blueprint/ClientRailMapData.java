@@ -33,8 +33,8 @@ public final class ClientRailMapData {
     }
 
     /**
-     * A straight-track block node usable as a curve endpoint. The axis is the
-     * undirected unit direction of the straight line at this node.
+     * A straight-track block usable as a curve endpoint. The axis is the raw
+     * Create lattice axis vector (cardinal length 1, diagonal sqrt(2), long sqrt(5)).
      */
     public record LineSnap(double x, double y, double z, double axisX, double axisZ) {
     }
@@ -147,11 +147,16 @@ public final class ClientRailMapData {
                             if (points.size() >= 2) {
                                 lines.add(new Polyline(List.copyOf(points)));
                             }
-                            double axisLen = dir.stepLength();
-                            double axisX = dir.stepX() / axisLen;
-                            double axisZ = dir.stepZ() / axisLen;
-                            for (Vec3 snapPoint : points) {
-                                lineSnaps.add(new LineSnap(snapPoint.x, snapPoint.y, snapPoint.z, axisX, axisZ));
+                            // Snap points are track-block centres (midway between two
+                            // consecutive graph lattice points); the axis stays Create's
+                            // raw lattice vector for the placement algorithm.
+                            double axisX = dir.stepX();
+                            double axisZ = dir.stepZ();
+                            for (int k = 0; k + 1 < points.size(); k++) {
+                                Vec3 a = points.get(k);
+                                Vec3 b = points.get(k + 1);
+                                lineSnaps.add(new LineSnap((a.x + b.x) * 0.5, (a.y + b.y) * 0.5,
+                                        (a.z + b.z) * 0.5, axisX, axisZ));
                             }
                         } else {
                             // Sloped/unsupported straight edge: draw it, keep only its endpoints snappable.

@@ -11,17 +11,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Create-compatible geometry for planned horizontal curves.
+ * Create-compatible geometry for planned curves.
  *
- * <p>The actual curve math is Create's own {@link BezierConnection}: endpoints
- * plus unit tangent axes pointing from each endpoint into the curve. Handle
- * length, curve length, equivalent radius and required track items are all
- * computed by Create, exactly like in-world curve placement. The extra checks
- * mirror the basic rules of {@code TrackPlacement.tryConnect}: both ends share
- * one height, the tangents must converge (or be an offset S-curve with enough
- * lead-in), and the turn size must not be below Create's minimum (7 blocks for
- * a quarter turn, 3.25 otherwise). We do not reproduce Create's automatic end
- * trimming; the planned endpoints are the selected straight-track nodes.</p>
+ * <p>A curve is stored as two endpoint track-block centres (they are also
+ * ordinary alignment nodes) and the raw lattice axis of each endpoint block
+ * (Create's axis vectors, whose length depends on the direction: 1 for
+ * cardinal, sqrt(2) for diagonals, sqrt(5) for 2:1 long tracks). The curve
+ * starts at {@code blockCenter + rawAxis * 0.5} (Create's getCurveStart) and
+ * is a real {@link BezierConnection} computed with Create's own handle,
+ * radius and length math. Placement (axis flips, endpoint extents, Ctrl
+ * maximise-turn branch, sharpness limits) is done by
+ * {@link CreateCurvePlacement}, a direct port of TrackPlacement.tryConnect.</p>
  */
 public final class TrackCurveGeometry {
     private TrackCurveGeometry() {
@@ -51,75 +51,66 @@ public final class TrackCurveGeometry {
         }
     }
 
+    /** Whether the value pair is one of Create's directed lattice axis vectors. */
+    public static boolean isRawAxis(double x, double z) {
+        if (!Double.isFinite(x) || !Double.isFinite(z)) {
+            return false;
+        }
+        for (TrackPlan.Direction direction : TrackPlan.DIRECTIONS) {
+            if (Math.abs(direction.stepX() - x) < 1.0E-6 && Math.abs(direction.stepZ() - z) < 1.0E-6) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static BlockPos blockPosOf(TrackPlan.PlanNode node) {
+        return new BlockPos((int) Math.floor(node.x), (int) Math.round(node.y), (int) Math.floor(node.z));
+    }
+
+    /**
+     * Builds Create's BezierConnection for a stored curve. The stored node
+     * positions are track-block centres; the actual rail curve starts half a
+     * raw axis beyond each block centre.
+     */
+    public static BezierConnection connection(TrackPlan.PlanCurve curve, TrackPlan.PlanNode from, TrackPlan.PlanNode to) {
+        if (curve == null || from == null || to == null) {
+            return null;
+        }
+        double l1 = Math.hypot(curve.a1x, curve.a1z);
+        double l2 = Math.hypot(curve.a2x, curve.a2z);
+        if (l1 < 1.0E-9 || l2 < 1.0E-9) {
+            return null;
+        }
+        Vec3 axis1 = new Vec3(curve.a1x / l1, 0.0, curve.a1z / l1);
+        Vec3 axis2 = new Vec3(curve.a2x / l2, 0.0, curve.a2z / l2);
+        Vec3 start1 = new Vec3(from.x + curve.a1x * 0.5, from.y, from.z + curve.a1z * 0.5);
+        Vec3 start2 = new Vec3(to.x + curve.a2x * 0.5, to.y, to.z + curve.a2z * 0.5);
+        Vec3 up = new Vec3(0.0, 1.0, 0.0);
+        return new BezierConnection(
+                Couple.create(blockPosOf(from), blockPosOf(to)),
+                Couple.create(start1, start2),
+                Couple.create(axis1, axis2),
+                Couple.create(up, up),
+                true, false, curveMaterial());
+    }
+
+    /** Validates a stored curve (structure + raw axes + Create Bezier geometry). */
     public static Info analyze(TrackPlan.PlanCurve curve, TrackPlan.PlanNode from, TrackPlan.PlanNode to) {
         if (curve == null || from == null || to == null) {
             return Info.invalid("ref");
         }
-        return analyzePoints(from.x, from.y, from.z, curve.a1x, curve.a1z,
-                to.x, to.y, to.z, curve.a2x, curve.a2z);
-    }
-
-    /**
-     * Validates the horizontal curve defined by two endpoints and their unit
-     * tangent axes (pointing from each endpoint into the curve).
-     */
-    public static Info analyzePoints(double ax, double ay, double az, double a1x, double a1z,
-                                     double bx, double by, double bz, double a2x, double a2z) {
-        if (!Double.isFinite(ax) || !Double.isFinite(ay) || !Double.isFinite(az)
-                || !Double.isFinite(bx) || !Double.isFinite(by) || !Double.isFinite(bz)
-                || !Double.isFinite(a1x) || !Double.isFinite(a1z)
-                || !Double.isFinite(a2x) || !Double.isFinite(a2z)) {
-            return Info.invalid("invalid");
-        }
-        if (Math.abs(ay - by) > 1.0E-6) {
+        if (Math.abs(from.y - to.y) > 1.0E-6) {
             return Info.invalid("curve_unequal_height");
         }
-        double len1 = Math.hypot(a1x, a1z);
-        double len2 = Math.hypot(a2x, a2z);
-        if (len1 < 1.0E-9 || len2 < 1.0E-9) {
+        if (!isRawAxis(curve.a1x, curve.a1z) || !isRawAxis(curve.a2x, curve.a2z)) {
             return Info.invalid("invalid");
         }
-        double d1x = a1x / len1;
-        double d1z = a1z / len1;
-        double d2x = a2x / len2;
-        double d2z = a2z / len2;
-        double dx = bx - ax;
-        double dz = bz - az;
-        if (Math.hypot(dx, dz) < 1.0E-9) {
-            return Info.invalid("zero_length");
-        }
-        double cross = d1x * d2z - d1z * d2x;
-        double dot = d1x * d2x + d1z * d2z;
-        if (Math.abs(cross) < 1.0E-6) {
-            // Parallel lines: the axes must point in opposite directions (S-curve).
-            if (dot > 0.0) {
-                return Info.invalid("curve_invalid");
-            }
-            double offset = Math.abs(dx * d1z - dz * d1x);
-            if (offset < 1.0E-6) {
-                return Info.invalid("curve_straight");
-            }
-            double along = dx * d1x + dz * d1z;
-            double target = offset <= 1.0 ? 3.0 : offset * 2.0;
-            if (along < -1.0E-6 || along + 1.0E-6 < target) {
-                return Info.invalid("curve_too_sharp");
-            }
-        } else {
-            double t = (dx * d2z - dz * d2x) / cross;
-            double s = (dx * d1z - dz * d1x) / cross;
-            if (t <= 1.0E-6 || s <= 1.0E-6) {
-                return Info.invalid("curve_too_sharp");
-            }
-            double turnSize = Math.min(t, s);
-            double angle = Math.abs(Math.atan2(cross, dot));
-            boolean ninety = Math.abs(angle - Math.PI * 0.5) < Math.toRadians(1.0);
-            double minTurn = ninety ? 7.0 : 3.25;
-            if (turnSize + 1.0E-6 < minTurn) {
-                return Info.invalid("curve_too_sharp");
-            }
-        }
         try {
-            BezierConnection connection = build(ax, ay, az, d1x, d1z, bx, by, bz, d2x, d2z);
+            BezierConnection connection = connection(curve, from, to);
+            if (connection == null) {
+                return Info.invalid("invalid");
+            }
             double length = connection.getLength();
             double radius = connection.getRadius();
             double handle = connection.getHandleLength();
@@ -132,38 +123,6 @@ public final class TrackCurveGeometry {
         } catch (Throwable throwable) {
             return Info.invalid("curve_invalid");
         }
-    }
-
-    public static BezierConnection connection(TrackPlan.PlanCurve curve, TrackPlan.PlanNode from, TrackPlan.PlanNode to) {
-        if (curve == null || from == null || to == null) {
-            return null;
-        }
-        return build(from.x, from.y, from.z, curve.a1x, curve.a1z,
-                to.x, to.y, to.z, curve.a2x, curve.a2z);
-    }
-
-    /** Builds Create's BezierConnection for two endpoints and unit tangent axes. */
-    public static BezierConnection build(double ax, double ay, double az, double a1x, double a1z,
-                                         double bx, double by, double bz, double a2x, double a2z) {
-        double len1 = Math.hypot(a1x, a1z);
-        double len2 = Math.hypot(a2x, a2z);
-        if (len1 < 1.0E-9 || len2 < 1.0E-9) {
-            throw new IllegalArgumentException("zero tangent");
-        }
-        Vec3 start = new Vec3(ax, ay, az);
-        Vec3 end = new Vec3(bx, by, bz);
-        Vec3 axis1 = new Vec3(a1x / len1, 0.0, a1z / len1);
-        Vec3 axis2 = new Vec3(a2x / len2, 0.0, a2z / len2);
-        Vec3 up = new Vec3(0.0, 1.0, 0.0);
-        // Geometry-only connection: the track material is never read by length/radius/
-        // position/sampling, and passing it as null keeps this usable without a
-        // bootstrapped registry (unit tests).
-        return new BezierConnection(
-                Couple.create(BlockPos.containing(ax, ay, az), BlockPos.containing(bx, by, bz)),
-                Couple.create(start, end),
-                Couple.create(axis1, axis2),
-                Couple.create(up, up),
-                true, false, curveMaterial());
     }
 
     /** Samples the curve for drawing/survey checks (t from 0 to 1, inclusive). */
@@ -190,5 +149,30 @@ public final class TrackCurveGeometry {
             }
         }
         return points;
+    }
+
+    /**
+     * Screen-oriented world polyline for a curve: from endpoint block centre,
+     * through its Create curve start, all sampled curve points, curve end and
+     * the second endpoint block centre. The short centre stubs are the half
+     * block of rail inside the endpoint track blocks, matching Create.
+     */
+    public static List<Vec3> polyline(BezierConnection connection, Vec3 blockCenter1, Vec3 blockCenter2) {
+        List<Vec3> result = new ArrayList<>();
+        if (connection == null) {
+            return result;
+        }
+        if (blockCenter1 != null) {
+            result.add(blockCenter1);
+        }
+        try {
+            List<Vec3> samples = sample(connection, 400);
+            result.addAll(samples);
+        } catch (Throwable ignored) {
+        }
+        if (blockCenter2 != null) {
+            result.add(blockCenter2);
+        }
+        return result;
     }
 }

@@ -585,7 +585,6 @@ public final class BlueprintServer {
                 }
             }
         }
-        double maxCurveDistance = TrackCurveGeometry.maxPlacementLength();
         for (TrackPlan.PlanCurve curve : plan.curves) {
             TrackPlan.PlanNode from = plan.findNode(curve.from);
             TrackPlan.PlanNode to = plan.findNode(curve.to);
@@ -593,13 +592,10 @@ public final class BlueprintServer {
             if (!info.valid()) {
                 return TrackPlan.errorKey(info.error());
             }
-            double distance = Math.hypot(to.x - from.x, to.z - from.z);
-            if (distance > maxCurveDistance + 1.0E-6) {
-                return TrackPlan.errorKey("too_far");
-            }
             try {
-                for (Vec3 point : TrackCurveGeometry.sample(
-                        TrackCurveGeometry.connection(curve, from, to), 800)) {
+                for (Vec3 point : TrackCurveGeometry.polyline(
+                        TrackCurveGeometry.connection(curve, from, to),
+                        new Vec3(from.x, from.y, from.z), new Vec3(to.x, to.y, to.z))) {
                     int bx = (int) Math.floor(point.x);
                     int bz = (int) Math.floor(point.z);
                     if (!range.contains(point.x, point.z) || !isSurveyed(data, bx, bz)) {

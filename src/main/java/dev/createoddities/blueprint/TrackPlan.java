@@ -497,16 +497,6 @@ public final class TrackPlan {
         if (nodes.size() > MAX_NODES || segments.size() > MAX_SEGMENTS || curves.size() > MAX_CURVES) {
             return "limit";
         }
-        Set<UUID> straightNodes = new HashSet<>();
-        for (PlanSegment segment : segments) {
-            straightNodes.add(segment.from);
-            straightNodes.add(segment.to);
-        }
-        Set<UUID> curveNodes = new HashSet<>();
-        for (PlanCurve curve : curves) {
-            curveNodes.add(curve.from);
-            curveNodes.add(curve.to);
-        }
         Set<UUID> nodeIds = new HashSet<>();
         for (PlanNode node : nodes) {
             if (node.id == null || !nodeIds.add(node.id)) {
@@ -518,11 +508,7 @@ public final class TrackPlan {
             }
             // Straight segments live on block centres. Curve-only endpoints may sit
             // on an existing Create rail node (integer coordinate along the line).
-            // Nodes attached to any straight/curve may sit on an existing rail
-            // node lattice (e.g. integer along an aligned straight). Only truly
-            // free, unreferenced nodes are still required to be block centres.
-            if (!straightNodes.contains(node.id) && !curveNodes.contains(node.id)
-                    && (!isBlockCenter(node.x) || !isBlockCenter(node.z))) {
+            if (!isBlockCenter(node.x) || !isBlockCenter(node.z)) {
                 return "grid";
             }
         }
@@ -551,7 +537,8 @@ public final class TrackPlan {
             if (Math.abs(from.y - to.y) > 1.0E-6) {
                 return "curve_unequal_height";
             }
-            if (!isUnitAxis(curve.a1x, curve.a1z) || !isUnitAxis(curve.a2x, curve.a2z)) {
+            if (!TrackCurveGeometry.isRawAxis(curve.a1x, curve.a1z)
+                    || !TrackCurveGeometry.isRawAxis(curve.a2x, curve.a2z)) {
                 return "invalid";
             }
             if (!tangentMatchesAttachedStraight(from.id, curve.a1x, curve.a1z)
@@ -562,20 +549,19 @@ public final class TrackPlan {
         return null;
     }
 
-    private static boolean isUnitAxis(double x, double z) {
-        if (!Double.isFinite(x) || !Double.isFinite(z)) {
-            return false;
-        }
-        double length = Math.hypot(x, z);
-        return Math.abs(length - 1.0) < 1.0E-3;
-    }
-
     /**
      * When a curve endpoint is shared with planned straight segments, its
      * tangent must still be parallel to at least one of them. Curve-only nodes
      * (anchored to a world track) have no planned straight and pass freely.
+     * The stored axis is Create's raw lattice vector, so normalize it first.
      */
     private boolean tangentMatchesAttachedStraight(UUID nodeId, double axisX, double axisZ) {
+        double axisLength = Math.hypot(axisX, axisZ);
+        if (!Double.isFinite(axisLength) || axisLength < 1.0E-9) {
+            return false;
+        }
+        double normAxisX = axisX / axisLength;
+        double normAxisZ = axisZ / axisLength;
         boolean hasStraight = false;
         for (PlanSegment segment : segments) {
             if (!nodeId.equals(segment.from) && !nodeId.equals(segment.to)) {
@@ -592,7 +578,7 @@ public final class TrackPlan {
             }
             double dx = geometry.dx() / length;
             double dz = geometry.dz() / length;
-            if (Math.abs(axisX * dz - axisZ * dx) < 1.0E-6) {
+            if (Math.abs(normAxisX * dz - normAxisZ * dx) < 1.0E-6) {
                 return true;
             }
         }

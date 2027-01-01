@@ -8,27 +8,34 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 class TrackCurveTest {
     private static final double EPS = 1.0E-6;
 
+    /** Straight E from a to b plus a curve from b (raw axes E then N) to c. */
     private static TrackPlan planWithStraightAndCurve() {
         TrackPlan plan = new TrackPlan();
         TrackPlan.PlanNode a = plan.addNode(0.5, 64.0, 0.5);
         TrackPlan.PlanNode b = plan.addNode(10.5, 64.0, 0.5);
         plan.connect(a.id, b.id); // E straight, 10 blocks
-        TrackPlan.PlanNode c = plan.addNode(20.0, 64.0, 10.5); // existing-rail style node (not a block centre)
+        TrackPlan.PlanNode c = plan.addNode(20.5, 64.0, 10.5);
         plan.addCurve(b.id, c.id, 1.0, 0.0, 0.0, -1.0);
         return plan;
     }
 
     @Test
-    void curveWithCurveOnlyNodeIsStructurallyValid() {
+    void curveOnBlockCentreNodesIsStructurallyValid() {
         TrackPlan plan = planWithStraightAndCurve();
         assertEquals(1, plan.curves.size());
         assertNull(plan.firstErrorToken());
+        TrackPlan.PlanNode from = plan.nodes.get(1);
+        TrackPlan.PlanNode to = plan.nodes.get(2);
+        TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(plan.curves.get(0), from, to);
+        assertTrue(info.valid(), () -> "unexpected error " + info.error());
+        assertTrue(info.length() > 0.0);
     }
 
     @Test
@@ -51,7 +58,7 @@ class TrackCurveTest {
         TrackPlan plan = planWithStraightAndCurve();
         TrackPlan copy = plan.copy();
         assertEquals(1, copy.curves.size());
-        copy.curves.get(0).a1x = 0.0;
+        copy.curves.get(0).a1x = 2.0;
         assertEquals(1.0, plan.curves.get(0).a1x, EPS);
         TrackPlan target = new TrackPlan();
         target.replaceWith(plan);
@@ -66,7 +73,7 @@ class TrackCurveTest {
         assertTrue(plan.removeCurve(curveId));
         assertEquals(0, plan.curves.size());
         plan.pruneOrphanNodes();
-        assertEquals(2, plan.nodes.size()); // curve-only node is pruned, straight nodes stay
+        assertEquals(2, plan.nodes.size());
 
         TrackPlan plan2 = planWithStraightAndCurve();
         UUID shared = plan2.curves.get(0).from;
@@ -74,76 +81,94 @@ class TrackCurveTest {
         plan2.pruneOrphanNodes();
         assertEquals(0, plan2.curves.size());
         assertEquals(0, plan2.segments.size());
-        assertEquals(0, plan2.nodes.size()); // both remaining nodes are unused after the shared node is removed
+        assertEquals(0, plan2.nodes.size());
+    }
+
+    @Test
+    void curveRequiresBlockCentreNodesAndAlignedStraights() {
+        TrackPlan plan = new TrackPlan();
+        TrackPlan.PlanNode a = plan.addNode(0.5, 64.0, 0.5);
+        TrackPlan.PlanNode b = plan.addNode(10.5, 64.0, 0.5);
+        plan.connect(a.id, b.id);
+        TrackPlan.PlanNode c = plan.addNode(15.0, 64.0, 5.5); // not a block centre
+        plan.addCurve(b.id, c.id, 1.0, 0.0, 0.0, 1.0);
+        assertEquals("grid", plan.firstErrorToken());
     }
 
     @Test
     void changingStraightDirectionBreaksCurveTangency() {
         TrackPlan plan = new TrackPlan();
         TrackPlan.PlanNode a = plan.addNode(0.5, 64.0, 0.5);
-        TrackPlan.PlanNode b = plan.addNode(2.5, 64.0, 0.5);
+        TrackPlan.PlanNode b = plan.addNode(10.5, 64.0, 0.5);
         plan.connect(a.id, b.id);
-        TrackPlan.PlanNode c = plan.addNode(5.0, 64.0, 5.5);
-        plan.addCurve(b.id, c.id, 0.0, 1.0, 0.0, 1.0);
+        TrackPlan.PlanNode c = plan.addNode(20.5, 64.0, 10.5);
+        plan.addCurve(b.id, c.id, 0.0, 1.0, 0.0, 1.0); // vertical tangent at b, straight is horizontal
         assertEquals("curve_tangent", plan.firstErrorToken());
     }
 
     @Test
-    void straightMayStartAtCurveEndpointAndKeepTangentParallel() {
+    void straightMayContinueFromCurveEndpointParallelToTangent() {
         TrackPlan plan = planWithStraightAndCurve();
-        TrackPlan.PlanCurve curve = plan.curves.get(0);
-        TrackPlan.PlanNode anchor = plan.findNode(curve.to); // (20.0, 64, 10.5), tangent axis vertical at the end
-        TrackPlan.PlanNode south = plan.addNode(20.0, 64.0, 12.5);
-        plan.connect(anchor.id, south.id); // S along the curve endpoint's tangent axis
+        TrackPlan.PlanNode anchor = plan.nodes.get(2); // (20.5,64,10.5), curve raw axis at end is (0,-1)
+        // Straight south (raw (0,1)) is parallel to the vertical tangent.
+        TrackPlan.PlanNode south = plan.addNode(20.5, 64.0, 12.5);
+        plan.connect(anchor.id, south.id);
         assertNull(plan.firstErrorToken());
         assertTrue(plan.analyze(plan.segments.get(1)).valid());
 
         TrackPlan bad = planWithStraightAndCurve();
-        TrackPlan.PlanCurve badCurve = bad.curves.get(0);
-        TrackPlan.PlanNode badAnchor = bad.findNode(badCurve.to);
-        TrackPlan.PlanNode east = bad.addNode(22.0, 64.0, 10.5);
-        bad.connect(badAnchor.id, east.id); // E, perpendicular to the curve endpoint's vertical tangent
+        TrackPlan.PlanNode badAnchor = bad.nodes.get(2);
+        TrackPlan.PlanNode east = bad.addNode(22.5, 64.0, 10.5);
+        bad.connect(badAnchor.id, east.id);
         assertEquals("curve_tangent", bad.firstErrorToken());
-        TrackPlan.PlanSegment badSegment = bad.segments.get(bad.segments.size() - 1);
-        assertTrue(bad.analyze(badSegment).valid()); // straight geometry itself is fine; only tangency breaks
+        assertTrue(bad.analyze(bad.segments.get(bad.segments.size() - 1)).valid());
     }
 
     @Test
-    void createBezierQuarterTurnIsValid() {
-        TrackCurveGeometry.Info info = TrackCurveGeometry.analyzePoints(
-                10.5, 64.0, 0.5, 1.0, 0.0,
-                20.0, 64.0, 10.5, 0.0, -1.0);
+    void createPlacementQuarterTurnUsesExtentsAndMatchesStoredGeometry() {
+        BlockPos pos1 = new BlockPos(0, 64, 0);
+        BlockPos pos2 = new BlockPos(10, 64, 10);
+        CreateCurvePlacement.Result normal = CreateCurvePlacement.place(pos1, 1.0, 0.0, pos2, 0.0, -1.0, false);
+        assertTrue(normal.valid(), () -> "unexpected error " + normal.error());
+        assertNotNull(normal.curve());
+        assertTrue(normal.end1Extent() > 0 || normal.end2Extent() > 0,
+                "Create should extend/trim straight lead-in blocks for this quarter turn");
+        assertTrue(normal.info().length() > 10.0);
+        assertTrue(normal.info().radius() > 0.0);
+
+        // Ctrl / minimise extents branch: maximiseTurn zeroes the correction extents.
+        CreateCurvePlacement.Result maxed = CreateCurvePlacement.place(pos1, 1.0, 0.0, pos2, 0.0, -1.0, true);
+        assertTrue(maxed.valid(), () -> "unexpected error " + maxed.error());
+        assertEquals(0, maxed.end1Extent());
+        assertEquals(0, maxed.end2Extent());
+
+        // Reproduce the stored representation (target block centres + raw axes) and
+        // verify TrackCurveGeometry rebuilds exactly Create's curve.
+        TrackPlan plan = new TrackPlan();
+        TrackPlan.PlanNode from = plan.addNode(normal.target1().getX() + 0.5, normal.target1().getY(),
+                normal.target1().getZ() + 0.5);
+        TrackPlan.PlanNode to = plan.addNode(normal.target2().getX() + 0.5, normal.target2().getY(),
+                normal.target2().getZ() + 0.5);
+        TrackPlan.PlanCurve curve = plan.addCurve(from.id, to.id,
+                normal.a1x(), normal.a1z(), normal.a2x(), normal.a2z());
+        assertNull(plan.firstErrorToken());
+        TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(curve, from, to);
         assertTrue(info.valid(), () -> "unexpected error " + info.error());
-        assertTrue(info.length() > 10.0);
-        assertTrue(Double.isFinite(info.radius()) && info.radius() > 0.0);
-        assertTrue(info.trackCost() >= 1);
-        TrackCurveGeometry.Info same = TrackCurveGeometry.analyze(
-                planWithStraightAndCurve().curves.get(0),
-                planWithStraightAndCurve().nodes.get(1), planWithStraightAndCurve().nodes.get(2));
-        assertTrue(same.valid());
+        assertEquals(normal.info().length(), info.length(), 1.0E-6);
+        assertEquals(normal.info().radius(), info.radius(), 1.0E-6);
+        assertEquals(normal.info().trackCost(), info.trackCost());
+        var rebuilt = TrackCurveGeometry.connection(curve, from, to);
+        Vec3 first = TrackCurveGeometry.sample(rebuilt, 64).get(0);
+        assertEquals(normal.curveStart1X(), first.x, EPS);
+        assertEquals(normal.curveStart1Y(), first.y, EPS);
+        assertEquals(normal.curveStart1Z(), first.z, EPS);
     }
 
     @Test
-    void createBezierEndpointsAndSampleAreCorrect() {
-        double ax = 10.5, ay = 64.0, az = 0.5, bx = 20.0, by = 64.0, bz = 10.5;
-        var connection = TrackCurveGeometry.build(ax, ay, az, 1.0, 0.0, bx, by, bz, 0.0, -1.0);
-        List<Vec3> points = TrackCurveGeometry.sample(connection, 64);
-        assertTrue(points.size() >= 8);
-        Vec3 first = points.get(0);
-        Vec3 last = points.get(points.size() - 1);
-        assertEquals(ax, first.x, EPS);
-        assertEquals(az, first.z, EPS);
-        assertEquals(bx, last.x, EPS);
-        assertEquals(bz, last.z, EPS);
-    }
-
-    @Test
-    void sharpAndCollinearAndUnequalHeightCurvesAreRejected() {
-        assertEquals("curve_too_sharp", TrackCurveGeometry.analyzePoints(
-                0.5, 64.0, 0.5, 1.0, 0.0, 4.5, 64.0, 4.5, 0.0, -1.0).error());
-        assertEquals("curve_straight", TrackCurveGeometry.analyzePoints(
-                0.5, 64.0, 0.5, 1.0, 0.0, 10.5, 64.0, 0.5, -1.0, 0.0).error());
-        assertEquals("curve_unequal_height", TrackCurveGeometry.analyzePoints(
-                0.5, 64.0, 0.5, 1.0, 0.0, 20.0, 65.0, 10.5, 0.0, -1.0).error());
+    void createPlacementRejectsTooFarAndTooSharp() {
+        assertEquals("too_far", CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
+                new BlockPos(2000, 64, 0), 1.0, 0.0, false).error());
+        assertEquals("curve_too_sharp", CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
+                new BlockPos(3, 64, 3), 0.0, -1.0, false).error());
     }
 }
