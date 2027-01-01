@@ -28,10 +28,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -2068,25 +2070,25 @@ public final class TrackPlanningMapScreen extends Screen {
 
     private void drawCurvePolyline(GuiGraphics graphics, int mapSize, TrackPlan.PlanCurve curve,
                                    TrackPlan.PlanNode from, TrackPlan.PlanNode to,
-                                   int color, int thickness, boolean selected) {
+                                   int color, int thickness, boolean selected, StrokeIndex strokes) {
         try {
             List<Vec3> points = TrackCurveGeometry.polyline(
                     TrackCurveGeometry.connection(curve, from, to),
                     new Vec3(from.x, from.y, from.z), new Vec3(to.x, to.y, to.z));
             // Selection uses the same stroke width and geometry center (white
             // instead of a halo), so there is no offset outline.
-            drawWorldPolyline(graphics, mapSize, points, selected ? 0xFFFFFFFF : color, thickness);
+            drawWorldPolyline(graphics, mapSize, points, selected ? 0xFFFFFFFF : color, thickness, strokes, selected);
         } catch (Throwable ignored) {
         }
     }
 
     private void drawWorldPolyline(GuiGraphics graphics, int mapSize, List<Vec3> points,
-                                   int color, int thickness) {
+                                   int color, int thickness, StrokeIndex strokes, boolean force) {
         for (int i = 0; i + 1 < points.size(); i++) {
             Vec3 a = points.get(i);
             Vec3 b = points.get(i + 1);
-            drawClippedLine(graphics, toScreenX(a.x, mapSize), toScreenZ(a.z, mapSize),
-                    toScreenX(b.x, mapSize), toScreenZ(b.z, mapSize), mapSize, color, thickness);
+            drawDedupLine(graphics, toScreenX(a.x, mapSize), toScreenZ(a.z, mapSize),
+                    toScreenX(b.x, mapSize), toScreenZ(b.z, mapSize), mapSize, color, thickness, strokes, force);
         }
     }
 
@@ -2707,6 +2709,11 @@ public final class TrackPlanningMapScreen extends Screen {
             return;
         }
         TrackPlanRange range = draft.range();
+        // Every plan/preview stroke registers what it painted. Later strokes
+        // skip pixels that are already covered by a collinear earlier stroke,
+        // so two overlapping planned lines show only one line on the shared
+        // stretch while each keeps its own non-overlapping part.
+        StrokeIndex strokes = new StrokeIndex();
         // Planned Bezier curves (drawn with Create's own curve geometry).
         for (TrackPlan.PlanCurve curve : draft.plan.curves) {
             TrackPlan.PlanNode a = draft.plan.findNode(curve.from);
@@ -2719,7 +2726,7 @@ public final class TrackPlanningMapScreen extends Screen {
             }
             TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(curve, a, b);
             int color = info.valid() ? 0xFFFF7FC0 : 0xFFFF4040;
-            drawCurvePolyline(graphics, mapSize, curve, a, b, color, 2, curve.id.equals(selectedCurveId));
+            drawCurvePolyline(graphics, mapSize, curve, a, b, color, 2, curve.id.equals(selectedCurveId), strokes);
         }
         // Draw segments (valid = pink/unbuilt-non-aligned for now; invalid = red).
         for (TrackPlan.PlanSegment segment : draft.plan.segments) {
@@ -2737,8 +2744,9 @@ public final class TrackPlanningMapScreen extends Screen {
             double az = toScreenZ(a.z, mapSize);
             double bx = toScreenX(b.x, mapSize);
             double bz = toScreenZ(b.z, mapSize);
-            drawClippedLine(graphics, ax, az, bx, bz, mapSize,
-                    segment.id.equals(selectedSegmentId) ? 0xFFFFFFFF : color, 2);
+            boolean segSelected = segment.id.equals(selectedSegmentId);
+            drawDedupLine(graphics, ax, az, bx, bz, mapSize,
+                    segSelected ? 0xFFFFFFFF : color, 2, strokes, segSelected);
         }
         // Straight track block centres are nodes implicitly (every block of an
         // aligned line is snappable), so no endpoint markers are drawn. Only
@@ -2769,7 +2777,7 @@ public final class TrackPlanningMapScreen extends Screen {
                     double ex = toScreenX(preview.x(), mapSize);
                     double ez = toScreenZ(preview.z(), mapSize);
                     int color = preview.error() == null ? 0xFF8CF0A8 : 0xFFFF3030;
-                    drawClippedLine(graphics, px, pz, ex, ez, mapSize, color, 2);
+                    drawDedupLine(graphics, px, pz, ex, ez, mapSize, color, 2, strokes, false);
                     int sx2 = (int) Math.round(ex);
                     int sz2 = (int) Math.round(ez);
                     if (sx2 >= MAP_X - 4 && sx2 <= MAP_X + mapSize + 4
@@ -2808,20 +2816,20 @@ public final class TrackPlanningMapScreen extends Screen {
                             try {
                                 // Lead-in straight blocks added by Create's extents: green.
                                 if (placement.end1Extent() > 0) {
-                                    drawClippedLine(graphics,
+                                    drawDedupLine(graphics,
                                             toScreenX(placement.pos1().getX() + 0.5, mapSize),
                                             toScreenZ(placement.pos1().getZ() + 0.5, mapSize),
                                             toScreenX(placement.target1().getX() + 0.5, mapSize),
                                             toScreenZ(placement.target1().getZ() + 0.5, mapSize),
-                                            mapSize, 0xFF66E08A, 2);
+                                            mapSize, 0xFF66E08A, 2, strokes, false);
                                 }
                                 if (placement.end2Extent() > 0) {
-                                    drawClippedLine(graphics,
+                                    drawDedupLine(graphics,
                                             toScreenX(placement.pos2().getX() + 0.5, mapSize),
                                             toScreenZ(placement.pos2().getZ() + 0.5, mapSize),
                                             toScreenX(placement.target2().getX() + 0.5, mapSize),
                                             toScreenZ(placement.target2().getZ() + 0.5, mapSize),
-                                            mapSize, 0xFF66E08A, 2);
+                                            mapSize, 0xFF66E08A, 2, strokes, false);
                                 }
                                 Vec3 c1 = new Vec3(placement.target1().getX() + 0.5,
                                         placement.target1().getY(), placement.target1().getZ() + 0.5);
@@ -2829,7 +2837,7 @@ public final class TrackPlanningMapScreen extends Screen {
                                         placement.target2().getY(), placement.target2().getZ() + 0.5);
                                 drawWorldPolyline(graphics, mapSize,
                                         TrackCurveGeometry.polyline(placement.curve(), c1, c2),
-                                        0xFFFF9BCB, 2);
+                                        0xFFFF9BCB, 2, strokes, false);
                             } catch (Throwable ignored) {
                             }
                             graphics.fill(ex - 4, ez - 4, ex + 5, ez + 5, 0xCC000000);
@@ -2849,6 +2857,144 @@ public final class TrackPlanningMapScreen extends Screen {
                 graphics.fill(sx - 4, sz - 4, sx + 5, sz + 5, hoverColor);
                 graphics.fill(sx - 1, sz - 1, sx + 2, sz + 2, 0xFF14323C);
             }
+        }
+    }
+
+    /**
+     * 2px stroke for the planning layer that de-duplicates collinear overlaps:
+     * pixels already painted by an earlier stroke running in (nearly) the same
+     * direction are skipped, so overlapping planned lines show a single line on
+     * the shared stretch while non-overlapping parts keep their own color.
+     * Crossing strokes at an angle are not treated as overlap and still paint
+     * their intersection. Selected lines (force=true) paint fully so the white
+     * selection stays complete; later strokes skip its pixels instead.
+     */
+    private static void drawDedupLine(GuiGraphics graphics, double x0, double y0, double x1, double y1,
+                                      int mapSize, int color, int thickness,
+                                      StrokeIndex strokes, boolean force) {
+        double minX = MAP_X;
+        double minY = MAP_Y;
+        double maxX = MAP_X + mapSize;
+        double maxY = MAP_Y + mapSize;
+        double dx = x1 - x0;
+        double dy = y1 - y0;
+        double t0 = 0.0;
+        double t1 = 1.0;
+        double[] p = {-dx, dx, -dy, dy};
+        double[] q = {x0 - minX, maxX - x0, y0 - minY, maxY - y0};
+        for (int i = 0; i < 4; i++) {
+            if (Math.abs(p[i]) < 1.0E-9) {
+                if (q[i] < 0.0) {
+                    return;
+                }
+            } else {
+                double r = q[i] / p[i];
+                if (p[i] < 0.0) {
+                    t0 = Math.max(t0, r);
+                } else {
+                    t1 = Math.min(t1, r);
+                }
+            }
+        }
+        if (t0 > t1) {
+            return;
+        }
+        double cx0 = x0 + t0 * dx;
+        double cy0 = y0 + t0 * dy;
+        double cx1 = x0 + t1 * dx;
+        double cy1 = y0 + t1 * dy;
+        int sx0 = (int) Math.round(cx0);
+        int sy0 = (int) Math.round(cy0);
+        int sx1 = (int) Math.round(cx1);
+        int sy1 = (int) Math.round(cy1);
+        double dirX = cx1 - cx0;
+        double dirY = cy1 - cy0;
+        int half = thickness / 2;
+        int steps = Math.max(Math.abs(sx1 - sx0), Math.abs(sy1 - sy0));
+        for (int i = 0; i <= steps; i++) {
+            double t = steps == 0 ? 0.0 : i / (double) steps;
+            int x = (int) Math.round(sx0 + (sx1 - sx0) * t);
+            int y = (int) Math.round(sy0 + (sy1 - sy0) * t);
+            for (int ox = -half; ox < -half + thickness; ox++) {
+                for (int oy = -half; oy < -half + thickness; oy++) {
+                    int px = x + ox;
+                    int py = y + oy;
+                    if (!force && isCoveredByStroke(px + 0.5, py + 0.5, dirX, dirY, strokes)) {
+                        continue;
+                    }
+                    graphics.fill(px, py, px + 1, py + 1, color);
+                }
+            }
+        }
+        strokes.add(new double[]{cx0, cy0, cx1, cy1});
+    }
+
+    /** True when (px,py) lies on an earlier stroke running near-parallel to (dirX,dirY). */
+    private static boolean isCoveredByStroke(double px, double py, double dirX, double dirY,
+                                             StrokeIndex strokes) {
+        double dirLen = Math.hypot(dirX, dirY);
+        if (dirLen < 1.0E-6) {
+            return false;
+        }
+        double toleranceSq = PLAN_OVERLAP_TOLERANCE * PLAN_OVERLAP_TOLERANCE;
+        for (double[] s : strokes.near(px, py)) {
+            double sx = s[2] - s[0];
+            double sy = s[3] - s[1];
+            double strokeLen = Math.hypot(sx, sy);
+            if (strokeLen < 1.0E-6) {
+                continue;
+            }
+            // sin(angle) between the two directions; only near-parallel strokes
+            // count as overlapping (a crossing stays visible).
+            double cross = Math.abs(dirX * sy - dirY * sx);
+            if (cross > 0.06 * dirLen * strokeLen) {
+                continue;
+            }
+            if (px < Math.min(s[0], s[2]) - PLAN_OVERLAP_TOLERANCE
+                    || px > Math.max(s[0], s[2]) + PLAN_OVERLAP_TOLERANCE
+                    || py < Math.min(s[1], s[3]) - PLAN_OVERLAP_TOLERANCE
+                    || py > Math.max(s[1], s[3]) + PLAN_OVERLAP_TOLERANCE) {
+                continue;
+            }
+            if (distanceSqPointSegment(px, py, s[0], s[1], s[2], s[3]) <= toleranceSq) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Coarse spatial index of already-painted plan strokes. Each stroke is
+     * registered in every 32px screen cell touched by its bounding box, so a
+     * pixel lookup only tests the few strokes that pass through its cell.
+     */
+    private static final class StrokeIndex {
+        private static final double CELL = 32.0;
+        private final Map<Long, List<double[]>> cells = new HashMap<>();
+
+        private static long key(int cx, int cy) {
+            return ((long) cx << 32) ^ (cy & 0xFFFFFFFFL);
+        }
+
+        void add(double[] stroke) {
+            double minX = Math.min(stroke[0], stroke[2]) - PLAN_OVERLAP_TOLERANCE;
+            double maxX = Math.max(stroke[0], stroke[2]) + PLAN_OVERLAP_TOLERANCE;
+            double minY = Math.min(stroke[1], stroke[3]) - PLAN_OVERLAP_TOLERANCE;
+            double maxY = Math.max(stroke[1], stroke[3]) + PLAN_OVERLAP_TOLERANCE;
+            int cx0 = (int) Math.floor(minX / CELL);
+            int cx1 = (int) Math.floor(maxX / CELL);
+            int cy0 = (int) Math.floor(minY / CELL);
+            int cy1 = (int) Math.floor(maxY / CELL);
+            for (int cx = cx0; cx <= cx1; cx++) {
+                for (int cy = cy0; cy <= cy1; cy++) {
+                    cells.computeIfAbsent(key(cx, cy), k -> new ArrayList<>()).add(stroke);
+                }
+            }
+        }
+
+        List<double[]> near(double px, double py) {
+            List<double[]> list = cells.get(key((int) Math.floor(px / CELL), (int) Math.floor(py / CELL)));
+            return list == null ? List.of() : list;
         }
     }
 
