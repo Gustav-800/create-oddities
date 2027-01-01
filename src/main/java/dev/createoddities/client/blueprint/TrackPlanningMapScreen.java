@@ -24,8 +24,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -65,6 +67,9 @@ public final class TrackPlanningMapScreen extends Screen {
     }
 
     private record SnapCandidate(double x, double y, double z) {
+    }
+
+    private record HoverPoint(double x, double y, double z, boolean valid, boolean snapped) {
     }
 
     private final UUID openedWithId;
@@ -137,6 +142,10 @@ public final class TrackPlanningMapScreen extends Screen {
     private boolean straightDragging;
     private double straightPressX;
     private double straightPressY;
+    private UUID lastSegmentClickId;
+    private long lastSegmentClickTime;
+    private double lastSegmentClickX;
+    private double lastSegmentClickY;
     private ClientRailMapData railData = ClientRailMapData.empty();
     private int railVersion = Integer.MIN_VALUE;
     private Object railLevel;
@@ -433,7 +442,9 @@ public final class TrackPlanningMapScreen extends Screen {
         selectedNodeId = null;
         selectedSegmentId = null;
         pendingStart = null;
+        straightDragging = false;
         draggingNodeId = null;
+        lastSegmentClickId = null;
     }
 
     private void localMessage(String key) {
@@ -960,13 +971,19 @@ public final class TrackPlanningMapScreen extends Screen {
         return best;
     }
 
-    private PendingStart snapStartAt(double mouseX, double mouseY) {
-        if (draft == null) {
+    /**
+     * The straight tool's persistent cursor point: a real planning point that
+     * follows the mouse while idle, snaps to any existing/planned track node
+     * within reach, and otherwise sits at the nearest block-centre cell. A
+     * click uses exactly this displayed point as the line start.
+     */
+    private HoverPoint computeHoverPoint(double mouseX, double mouseY) {
+        if (draft == null || draft.range() == null || !insideMap(mouseX, mouseY)) {
             return null;
         }
         SnapCandidate snapped = findSnapNear(mouseX, mouseY, 8.0, candidate -> true);
         if (snapped != null) {
-            return new PendingStart(snapped.x(), snapped.y(), snapped.z());
+            return new HoverPoint(snapped.x(), snapped.y(), snapped.z(), true, true);
         }
         int mapSize = mapSize();
         double wx = worldXAt(mouseX, mapSize);
@@ -975,16 +992,18 @@ public final class TrackPlanningMapScreen extends Screen {
         double cz = Math.floor(wz) + 0.5;
         int bx = (int) Math.floor(cx);
         int bz = (int) Math.floor(cz);
-        if (!blockInDraftRange(bx, bz)) {
-            localMessage(TrackPlan.errorKey("unsurveyed"));
-            return null;
-        }
         Double y = terrainY(bx, bz);
-        if (y == null) {
+        boolean valid = blockInDraftRange(bx, bz) && y != null;
+        return new HoverPoint(cx, y == null ? 0.0 : y, cz, valid, false);
+    }
+
+    private PendingStart snapStartAt(double mouseX, double mouseY) {
+        HoverPoint hover = computeHoverPoint(mouseX, mouseY);
+        if (hover == null || !hover.valid()) {
             localMessage(TrackPlan.errorKey("unsurveyed"));
             return null;
         }
-        return new PendingStart(cx, y, cz);
+        return new PendingStart(hover.x(), hover.y(), hover.z());
     }
 
     /**
@@ -1088,6 +1107,167 @@ public final class TrackPlanningMapScreen extends Screen {
             }
         }
         return null;
+    }
+
+    /**
+     * Splits a segment at the interior block node nearest the mouse and
+     * returns that new node; null when the segment has no interior block.
+     */
+    private UUID splitSegmentAtInterior(UUID segmentId, double mouseX, double mouseY) {
+        if (draft == null) {
+            return null;
+        }
+        TrackPlan.PlanSegment segment = draft.plan.findSegment(segmentId);
+        if (segment == null) {
+            return null;
+        }
+        TrackPlan.PlanNode from = draft.plan.findNode(segment.from);
+        TrackPlan.PlanNode to = draft.plan.findNode(segment.to);
+        TrackPlan.SegmentGeometry geometry = draft.plan.analyze(segment);
+        if (from == null || to == null || !geometry.valid() || geometry.steps() < 2) {
+            return null;
+        }
+        int mapSize = mapSize();
+        TrackPlan.Direction direction = TrackPlan.DIRECTIONS.get(geometry.directionIndex());
+        int bestIndex = -1;
+        double bestDistance = Double.MAX_VALUE;
+        for (int i = 1; i < geometry.steps(); i++) {
+            double x = from.x + direction.stepX() * i;
+            double z = from.z + direction.stepZ() * i;
+            double sx = toScreenX(x, mapSize);
+            double sz = toScreenZ(z, mapSize);
+            double dx = sx - mouseX;
+            double dz = sz - mouseY;
+            double distance = dx * dx + dz * dz;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestIndex = i;
+            }
+        }
+        if (bestIndex < 0) {
+            return null;
+        }
+        double x = from.x + direction.stepX() * bestIndex;
+        double z = from.z + direction.stepZ() * bestIndex;
+        pushUndo();
+        draft.plan.removeSegment(segmentId);
+        TrackPlan.PlanNode middle = draft.plan.addNode(x, from.y, z);
+        draft.plan.connect(from.id, middle.id);
+        draft.plan.connect(middle.id, to.id);
+        markDirty();
+        return middle.id;
+    }
+
+    /**
+     * Auto-snaps a node being dragged: the new block-centre must keep every
+     * connected segment on the 16-direction horizontal grid at the same Y.
+     * For a degree-1 node this is a ray snap; for a degree-2 bend it is an
+     * intersection of grid lines through both neighbours (so both halves of
+     * the polyline stay aligned); higher degrees are filtered the same way.
+     */
+    private double[] snapDraggedNode(UUID nodeId, double rawX, double rawZ) {
+        if (draft == null) {
+            return null;
+        }
+        TrackPlan.PlanNode node = draft.plan.findNode(nodeId);
+        if (node == null) {
+            return null;
+        }
+        List<TrackPlan.PlanNode> neighbours = new ArrayList<>();
+        Set<UUID> seen = new LinkedHashSet<>();
+        for (TrackPlan.PlanSegment segment : draft.plan.segments) {
+            UUID otherId = null;
+            if (nodeId.equals(segment.from)) {
+                otherId = segment.to;
+            } else if (nodeId.equals(segment.to)) {
+                otherId = segment.from;
+            }
+            if (otherId != null && seen.add(otherId)) {
+                TrackPlan.PlanNode other = draft.plan.findNode(otherId);
+                if (other != null) {
+                    neighbours.add(other);
+                }
+            }
+        }
+        if (neighbours.isEmpty()) {
+            double cx = Math.floor(rawX) + 0.5;
+            double cz = Math.floor(rawZ) + 0.5;
+            return new double[]{cx, cz};
+        }
+        double[] best = {node.x, node.z};
+        double[] bestDistance = {Double.MAX_VALUE};
+        java.util.function.BiConsumer<Double, Double> consider = (x, z) -> {
+            if (x == null || z == null || !Double.isFinite(x) || !Double.isFinite(z)) {
+                return;
+            }
+            if (!blockInDraftRange((int) Math.floor(x), (int) Math.floor(z))) {
+                return;
+            }
+            for (TrackPlan.PlanNode neighbour : neighbours) {
+                TrackPlan.SegmentGeometry test = TrackPlan.analyzePoints(
+                        neighbour.x, neighbour.y, neighbour.z, x, node.y, z);
+                if (!test.valid()) {
+                    return;
+                }
+            }
+            double dx = x - rawX;
+            double dz = z - rawZ;
+            double distance = dx * dx + dz * dz;
+            if (distance < bestDistance[0]) {
+                bestDistance[0] = distance;
+                best[0] = x;
+                best[1] = z;
+            }
+        };
+        consider.accept(node.x, node.z);
+        // Single-neighbour ray snaps (also covers collinear bends).
+        for (TrackPlan.PlanNode neighbour : neighbours) {
+            for (TrackPlan.Direction direction : TrackPlan.DIRECTIONS) {
+                double stepSquared = direction.stepX() * direction.stepX()
+                        + direction.stepZ() * direction.stepZ();
+                double projection = ((rawX - neighbour.x) * direction.stepX()
+                        + (rawZ - neighbour.z) * direction.stepZ()) / stepSquared;
+                int steps = (int) Math.round(projection);
+                if (steps < 1) {
+                    steps = 1;
+                }
+                consider.accept(neighbour.x + direction.stepX() * steps,
+                        neighbour.z + direction.stepZ() * steps);
+            }
+        }
+        // Intersections of grid lines through pairs of neighbours: both
+        // connected segments stay aligned towards their own neighbour.
+        for (int i = 0; i < neighbours.size(); i++) {
+            TrackPlan.PlanNode a = neighbours.get(i);
+            for (int j = i + 1; j < neighbours.size(); j++) {
+                TrackPlan.PlanNode b = neighbours.get(j);
+                double bx = b.x - a.x;
+                double bz = b.z - a.z;
+                for (TrackPlan.Direction da : TrackPlan.DIRECTIONS) {
+                    for (TrackPlan.Direction db : TrackPlan.DIRECTIONS) {
+                        double det = -da.stepX() * db.stepZ() + db.stepX() * da.stepZ();
+                        if (Math.abs(det) < 1.0E-9) {
+                            continue;
+                        }
+                        double s = (-bx * db.stepZ() + db.stepX() * bz) / det;
+                        double t = (da.stepX() * bz - bx * da.stepZ()) / det;
+                        double sr = Math.rint(s);
+                        double tr = Math.rint(t);
+                        if (sr < 1.0 || tr < 1.0 || Math.abs(s - sr) > 1.0E-6 || Math.abs(t - tr) > 1.0E-6) {
+                            continue;
+                        }
+                        double x = a.x + da.stepX() * sr;
+                        double z = a.z + da.stepZ() * sr;
+                        if (Math.abs(x - (b.x + db.stepX() * tr)) > 1.0E-6
+                                || Math.abs(z - (b.z + db.stepZ() * tr)) > 1.0E-6) {
+                            continue;
+                        }
+                        consider.accept(x, z);
+                    }
+                }
+            }
+        }
+        return best;
     }
 
     /**
@@ -1682,7 +1862,7 @@ public final class TrackPlanningMapScreen extends Screen {
                 double az = toScreenZ(a.z, mapSize);
                 double bx2 = toScreenX(b.x, mapSize);
                 double bz2 = toScreenZ(b.z, mapSize);
-                drawClippedLine(graphics, ax, az, bx2, bz2, mapSize, 0xFFD0D8E0, 1);
+                drawClippedLine(graphics, ax, az, bx2, bz2, mapSize, 0xFFD0D8E0, 2);
             }
         }
     }
@@ -1750,6 +1930,27 @@ public final class TrackPlanningMapScreen extends Screen {
                         graphics.fill(sx2 - 3, sz2 - 3, sx2 + 3, sz2 + 3, 0xCC000000);
                         graphics.fill(sx2 - 2, sz2 - 2, sx2 + 2, sz2 + 2, color);
                     }
+                }
+            }
+        } else if (tab == Tab.PLAN && tool == Tool.STRAIGHT && insideMap(mouseX, mouseY)) {
+            // Persistent cursor planning point: follows the mouse and snaps to
+            // any existing/planned aligned-track node; clicking uses this point.
+            HoverPoint hover = computeHoverPoint(mouseX, mouseY);
+            if (hover != null) {
+                int sx = (int) Math.round(toScreenX(hover.x(), mapSize));
+                int sz = (int) Math.round(toScreenZ(hover.z(), mapSize));
+                int color;
+                if (!hover.valid()) {
+                    color = 0xFFFF5A5A;
+                } else if (hover.snapped()) {
+                    color = 0xFF8FE7FF;
+                } else {
+                    color = 0xFFFFE07A;
+                }
+                graphics.fill(sx - 4, sz - 4, sx + 5, sz + 5, 0xCC000000);
+                graphics.fill(sx - 3, sz - 3, sx + 4, sz + 4, color);
+                if (hover.snapped()) {
+                    graphics.fill(sx - 1, sz - 1, sx + 2, sz + 2, 0xFF1A2A33);
                 }
             }
         }
@@ -1849,6 +2050,7 @@ public final class TrackPlanningMapScreen extends Screen {
                 if (tool == Tool.SELECT) {
                     UUID nodeHit = findNodeAt(mouseX, mouseY);
                     if (nodeHit != null) {
+                        lastSegmentClickId = null;
                         selectedNodeId = nodeHit;
                         selectedSegmentId = null;
                         draggingNodeId = nodeHit;
@@ -1858,11 +2060,34 @@ public final class TrackPlanningMapScreen extends Screen {
                     }
                     UUID segmentHit = findSegmentAt(mouseX, mouseY);
                     if (segmentHit != null) {
+                        long now = System.currentTimeMillis();
+                        boolean doubleClick = segmentHit.equals(lastSegmentClickId)
+                                && now - lastSegmentClickTime < 350L
+                                && Math.abs(mouseX - lastSegmentClickX) < 7.0
+                                && Math.abs(mouseY - lastSegmentClickY) < 7.0;
+                        lastSegmentClickId = segmentHit;
+                        lastSegmentClickTime = now;
+                        lastSegmentClickX = mouseX;
+                        lastSegmentClickY = mouseY;
+                        if (doubleClick) {
+                            UUID middleId = splitSegmentAtInterior(segmentHit, mouseX, mouseY);
+                            if (middleId != null) {
+                                // The split itself is the undo boundary; the following drag
+                                // bends the line as one operation (both halves stay 16-way aligned).
+                                selectedNodeId = middleId;
+                                selectedSegmentId = null;
+                                draggingNodeId = middleId;
+                                dragUndoPushed = true;
+                                refreshHeightTarget(true);
+                                return true;
+                            }
+                        }
                         selectedSegmentId = segmentHit;
                         selectedNodeId = null;
                         refreshHeightTarget(true);
                         return true;
                     }
+                    lastSegmentClickId = null;
                     selectedNodeId = null;
                     selectedSegmentId = null;
                     refreshHeightTarget(true);
@@ -1914,16 +2139,16 @@ public final class TrackPlanningMapScreen extends Screen {
             int mapSize = mapSize();
             double wx = worldXAt(mouseX, mapSize);
             double wz = worldZAt(mouseY, mapSize);
-            double cx = Math.floor(wx) + 0.5;
-            double cz = Math.floor(wz) + 0.5;
+            double[] snapped = snapDraggedNode(draggingNodeId, wx, wz);
             TrackPlan.PlanNode node = draft.plan.findNode(draggingNodeId);
-            if (node != null && (node.x != cx || node.z != cz)) {
+            if (snapped != null && node != null
+                    && (Math.abs(node.x - snapped[0]) > 1.0E-6 || Math.abs(node.z - snapped[1]) > 1.0E-6)) {
                 if (!dragUndoPushed) {
                     pushUndo();
                     dragUndoPushed = true;
                 }
-                node.x = cx;
-                node.z = cz;
+                node.x = snapped[0];
+                node.z = snapped[1];
                 markDirty();
             }
             return true;
