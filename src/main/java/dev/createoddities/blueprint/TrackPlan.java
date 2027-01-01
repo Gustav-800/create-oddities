@@ -534,9 +534,6 @@ public final class TrackPlan {
             if (curve.from.equals(curve.to)) {
                 return "zero_length";
             }
-            if (Math.abs(from.y - to.y) > 1.0E-6) {
-                return "curve_unequal_height";
-            }
             if (!TrackCurveGeometry.isRawAxis(curve.a1x, curve.a1z)
                     || !TrackCurveGeometry.isRawAxis(curve.a2x, curve.a2z)) {
                 return "invalid";

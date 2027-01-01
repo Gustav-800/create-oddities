@@ -100,9 +100,8 @@ public final class TrackCurveGeometry {
         if (curve == null || from == null || to == null) {
             return Info.invalid("ref");
         }
-        if (Math.abs(from.y - to.y) > 1.0E-6) {
-            return Info.invalid("curve_unequal_height");
-        }
+        // Ramp (slope) curves link nodes of different heights; Create's Bezier
+        // construction handles the vertical difference between the endpoints.
         if (!isRawAxis(curve.a1x, curve.a1z) || !isRawAxis(curve.a2x, curve.a2z)) {
             return Info.invalid("invalid");
         }

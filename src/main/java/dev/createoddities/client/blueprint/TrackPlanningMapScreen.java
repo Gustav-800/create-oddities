@@ -63,7 +63,7 @@ public final class TrackPlanningMapScreen extends Screen {
 
     private enum Tab { STATIONS, PLAN }
 
-    private enum Tool { STRAIGHT, CURVE, SELECT }
+    private enum Tool { STRAIGHT, CURVE, RAMP, SELECT }
 
     private record PendingStart(double x, double y, double z, double lockX, double lockZ) {
         PendingStart(double x, double y, double z) {
@@ -107,6 +107,7 @@ public final class TrackPlanningMapScreen extends Screen {
     // Plan tab widgets
     private Button toolStraightButton;
     private Button toolCurveButton;
+    private Button toolRampButton;
     private Button toolSelectButton;
     private EditBox heightBox;
     private Button heightMinus1Button;
@@ -250,7 +251,7 @@ public final class TrackPlanningMapScreen extends Screen {
                     draggingNodeId = null;
                     refreshHeightTarget(true);
                 })
-                .bounds(panelX, 24, 36, 16).build();
+                .bounds(panelX, 24, 28, 16).build();
         toolCurveButton = Button.builder(Component.empty(), b -> {
                     tool = Tool.CURVE;
                     pendingStart = null;
@@ -259,7 +260,16 @@ public final class TrackPlanningMapScreen extends Screen {
                     draggingNodeId = null;
                     refreshHeightTarget(true);
                 })
-                .bounds(panelX + 38, 24, 36, 16).build();
+                .bounds(panelX + 30, 24, 28, 16).build();
+        toolRampButton = Button.builder(Component.empty(), b -> {
+                    tool = Tool.RAMP;
+                    pendingStart = null;
+                    curveStart = null;
+                    straightDragging = false;
+                    draggingNodeId = null;
+                    refreshHeightTarget(true);
+                })
+                .bounds(panelX + 60, 24, 28, 16).build();
         toolSelectButton = Button.builder(Component.empty(), b -> {
                     tool = Tool.SELECT;
                     pendingStart = null;
@@ -268,13 +278,14 @@ public final class TrackPlanningMapScreen extends Screen {
                     draggingNodeId = null;
                     refreshHeightTarget(true);
                 })
-                .bounds(panelX + 76, 24, 36, 16).build();
+                .bounds(panelX + 90, 24, 28, 16).build();
         undoButton = Button.builder(Component.empty(), b -> undo())
-                .bounds(panelX + 114, 24, 38, 16).build();
+                .bounds(panelX + 120, 24, 33, 16).build();
         redoButton = Button.builder(Component.empty(), b -> redo())
-                .bounds(panelX + 154, 24, 36, 16).build();
+                .bounds(panelX + 155, 24, 33, 16).build();
         addRenderableWidget(toolStraightButton);
         addRenderableWidget(toolCurveButton);
+        addRenderableWidget(toolRampButton);
         addRenderableWidget(toolSelectButton);
         addRenderableWidget(undoButton);
         addRenderableWidget(redoButton);
@@ -644,6 +655,9 @@ public final class TrackPlanningMapScreen extends Screen {
     }
 
     private String currentHeightTargetKey() {
+        if (tool == Tool.RAMP && curveStart != null) {
+            return "r:" + curveStart.x() + ":" + curveStart.y() + ":" + curveStart.z();
+        }
         if (pendingStart != null) {
             return "p:" + pendingStart.x + ":" + pendingStart.y + ":" + pendingStart.z;
         }
@@ -657,6 +671,9 @@ public final class TrackPlanningMapScreen extends Screen {
     }
 
     private Double currentHeightValue() {
+        if (tool == Tool.RAMP && curveStart != null) {
+            return curveStart.y();
+        }
         if (pendingStart != null) {
             return pendingStart.y;
         }
@@ -721,6 +738,12 @@ public final class TrackPlanningMapScreen extends Screen {
         if (pendingStart != null) {
             pendingStart = new PendingStart(pendingStart.x, value, pendingStart.z,
                     pendingStart.lockX(), pendingStart.lockZ());
+            refreshHeightTarget(true);
+            return;
+        }
+        if (tool == Tool.RAMP && curveStart != null) {
+            curveStart = new CurveSnap(curveStart.x(), value, curveStart.z(),
+                    curveStart.axisX(), curveStart.axisZ());
             refreshHeightTarget(true);
             return;
         }
@@ -1665,6 +1688,102 @@ public final class TrackPlanningMapScreen extends Screen {
         return new CurvePreview(end, blockY1, blockY2, distance, result, null);
     }
 
+    /** Uses the ramp preview when the ramp tool is active; the curve tool keeps equal heights. */
+    private CurvePreview computeActivePreview(CurveSnap start, CurveSnap end) {
+        return tool == Tool.RAMP ? computeRampPreview(start, end) : computeCurvePreview(start, end);
+    }
+
+    /**
+     * Ramp preview: like the curve tool but the two endpoints may sit at different
+     * integer block heights. Create's placement algorithm (ported in
+     * CreateCurvePlacement) validates the slope and constructs the real Bezier
+     * geometry (straight ramps become vertical curves, turns can ascend).
+     */
+    private CurvePreview computeRampPreview(CurveSnap start, CurveSnap end) {
+        if (start == null || end == null) {
+            return null;
+        }
+        double startY = start.y();
+        double endY = end.y();
+        int blockY1 = (int) Math.round(startY);
+        int blockY2 = (int) Math.round(endY);
+        BlockPos pos1 = new BlockPos((int) Math.floor(start.x()), blockY1, (int) Math.floor(start.z()));
+        BlockPos pos2 = new BlockPos((int) Math.floor(end.x()), blockY2, (int) Math.floor(end.z()));
+        double distance = Math.sqrt(pos1.distSqr(pos2));
+        if (Math.abs(startY - blockY1) > 1.0E-3 || Math.abs(endY - blockY2) > 1.0E-3) {
+            return new CurvePreview(end, startY, endY, distance, null, "curve_height_grid");
+        }
+        boolean maximiseTurn = net.minecraft.client.gui.screens.Screen.hasControlDown();
+        double[] axis1 = firstAxis(start);
+        double[] axis2 = secondAxis(start, end);
+        CreateCurvePlacement.Result result = CreateCurvePlacement.place(
+                pos1, axis1[0], axis1[1], pos2, axis2[0], axis2[1], maximiseTurn);
+        if (!result.valid() || result.curve() == null) {
+            return new CurvePreview(end, blockY1, blockY2, distance, null,
+                    result.error() == null ? "curve_invalid" : result.error());
+        }
+        String surveyError = placementSurveyError(result);
+        if (surveyError != null) {
+            return new CurvePreview(end, blockY1, blockY2, distance, null, surveyError);
+        }
+        return new CurvePreview(end, blockY1, blockY2, distance, result, null);
+    }
+
+    /** 千分比坡度：ΔY ÷ 两节点水平距离 × 1000‰，并区分上坡/下坡/平坡。 */
+    private String slopeText(double fromY, double toY, double horizontalDistance) {
+        if (horizontalDistance < 1.0E-9) {
+            return tr("screen.create_oddities.track_planning_blueprint.ramp.slope.level");
+        }
+        double permille = (toY - fromY) / horizontalDistance * 1000.0;
+        if (Math.abs(permille) < 0.05) {
+            return tr("screen.create_oddities.track_planning_blueprint.ramp.slope.level");
+        }
+        String value = formatNum(Math.abs(permille));
+        return permille > 0.0
+                ? tr("screen.create_oddities.track_planning_blueprint.ramp.slope.up", value)
+                : tr("screen.create_oddities.track_planning_blueprint.ramp.slope.down", value);
+    }
+
+    /** 水平投影是否为直线（直线坡道不显示半径）。 */
+    private static boolean isHorizontalProjectionStraight(BezierConnection connection, Vec3 center1, Vec3 center2) {
+        if (connection == null || center1 == null || center2 == null) {
+            return false;
+        }
+        double dx = center2.x - center1.x;
+        double dz = center2.z - center1.z;
+        double length = Math.hypot(dx, dz);
+        if (length < 1.0E-9) {
+            return false;
+        }
+        for (Vec3 point : TrackCurveGeometry.sample(connection, 64)) {
+            double px = point.x - center1.x;
+            double pz = point.z - center1.z;
+            double perpendicular = Math.abs(px * dz - pz * dx) / length;
+            if (perpendicular > 0.05) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Preview text for a valid ramp: distance/limit, slope, and radius only for turning ramps. */
+    private String rampPreviewText(CurvePreview preview) {
+        CreateCurvePlacement.Result placement = preview.placement();
+        BlockPos t1 = placement.target1();
+        BlockPos t2 = placement.target2();
+        double horizontal = Math.hypot(t2.getX() - t1.getX(), t2.getZ() - t1.getZ());
+        String slope = slopeText(t1.getY(), t2.getY(), horizontal);
+        Vec3 c1 = new Vec3(t1.getX() + 0.5, t1.getY(), t1.getZ() + 0.5);
+        Vec3 c2 = new Vec3(t2.getX() + 0.5, t2.getY(), t2.getZ() + 0.5);
+        if (isHorizontalProjectionStraight(placement.curve(), c1, c2)) {
+            return tr("screen.create_oddities.track_planning_blueprint.ramp.preview_straight",
+                    formatNum(preview.distance()), TrackCurveGeometry.maxPlacementLength(), slope);
+        }
+        return tr("screen.create_oddities.track_planning_blueprint.ramp.preview_turn",
+                formatNum(preview.distance()), TrackCurveGeometry.maxPlacementLength(),
+                formatRadius(placement.info().radius()), slope);
+    }
+
     private boolean plannedStraightCovers(double cx, double cy, double cz, double rawAxisX, double rawAxisZ) {
         for (TrackPlan.PlanSegment segment : draft.plan.segments) {
             TrackPlan.PlanNode from = draft.plan.findNode(segment.from);
@@ -1756,7 +1875,7 @@ public final class TrackPlanningMapScreen extends Screen {
             localMessage(TrackPlan.errorKey("unsurveyed"));
             return;
         }
-        CurvePreview preview = computeCurvePreview(curveStart, end);
+        CurvePreview preview = computeActivePreview(curveStart, end);
         if (preview == null) {
             return;
         }
@@ -1965,11 +2084,13 @@ public final class TrackPlanningMapScreen extends Screen {
 
         boolean planVisible = tab == Tab.PLAN && hasStations && draft != null;
         toolStraightButton.setMessage(Component.literal(
-                (tool == Tool.STRAIGHT ? "● " : "") + tr("screen.create_oddities.track_planning_blueprint.tool.straight")));
+                (tool == Tool.STRAIGHT ? "●" : "") + tr("screen.create_oddities.track_planning_blueprint.tool.straight")));
         toolCurveButton.setMessage(Component.literal(
-                (tool == Tool.CURVE ? "● " : "") + tr("screen.create_oddities.track_planning_blueprint.tool.curve")));
+                (tool == Tool.CURVE ? "●" : "") + tr("screen.create_oddities.track_planning_blueprint.tool.curve")));
+        toolRampButton.setMessage(Component.literal(
+                (tool == Tool.RAMP ? "●" : "") + tr("screen.create_oddities.track_planning_blueprint.tool.ramp")));
         toolSelectButton.setMessage(Component.literal(
-                (tool == Tool.SELECT ? "● " : "") + tr("screen.create_oddities.track_planning_blueprint.tool.select")));
+                (tool == Tool.SELECT ? "●" : "") + tr("screen.create_oddities.track_planning_blueprint.tool.select")));
         undoButton.setMessage(Component.translatable("screen.create_oddities.track_planning_blueprint.action.undo"));
         redoButton.setMessage(Component.translatable("screen.create_oddities.track_planning_blueprint.action.redo"));
         deleteButton.setMessage(Component.translatable("screen.create_oddities.track_planning_blueprint.action.delete"));
@@ -1981,6 +2102,7 @@ public final class TrackPlanningMapScreen extends Screen {
 
         setPlanWidgetVisible(toolStraightButton, planVisible);
         setPlanWidgetVisible(toolCurveButton, planVisible);
+        setPlanWidgetVisible(toolRampButton, planVisible);
         setPlanWidgetVisible(toolSelectButton, planVisible);
         setPlanWidgetVisible(undoButton, planVisible);
         setPlanWidgetVisible(redoButton, planVisible);
@@ -1996,6 +2118,7 @@ public final class TrackPlanningMapScreen extends Screen {
         if (planVisible) {
             toolStraightButton.active = true;
             toolCurveButton.active = true;
+            toolRampButton.active = true;
             toolSelectButton.active = true;
             undoButton.active = !undoStack.isEmpty();
             redoButton.active = !redoStack.isEmpty();
@@ -2565,6 +2688,8 @@ public final class TrackPlanningMapScreen extends Screen {
                 ? "screen.create_oddities.track_planning_blueprint.line.hint.straight"
                 : tool == Tool.CURVE
                 ? "screen.create_oddities.track_planning_blueprint.line.hint.curve"
+                : tool == Tool.RAMP
+                ? "screen.create_oddities.track_planning_blueprint.line.hint.ramp"
                 : "screen.create_oddities.track_planning_blueprint.line.hint.select");
         List<String> toolHintLines = wrapText(toolHint, PANEL_WIDTH);
         int hintLineHeight = 11;
@@ -2611,7 +2736,7 @@ public final class TrackPlanningMapScreen extends Screen {
                     }
                 }
             }
-        } else if (tool == Tool.CURVE && curveStart != null) {
+        } else if ((tool == Tool.CURVE || tool == Tool.RAMP) && curveStart != null) {
             CurveSnap hoverSnap = insideMap(mouseX, mouseY) ? findCurveSnapAt(mouseX, mouseY) : null;
             double[] endAxisNow = hoverSnap == null ? firstAxis(curveStart) : secondAxis(curveStart, hoverSnap);
             info1 = tr("screen.create_oddities.track_planning_blueprint.curve.pending",
@@ -2621,15 +2746,19 @@ public final class TrackPlanningMapScreen extends Screen {
                 if (snap == null) {
                     info2 = tr("screen.create_oddities.track_planning_blueprint.curve.snap_hint");
                 } else {
-                    CurvePreview preview = computeCurvePreview(curveStart, snap);
+                    CurvePreview preview = computeActivePreview(curveStart, snap);
                     if (preview != null) {
                         if (preview.error() != null) {
                             info2 = tr("screen.create_oddities.track_planning_blueprint.curve.preview_invalid",
                                     tr(TrackPlan.errorKey(preview.error())));
                         } else {
-                            info2 = tr("screen.create_oddities.track_planning_blueprint.curve.preview",
-                                    formatNum(preview.distance()), TrackCurveGeometry.maxPlacementLength(),
-                                    formatRadius(preview.placement().info().radius()));
+                            if (tool == Tool.RAMP) {
+                                info2 = rampPreviewText(preview);
+                            } else {
+                                info2 = tr("screen.create_oddities.track_planning_blueprint.curve.preview",
+                                        formatNum(preview.distance()), TrackCurveGeometry.maxPlacementLength(),
+                                        formatRadius(preview.placement().info().radius()));
+                            }
                             activeCurvePreview = preview;
                             activeAlignedCost = alignedExtentBlocks(preview.placement());
                             if (preview.placement().end1Extent() + preview.placement().end2Extent() > 0) {
@@ -2649,11 +2778,32 @@ public final class TrackPlanningMapScreen extends Screen {
             }
             TrackCurveGeometry.Info ci = TrackCurveGeometry.analyze(selCurve, cf, ct);
             if (ci.valid()) {
-                info1 = tr("screen.create_oddities.track_planning_blueprint.curve.info1",
-                        Math.round(ci.length()), ci.trackCost());
-                info2 = tr("screen.create_oddities.track_planning_blueprint.curve.info2",
-                        formatRadius(ci.radius()), formatNum(Math.hypot(ct.x - cf.x, ct.z - cf.z)),
-                        TrackCurveGeometry.maxPlacementLength());
+                if (cf != null && ct != null && Math.abs(cf.y - ct.y) > 1.0E-6) {
+                    double dx = ct.x - cf.x;
+                    double dz = ct.z - cf.z;
+                    double horizontal = Math.hypot(dx, dz);
+                    double distance3d = Math.sqrt(horizontal * horizontal + (ct.y - cf.y) * (ct.y - cf.y));
+                    String slope = slopeText(cf.y, ct.y, horizontal);
+                    boolean straight = isHorizontalProjectionStraight(
+                            TrackCurveGeometry.connection(selCurve, cf, ct),
+                            new Vec3(cf.x, cf.y, cf.z), new Vec3(ct.x, ct.y, ct.z));
+                    info1 = tr("screen.create_oddities.track_planning_blueprint.ramp.info1",
+                            Math.round(ci.length()), ci.trackCost());
+                    if (straight) {
+                        info2 = tr("screen.create_oddities.track_planning_blueprint.ramp.preview_straight",
+                                formatNum(distance3d), TrackCurveGeometry.maxPlacementLength(), slope);
+                    } else {
+                        info2 = tr("screen.create_oddities.track_planning_blueprint.ramp.preview_turn",
+                                formatNum(distance3d), TrackCurveGeometry.maxPlacementLength(),
+                                formatRadius(ci.radius()), slope);
+                    }
+                } else {
+                    info1 = tr("screen.create_oddities.track_planning_blueprint.curve.info1",
+                            Math.round(ci.length()), ci.trackCost());
+                    info2 = tr("screen.create_oddities.track_planning_blueprint.curve.info2",
+                            formatRadius(ci.radius()), formatNum(Math.hypot(ct.x - cf.x, ct.z - cf.z)),
+                            TrackCurveGeometry.maxPlacementLength());
+                }
             } else {
                 info1 = tr("screen.create_oddities.track_planning_blueprint.curve.selected_invalid",
                         tr(TrackPlan.errorKey(ci.error())));
@@ -2690,6 +2840,8 @@ public final class TrackPlanningMapScreen extends Screen {
                     ? "screen.create_oddities.track_planning_blueprint.line.hint.straight"
                     : tool == Tool.CURVE
                     ? "screen.create_oddities.track_planning_blueprint.line.hint.curve"
+                    : tool == Tool.RAMP
+                    ? "screen.create_oddities.track_planning_blueprint.line.hint.ramp"
                     : "screen.create_oddities.track_planning_blueprint.line.hint.select");
         }
         if (!infoIsHint) {
@@ -2976,7 +3128,7 @@ public final class TrackPlanningMapScreen extends Screen {
                 graphics.fill(sx - 3, sz - 3, sx + 4, sz + 4, color);
             }
         }
-        if (tab == Tab.PLAN && tool == Tool.CURVE && insideMap(mouseX, mouseY)) {
+        if (tab == Tab.PLAN && (tool == Tool.CURVE || tool == Tool.RAMP) && insideMap(mouseX, mouseY)) {
             CurveSnap snap = findCurveSnapAt(mouseX, mouseY);
             if (curveStart != null) {
                 int ssx = (int) Math.round(toScreenX(curveStart.x(), mapSize));
@@ -2984,7 +3136,7 @@ public final class TrackPlanningMapScreen extends Screen {
                 graphics.fill(ssx - 5, ssz - 5, ssx + 5, ssz + 5, 0xCC000000);
                 graphics.fill(ssx - 4, ssz - 4, ssx + 4, ssz + 4, 0xFF66E0FF);
                 if (snap != null) {
-                    CurvePreview preview = computeCurvePreview(curveStart, snap);
+                    CurvePreview preview = computeActivePreview(curveStart, snap);
                     if (preview != null) {
                         int ex = (int) Math.round(toScreenX(snap.x(), mapSize));
                         int ez = (int) Math.round(toScreenZ(snap.z(), mapSize));
@@ -3169,7 +3321,7 @@ public final class TrackPlanningMapScreen extends Screen {
                     panStartY = mouseY;
                     return true;
                 }
-                if (tool == Tool.CURVE) {
+                if (tool == Tool.CURVE || tool == Tool.RAMP) {
                     CurveSnap snap = findCurveSnapAt(mouseX, mouseY);
                     if (snap == null) {
                         localMessage(TrackPlan.errorKey("unsurveyed"));
@@ -3325,7 +3477,7 @@ public final class TrackPlanningMapScreen extends Screen {
             applyHeightFromBox();
             return true;
         }
-        if (tab == Tab.PLAN && tool == Tool.CURVE && curveStart != null
+        if (tab == Tab.PLAN && (tool == Tool.CURVE || tool == Tool.RAMP) && curveStart != null
                 && (heightBox == null || !heightBox.isFocused())
                 && (keyCode == GLFW.GLFW_KEY_E || keyCode == GLFW.GLFW_KEY_Q)) {
             if (keyCode == GLFW.GLFW_KEY_E) {

@@ -128,7 +128,7 @@
   "screen.create_oddities.track_planning_blueprint.curve.info2": "Equivalent radius %s  End distance %s/%s",
   "screen.create_oddities.track_planning_blueprint.curve.selected_invalid": "Curve invalid: %s",
   "screen.create_oddities.track_planning_blueprint.err.too_far": "Endpoint distance exceeds the placement limit",
-  "screen.create_oddities.track_planning_blueprint.err.curve_unequal_height": "Curve ends must share Y (ramps not implemented yet)",
+  "screen.create_oddities.track_planning_blueprint.err.curve_unequal_height": "Curve endpoints must be at the same height; use the ramp tool for slopes",
   "screen.create_oddities.track_planning_blueprint.err.curve_straight": "Use the line tool for collinear tracks",
   "screen.create_oddities.track_planning_blueprint.err.curve_too_sharp": "Curve too sharp for Create placement",
   "screen.create_oddities.track_planning_blueprint.err.curve_invalid": "Invalid curve geometry",
@@ -141,5 +141,15 @@
   "screen.create_oddities.track_planning_blueprint.curve.radius_infinite": "∞",
   "screen.create_oddities.track_planning_blueprint.curve.aligned": " aligned tracks %s",
   "screen.create_oddities.track_planning_blueprint.line.end": "  End  X %d Z %d Y %.2f",
-  "screen.create_oddities.track_planning_blueprint.type.longshort": "Long"
+  "screen.create_oddities.track_planning_blueprint.type.longshort": "Long",
+  "screen.create_oddities.track_planning_blueprint.tool.ramp": "Ramp",
+  "screen.create_oddities.track_planning_blueprint.line.hint.ramp": "Ramp: click start and end; height box edits start height, end height comes from the snapped point; end defaults same dir Q/E rotate",
+  "screen.create_oddities.track_planning_blueprint.ramp.preview_straight": "End distance %s/%s  slope %s",
+  "screen.create_oddities.track_planning_blueprint.ramp.preview_turn": "End distance %s/%s  equivalent radius %s  slope %s",
+  "screen.create_oddities.track_planning_blueprint.ramp.info1": "Ramp  length %s  count %s",
+  "screen.create_oddities.track_planning_blueprint.ramp.slope.up": "up +%s‰",
+  "screen.create_oddities.track_planning_blueprint.ramp.slope.down": "down -%s‰",
+  "screen.create_oddities.track_planning_blueprint.ramp.slope.level": "level 0‰",
+  "screen.create_oddities.track_planning_blueprint.err.curve_too_steep": "Ramp too steep for Create",
+  "screen.create_oddities.track_planning_blueprint.err.ascending_s_curve": "An S-shaped curve cannot have a height difference"
 }

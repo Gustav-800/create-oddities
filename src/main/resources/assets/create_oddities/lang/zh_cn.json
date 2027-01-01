@@ -131,7 +131,7 @@
   "screen.create_oddities.track_planning_blueprint.curve.info2": "等效半径%s  端点距离%s/%s",
   "screen.create_oddities.track_planning_blueprint.curve.selected_invalid": "弯道无效：%s",
   "screen.create_oddities.track_planning_blueprint.err.too_far": "节点距离超过轨道放置上限",
-  "screen.create_oddities.track_planning_blueprint.err.curve_unequal_height": "弯道两端必须同高（坡道工具尚未实现）",
+  "screen.create_oddities.track_planning_blueprint.err.curve_unequal_height": "弯道两端必须同高，坡道请用坡道工具",
   "screen.create_oddities.track_planning_blueprint.err.curve_straight": "共线直线请用直线工具",
   "screen.create_oddities.track_planning_blueprint.err.curve_too_sharp": "弯道过急，Create 无法放置",
   "screen.create_oddities.track_planning_blueprint.err.curve_invalid": "弯道几何无效",
@@ -144,5 +144,15 @@
   "screen.create_oddities.track_planning_blueprint.curve.radius_infinite": "∞",
   "screen.create_oddities.track_planning_blueprint.curve.aligned": " 对齐轨道 %s",
   "screen.create_oddities.track_planning_blueprint.line.end": "  终点  X %d Z %d Y %.2f",
-  "screen.create_oddities.track_planning_blueprint.type.longshort": "长轨"
+  "screen.create_oddities.track_planning_blueprint.type.longshort": "长轨",
+  "screen.create_oddities.track_planning_blueprint.tool.ramp": "坡道",
+  "screen.create_oddities.track_planning_blueprint.line.hint.ramp": "坡道：点击起点与终点；高度框可改起点高度，终点高度取自吸附位置；终点默认同向 Q/E 切换朝向",
+  "screen.create_oddities.track_planning_blueprint.ramp.preview_straight": "端点距离 %s/%s  坡度 %s",
+  "screen.create_oddities.track_planning_blueprint.ramp.preview_turn": "端点距离 %s/%s  等效半径 %s  坡度 %s",
+  "screen.create_oddities.track_planning_blueprint.ramp.info1": "坡道  长度 %s  数量 %s",
+  "screen.create_oddities.track_planning_blueprint.ramp.slope.up": "上坡 +%s‰",
+  "screen.create_oddities.track_planning_blueprint.ramp.slope.down": "下坡 -%s‰",
+  "screen.create_oddities.track_planning_blueprint.ramp.slope.level": "平坡 0‰",
+  "screen.create_oddities.track_planning_blueprint.err.curve_too_steep": "坡道过陡，Create 无法放置",
+  "screen.create_oddities.track_planning_blueprint.err.ascending_s_curve": "S 型弯道不能带高差"
 }

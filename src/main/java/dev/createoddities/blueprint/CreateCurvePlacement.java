@@ -116,6 +116,7 @@ public final class CreateCurvePlacement {
         int end1Extent = 0;
         int end2Extent = 0;
 
+        double dist = 0.0;
         if (parallel) {
             double[] sTest = VecHelper.intersect(end1, end2, normedAxis1, cross2, Direction.Axis.Y);
             if (sTest != null) {
@@ -126,23 +127,47 @@ public final class CreateCurvePlacement {
                     return Result.invalid("curve_perpendicular");
                 }
                 if (skipCurve) {
-                    // Collinear straight connection: Create would place a straight
-                    // extension (no curve). The curve tool asks the user to use the
-                    // straight tool for that.
-                    return Result.invalid("curve_straight");
+                    // Collinear connection: Create places straight track. With a
+                    // height difference it turns this into a sloped connection
+                    // (vertical curve) unless the end blocks are already sloped shapes.
+                    dist = VecHelper.getCenterOf(pos1).distanceTo(VecHelper.getCenterOf(pos2));
+                    end1Extent = (int) Math.round((dist + 1.0) / axis1.length());
+                } else {
+                    if (!Mth.equal(ascend, 0.0) || normedAxis1.y != 0.0) {
+                        return Result.invalid("ascending_s_curve");
+                    }
+                    double targetT = u <= 1.0 ? 3.0 : u * 2.0;
+                    if (t < targetT) {
+                        return Result.invalid("curve_too_sharp");
+                    }
+                    if (t > targetT) {
+                        int correction = (int) ((t - targetT) / axis1.length());
+                        end1Extent = maximiseTurn ? 0 : correction / 2 + correction % 2;
+                        end2Extent = maximiseTurn ? 0 : correction / 2;
+                    }
                 }
-                if (!Mth.equal(ascend, 0.0) || normedAxis1.y != 0.0) {
-                    return Result.invalid("curve_invalid");
+            }
+        }
+        // Create TrackPlacement lines 255-276: collinear ramp with a height difference.
+        if (skipCurve && !Mth.equal(ascend, 0.0)) {
+            int hDistance = end1Extent;
+            double absAscend = Math.abs(ascend);
+            if (axis1.y == 0.0 || !Mth.equal(absAscend + 1.0, dist / axis1.length())) {
+                if (axis1.y != 0.0 && axis1.y == -axis2.y) {
+                    return Result.invalid("ascending_s_curve");
                 }
-                double targetT = u <= 1.0 ? 3.0 : u * 2.0;
-                if (t < targetT) {
-                    return Result.invalid("curve_too_sharp");
+                end1Extent = 0;
+                double minHDistance = Math.max(absAscend < 4.0 ? absAscend * 4.0 : absAscend * 3.0, 6.0)
+                        / axis1.length();
+                if ((double) hDistance < minHDistance) {
+                    return Result.invalid("curve_too_steep");
                 }
-                if (t > targetT) {
-                    int correction = (int) ((t - targetT) / axis1.length());
+                if ((double) hDistance > minHDistance) {
+                    int correction = (int) ((double) hDistance - minHDistance);
                     end1Extent = maximiseTurn ? 0 : correction / 2 + correction % 2;
                     end2Extent = maximiseTurn ? 0 : correction / 2;
                 }
+                skipCurve = false;
             }
         }
 
@@ -168,12 +193,15 @@ public final class CreateCurvePlacement {
                 return Result.invalid("curve_too_sharp");
             }
             double minTurnSize = ninety ? 7.0 : 3.25;
-            double turnSizeToFitAscend = minTurnSize;
+            double absAscend = Math.abs(ascend);
+            double turnSizeToFitAscend = minTurnSize + (ninety
+                    ? Math.max(0.0, absAscend - 3.0) * 2.0
+                    : Math.max(0.0, absAscend - 1.5) * 1.5);
             if (turnSizex < minTurnSize) {
                 return Result.invalid("curve_too_sharp");
             }
             if (turnSizex < turnSizeToFitAscend) {
-                return Result.invalid("curve_invalid");
+                return Result.invalid("curve_too_steep");
             }
             if (!maximiseTurn) {
                 ex1 = (float) ((double) ex1 + (turnSizex - turnSizeToFitAscend) / axis1.length());

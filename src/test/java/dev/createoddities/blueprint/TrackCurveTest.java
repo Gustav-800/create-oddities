@@ -199,6 +199,48 @@ class TrackCurveTest {
     }
 
     @Test
+    void rampPlacementAllowsDifferentEndpointHeights() {
+        // Turning ramp (quarter turn with a height difference inside Create's slope allowance).
+        CreateCurvePlacement.Result turn = CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
+                new BlockPos(10, 67, 10), 0.0, -1.0, false);
+        assertTrue(turn.valid(), () -> "turning ramp error=" + turn.error());
+        assertNotNull(turn.curve());
+        assertTrue(turn.info().length() > 10.0);
+        assertTrue(turn.info().radius() > 0.0);
+
+        // Stored representation: target block centres (different Y) + raw axes.
+        TrackPlan plan = new TrackPlan();
+        TrackPlan.PlanNode from = plan.addNode(turn.target1().getX() + 0.5, turn.target1().getY(),
+                turn.target1().getZ() + 0.5);
+        TrackPlan.PlanNode to = plan.addNode(turn.target2().getX() + 0.5, turn.target2().getY(),
+                turn.target2().getZ() + 0.5);
+        assertTrue(Math.abs(from.y - to.y) > 0.5, "ramp endpoints should have different heights");
+        TrackPlan.PlanCurve curve = plan.addCurve(from.id, to.id, turn.a1x(), turn.a1z(), turn.a2x(), turn.a2z());
+        assertNull(plan.firstErrorToken());
+        TrackCurveGeometry.Info info = TrackCurveGeometry.analyze(curve, from, to);
+        assertTrue(info.valid(), () -> "stored ramp error=" + info.error());
+        assertEquals(turn.info().length(), info.length(), 1.0E-6);
+        assertEquals(1, TrackPlan.fromTag(plan.toTag()).curves.size());
+
+        // Straight ramp: collinear horizontal projection with a height difference.
+        CreateCurvePlacement.Result straight = CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
+                new BlockPos(20, 66, 0), 1.0, 0.0, false);
+        assertTrue(straight.valid(), () -> "straight ramp error=" + straight.error());
+        assertNotNull(straight.curve());
+        assertTrue(straight.info().length() > 6.0);
+
+        // Too steep for Create's ascending turn limit.
+        CreateCurvePlacement.Result steep = CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
+                new BlockPos(10, 72, 10), 0.0, -1.0, false);
+        assertEquals("curve_too_steep", steep.error());
+
+        // S-shaped (parallel offset) connections cannot ascend.
+        CreateCurvePlacement.Result sRamp = CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
+                new BlockPos(20, 66, 6), 1.0, 0.0, false);
+        assertEquals("ascending_s_curve", sRamp.error());
+    }
+
+    @Test
     void createPlacementRejectsTooFarAndTooSharp() {
         assertEquals("too_far", CreateCurvePlacement.place(new BlockPos(0, 64, 0), 1.0, 0.0,
                 new BlockPos(2000, 64, 0), 1.0, 0.0, false).error());
