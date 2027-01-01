@@ -1876,10 +1876,14 @@ public final class TrackPlanningMapScreen extends Screen {
             return true;
         }
         TrackPlanningBlueprintData data = visibleData();
-        if (data == null || draft == null || data.range() == null) {
+        if (data == null || draft == null) {
             return false;
         }
-        if (insideMap(mouseX, mouseY) && (button == 1 || button == 2)) {
+        // Range validation only concerns map interactions. A blueprint with no
+        // station yet has range() == null, but its station list on the right
+        // must stay clickable so the first station can be added at all.
+        boolean hasRange = data.range() != null;
+        if (hasRange && insideMap(mouseX, mouseY) && (button == 1 || button == 2)) {
             panning = true;
             panButton = button;
             panMoved = false;
@@ -1890,7 +1894,7 @@ public final class TrackPlanningMapScreen extends Screen {
         if (button != 0) {
             return false;
         }
-        if (insideMap(mouseX, mouseY)) {
+        if (hasRange && insideMap(mouseX, mouseY)) {
             if (tab == Tab.STATIONS) {
                 panning = true;
                 panButton = 0;
