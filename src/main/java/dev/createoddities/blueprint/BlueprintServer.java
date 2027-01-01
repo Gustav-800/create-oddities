@@ -2,8 +2,11 @@ package dev.createoddities.blueprint;
 
 import com.simibubi.create.content.trains.RailwaySavedData;
 import com.simibubi.create.content.trains.graph.EdgePointType;
+import com.simibubi.create.content.trains.graph.TrackEdge;
 import com.simibubi.create.content.trains.graph.TrackGraph;
+import com.simibubi.create.content.trains.graph.TrackNode;
 import com.simibubi.create.content.trains.station.GlobalStation;
+import net.createmod.catnip.data.Couple;
 import dev.createoddities.config.OdditiesServerConfig;
 import dev.createoddities.content.blueprint.TrackPlanningBlueprintItem;
 import dev.createoddities.network.BlueprintActionPayload;
@@ -27,6 +30,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -48,15 +52,19 @@ public final class BlueprintServer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Create Oddities");
     private static final int SCAN_INTERVAL_TICKS = 10;
     private static final Map<UUID, SurveySession> SESSIONS = new HashMap<>();
+    /** Player -> inventory slot (0-8 hotbar, 40 offhand) of the blueprint item they last opened. */
+    private static final Map<UUID, Integer> OPEN_SLOTS = new HashMap<>();
     private static long serverTicks;
 
     private static final class SurveySession {
         final UUID blueprintId;
         final ResourceKey<Level> dimension;
+        final int slot;
 
-        SurveySession(UUID blueprintId, ResourceKey<Level> dimension) {
+        SurveySession(UUID blueprintId, ResourceKey<Level> dimension, int slot) {
             this.blueprintId = blueprintId;
             this.dimension = dimension;
+            this.slot = slot;
         }
     }
 
@@ -66,6 +74,16 @@ public final class BlueprintServer {
     public static ItemStack findBlueprint(ServerPlayer player, UUID blueprintId) {
         if (blueprintId == null) {
             return ItemStack.EMPTY;
+        }
+        // Copied blueprint items can share the same blueprint id. Prefer the
+        // exact inventory slot the player used to open the screen, so every
+        // item keeps its own stations and plan data.
+        Integer openSlot = OPEN_SLOTS.get(player.getUUID());
+        if (openSlot != null) {
+            ItemStack open = blueprintInSlot(player, openSlot, blueprintId);
+            if (!open.isEmpty()) {
+                return open;
+            }
         }
         var inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
@@ -81,6 +99,14 @@ public final class BlueprintServer {
             return player.getOffhandItem();
         }
         return ItemStack.EMPTY;
+    }
+
+    private static ItemStack blueprintInSlot(ServerPlayer player, int slot, UUID blueprintId) {
+        if (slot < 0 || slot >= player.getInventory().getContainerSize()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = player.getInventory().getItem(slot);
+        return isBlueprint(stack, blueprintId) ? stack : ItemStack.EMPTY;
     }
 
     private static boolean isBlueprint(ItemStack stack, UUID id) {
@@ -101,8 +127,12 @@ public final class BlueprintServer {
                             || !station.blockEntityDimension.equals(dimension)) {
                         continue;
                     }
+                    Vec3 track = trackPoint(graph, station);
+                    double tx = track != null ? track.x : station.blockEntityPos.getX() + 0.5;
+                    double ty = track != null ? track.y : station.blockEntityPos.getY() + 0.5;
+                    double tz = track != null ? track.z : station.blockEntityPos.getZ() + 0.5;
                     result.add(new StationEntry(station.id, station.name == null ? "" : station.name,
-                            station.blockEntityPos.immutable()));
+                            station.blockEntityPos.immutable(), tx, ty, tz));
                 }
             }
         } catch (Throwable throwable) {
@@ -112,14 +142,70 @@ public final class BlueprintServer {
         return result;
     }
 
-    public static void onBlueprintUsed(ServerPlayer player, ItemStack stack, TrackPlanningBlueprintData data) {
-        SurveySession session = SESSIONS.get(player.getUUID());
-        if (data.surveying && (session == null || !data.id.equals(session.blueprintId))) {
-            data.surveying = false;
-            data.write(stack);
+    /**
+     * World position of a station's point on its Create track edge. This is
+     * the position trains actually stop at (also correct on Bezier curves),
+     * unlike {@code blockEntityPos} which is just the station block.
+     */
+    public static Vec3 trackPoint(TrackGraph graph, GlobalStation station) {
+        if (graph == null || station == null || station.edgeLocation == null) {
+            return null;
         }
+        TrackNode node1 = graph.locateNode(station.edgeLocation.getFirst());
+        TrackNode node2 = graph.locateNode(station.edgeLocation.getSecond());
+        if (node1 == null || node2 == null) {
+            return null;
+        }
+        TrackEdge edge = graph.getConnection(Couple.create(node1, node2));
+        if (edge == null) {
+            return null;
+        }
+        Vec3 point = edge.getPosition(graph, station.getLocationOn(edge));
+        if (point == null || !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z)) {
+            return null;
+        }
+        return point;
+    }
+
+    public static void onBlueprintUsed(ServerPlayer player, ItemStack stack, TrackPlanningBlueprintData data, int slot) {
+        OPEN_SLOTS.put(player.getUUID(), slot);
+        SurveySession session = SESSIONS.get(player.getUUID());
+        if (data.surveying && (session == null || !data.id.equals(session.blueprintId) || session.slot != slot)) {
+            data.surveying = false;
+            data.revision++;
+            data.write(stack);
+            SESSIONS.remove(player.getUUID());
+        }
+        refreshStations(player, stack, data);
         sendSync(player, data);
         sendStations(player, data);
+    }
+
+    /** Refresh stored station names / track points from the live Create network. */
+    private static boolean refreshStations(ServerPlayer player, ItemStack stack, TrackPlanningBlueprintData data) {
+        if (data == null || data.dimension == null || data.stations.isEmpty()) {
+            return false;
+        }
+        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, data.dimension);
+        Map<UUID, StationEntry> live = new HashMap<>();
+        for (StationEntry entry : listStations(player.server, key)) {
+            live.put(entry.id(), entry);
+        }
+        boolean changed = false;
+        for (int i = 0; i < data.stations.size(); i++) {
+            StationEntry old = data.stations.get(i);
+            StationEntry fresh = live.get(old.id());
+            if (fresh != null && !fresh.equals(old)) {
+                data.stations.set(i, fresh);
+                changed = true;
+            }
+        }
+        if (changed) {
+            data.revision++;
+            data.write(stack);
+            player.getInventory().setChanged();
+        }
+        return changed;
     }
 
     private static void sendSync(ServerPlayer player, TrackPlanningBlueprintData data) {
@@ -155,10 +241,16 @@ public final class BlueprintServer {
         }
         switch (payload.action()) {
             case BlueprintActionPayload.REQUEST_SYNC -> {
+                refreshStations(player, stack, data);
                 sendSync(player, data);
                 sendStations(player, data);
             }
-            case BlueprintActionPayload.REQUEST_STATIONS -> sendStations(player, data);
+            case BlueprintActionPayload.REQUEST_STATIONS -> {
+                if (refreshStations(player, stack, data)) {
+                    sendSync(player, data);
+                }
+                sendStations(player, data);
+            }
             case BlueprintActionPayload.TOGGLE_SURVEY -> toggleSurvey(player, stack, data);
             case BlueprintActionPayload.CLEAN_OUTSIDE -> cleanOutside(player, stack, data);
             case BlueprintActionPayload.ADD_STATION -> addStation(player, stack, data, payload.argument());
@@ -187,7 +279,8 @@ public final class BlueprintServer {
         data.surveying = true;
         data.revision++;
         data.write(stack);
-        SurveySession session = new SurveySession(data.id, player.level().dimension());
+        int slot = OPEN_SLOTS.getOrDefault(player.getUUID(), player.getInventory().selected);
+        SurveySession session = new SurveySession(data.id, player.level().dimension(), slot);
         SESSIONS.put(player.getUUID(), session);
         player.getInventory().setChanged();
         sendSync(player, data);
@@ -199,7 +292,7 @@ public final class BlueprintServer {
         if (old == null) {
             return;
         }
-        ItemStack oldStack = findBlueprint(player, old.blueprintId);
+        ItemStack oldStack = blueprintInSlot(player, old.slot, old.blueprintId);
         if (!oldStack.isEmpty()) {
             TrackPlanningBlueprintData oldData = TrackPlanningBlueprintData.read(oldStack);
             if (oldData != null && oldData.surveying) {
@@ -306,7 +399,7 @@ public final class BlueprintServer {
                 iterator.remove();
                 continue;
             }
-            ItemStack stack = findBlueprint(player, session.blueprintId);
+            ItemStack stack = blueprintInSlot(player, session.slot, session.blueprintId);
             TrackPlanningBlueprintData data = stack.isEmpty() ? null : TrackPlanningBlueprintData.read(stack);
             boolean stop = data == null || !data.surveying || data.id == null
                     || !data.id.equals(session.blueprintId)
@@ -496,10 +589,12 @@ public final class BlueprintServer {
             return;
         }
         endSession(player);
+        OPEN_SLOTS.remove(player.getUUID());
     }
 
     public static void onServerStopped(ServerStoppedEvent event) {
         SESSIONS.clear();
+        OPEN_SLOTS.clear();
         serverTicks = 0L;
     }
 

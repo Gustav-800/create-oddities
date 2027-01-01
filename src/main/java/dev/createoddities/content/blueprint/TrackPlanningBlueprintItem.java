@@ -51,7 +51,8 @@ public final class TrackPlanningBlueprintItem extends Item {
         data.ensureId();
         data.revision = Math.max(1, data.revision);
         data.write(stack);
-        BlueprintServer.onBlueprintUsed(serverPlayer, stack, data);
+        int slot = hand == InteractionHand.OFF_HAND ? 40 : serverPlayer.getInventory().selected;
+        BlueprintServer.onBlueprintUsed(serverPlayer, stack, data, slot);
         return InteractionResultHolder.success(stack);
     }
 }

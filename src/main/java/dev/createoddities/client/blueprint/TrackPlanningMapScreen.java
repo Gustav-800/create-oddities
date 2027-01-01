@@ -1342,6 +1342,16 @@ public final class TrackPlanningMapScreen extends Screen {
         return Component.translatable(key, args).getString();
     }
 
+    /** Current live station entry (renames / track point refreshes) matched by station id. */
+    private static StationEntry liveStation(StationEntry station) {
+        for (StationEntry candidate : BlueprintClientState.stations()) {
+            if (candidate.id() != null && candidate.id().equals(station.id())) {
+                return candidate;
+            }
+        }
+        return station;
+    }
+
     // ------------------------------------------------------------------
     // Rendering
     // ------------------------------------------------------------------
@@ -1432,8 +1442,9 @@ public final class TrackPlanningMapScreen extends Screen {
             drawExistingRailOverlay(graphics, mapSize);
             // Station markers.
             for (StationEntry station : data.stations) {
-                double wx = station.pos().getX() + 0.5;
-                double wz = station.pos().getZ() + 0.5;
+                StationEntry liveStation = liveStation(station);
+                double wx = liveStation.trackX();
+                double wz = liveStation.trackZ();
                 int sx = (int) Math.round(toScreenX(wx, mapSize));
                 int sz = (int) Math.round(toScreenZ(wz, mapSize));
                 if (sx < MAP_X - 8 || sx > MAP_X + mapSize + 8 || sz < MAP_Y - 8 || sz > MAP_Y + mapSize + 8) {
@@ -1441,7 +1452,7 @@ public final class TrackPlanningMapScreen extends Screen {
                 }
                 graphics.fill(sx - 3, sz - 3, sx + 4, sz + 4, 0xFFFFD966);
                 graphics.fill(sx - 1, sz - 1, sx + 2, sz + 2, 0xFF5A4A16);
-                String name = station.name() == null ? "" : station.name();
+                String name = liveStation.name() == null ? "" : liveStation.name();
                 if (!name.isEmpty()) {
                     graphics.drawString(font, name, sx + 6, sz - 4, 0xFFFFE9A8, true);
                 }

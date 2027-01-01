@@ -2,7 +2,6 @@ package dev.createoddities.network;
 
 import dev.createoddities.CreateOddities;
 import dev.createoddities.blueprint.StationEntry;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -23,6 +22,9 @@ public record BlueprintStationListPayload(List<StationEntry> stations) implement
             buf.writeUUID(station.id());
             buf.writeUtf(station.name() == null ? "" : station.name(), 128);
             buf.writeBlockPos(station.pos());
+            buf.writeDouble(station.trackX());
+            buf.writeDouble(station.trackY());
+            buf.writeDouble(station.trackZ());
         }
     }
 
@@ -30,7 +32,8 @@ public record BlueprintStationListPayload(List<StationEntry> stations) implement
         int count = Math.min(buf.readVarInt(), 4096);
         List<StationEntry> list = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            list.add(new StationEntry(buf.readUUID(), buf.readUtf(128), buf.readBlockPos()));
+            list.add(new StationEntry(buf.readUUID(), buf.readUtf(128), buf.readBlockPos(),
+                    buf.readDouble(), buf.readDouble(), buf.readDouble()));
         }
         return new BlueprintStationListPayload(List.copyOf(list));
     }

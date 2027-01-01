@@ -53,15 +53,17 @@ public final class BlueprintClientState {
         return lastPlanMessageTime;
     }
 
+    /**
+     * Called whenever a blueprint screen is opened. Never reuse the previous
+     * item's cache: copied blueprints may carry the very same blueprint id
+     * while holding different stations or plan data of their own.
+     */
     public static void resetForOpen(UUID id) {
-        TrackPlanningBlueprintData current = data;
-        if (id == null || current == null || current.id == null || !id.equals(current.id)) {
-            data = null;
-            stations = List.of();
-            lastPlanSaveSuccess = false;
-            lastPlanMessageKey = "";
-            lastPlanMessageTime = 0L;
-        }
+        data = null;
+        stations = List.of();
+        lastPlanSaveSuccess = false;
+        lastPlanMessageKey = "";
+        lastPlanMessageTime = 0L;
     }
 
     public static void clear() {
