@@ -72,15 +72,7 @@ public final class OdditiesServerConfig {
                 )
                 .define("track_planning_blueprint", true);
 
-        builder.push("train_track_editing_experience");
-        KEEP_START_CHUNK_LOADED_ENABLED = builder
-                .comment(
-                        "Keep a 3x3 chunk area around the selected track start block loaded while connecting a track.",
-                        "在连接轨道期间保持所选起点方块周围的 3x3 区块加载。",
-                        "Server-side chunk tickets; the client preview also uses a fallback when those chunks are outside its view distance.",
-                        "服务端区块票据；客户端预览也会在这些区块超出视距时使用回退处理。"
-                )
-                .define("keep_start_chunk_loaded", true);
+        // Standalone mechanical option, unrelated to the track-editing modules.
         MAX_BOGEYS_PER_CARRIAGE = builder
                 .comment(
                         "Maximum number of bogey blocks a single Create train carriage may contain during assembly. Range 1-6, default 2 (Create's original hard-coded limit).",
@@ -90,6 +82,15 @@ public final class OdditiesServerConfig {
                 )
                 .defineInRange("max_bogeys_per_carriage", 2, 1, 6);
 
+        builder.push("train_track_editing_experience");
+        KEEP_START_CHUNK_LOADED_ENABLED = builder
+                .comment(
+                        "Keep a 3x3 chunk area around the selected track start block loaded while connecting a track.",
+                        "在连接轨道期间保持所选起点方块周围的 3x3 区块加载。",
+                        "Server-side chunk tickets; the client preview also uses a fallback when those chunks are outside its view distance.",
+                        "服务端区块票据；客户端预览也会在这些区块超出视距时使用回退处理。"
+                )
+                .define("keep_start_chunk_loaded", true);
         builder.push("wrench_batch_removal");
         WRENCH_BATCH_REMOVAL_ENABLED = builder
                 .comment(

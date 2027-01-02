@@ -30,7 +30,7 @@
 
 ### Added
 
-- **每节车厢转向架数量上限可配置**：服务端配置新增 `modules.train_track_editing_experience.max_bogeys_per_carriage`，范围 1~6、默认 2（原版硬编码上限）；`CarriageMaxBogeyMixin` 用该配置替换 Create `CarriageContraption.assemble` 中的 `bogeys > 2` 判定。配置界面已补充中英文标签「每节车厢转向架数量上限」。注：Create 的列车物理（`Carriage`）仍以每节车厢的首尾两个 `CarriageBogey` 驱动，本配置放开的是组装时允许包含的转向架方块数量上限；若需让站点组装正确处理 3 个及以上转向架，可能还需额外适配 Create 的站点配对逻辑。
+- **每节车厢转向架数量上限可配置**：服务端配置新增独立选项 `modules.max_bogeys_per_carriage`（不在列车轨道编辑体验优化分组内），范围 1~6、默认 2（原版硬编码上限）；`CarriageMaxBogeyMixin` 用该配置替换 Create `CarriageContraption.assemble` 中的 `bogeys > 2` 判定。配置界面已补充中英文标签「每节车厢转向架数量上限」。注：Create 的列车物理（`Carriage`）仍以每节车厢的首尾两个 `CarriageBogey` 驱动，本配置放开的是组装时允许包含的转向架方块数量上限；若需让站点组装正确处理 3 个及以上转向架，可能还需额外适配 Create 的站点配对逻辑。
 - **轨道规划蓝图 M4 坡道工具**：新增「坡道」工具（工具栏重新排布为 直线/弯道/坡道/选择/撤销/重做）。选择坡道后点击起点与终点，两端点可处于不同整数方块高度；起点高度可用高度框与 −1/−0.1/+0.1/+1 调整，终点高度取自吸附位置（地面、已有或规划节点）；Q/E 切换终点朝向、Shift 同向、Ctrl 最平滑。`CreateCurvePlacement` 补齐 Create `TrackPlacement.tryConnect` 的高差规则（非平行转弯的 `turnSizeToFitAscend` 坡度上限、共线带高差连接的直轨伸缩与垂直坡道曲线、`curve_too_steep`/`ascending_s_curve` 拒绝）；`TrackCurveGeometry`/`TrackPlan` 现允许坡道端点不等高，坡道复用 `curves` 存储因此保存/删除/选中/撤销重做与成本扣除同样生效。预览与选中标签显示 `端点距离/上限  坡度`（千分比 ‰，区分上坡/下坡/平坡），转弯坡道同时显示等效半径，水平投影为直线的坡道不显示半径；对齐轨道数量与成本同样计算（extents 直轨引入段仍作为规划直段加入）。新增 `TrackCurveTest.rampPlacementAllowsDifferentEndpointHeights` 覆盖转弯坡道、存储重建、直线坡道、过陡拒绝与 S 型带高差拒绝。
 - **弯道第二端朝向改用 Q/E 切换**：移除鼠标滚轮换向（滚轮恢复为纯地图缩放）；选择第二端时按 Q 向前一端方向、按 E 向后一端方向（或反之，两者循环 8 个对齐朝向）逐格切换第二端朝向，默认仍与第一端同向；第二端吸附直线/规划弯道端点时仍保持该直线方向，Ctrl 仍保留本体 maximiseTurn；高度输入框聚焦时不拦截 Q/E。
 - **弯道第二端朝向与显示调整**：取消自由端点的自动择优朝向；设置第二个端点时，自由第二端默认与第一个端点同向，鼠标在端点可放置时滚动滚轮可按 8 个对齐轴向（16 向成对）逐格切换朝向（Shift 仍强制同向）；若第二端吸附到已有/规划直线或规划弯道端点，则强制保持该直线自身方向，滚轮不覆盖；Ctrl 继续按本体 maximiseTurn 走最平滑曲率分支。预览信息显示端2当前朝向标签。线段/弯道/预览的长度显示统一取整为整数。选中仍为同宽白色 2px 线条（此前已取消异色描边）。
