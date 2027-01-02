@@ -25,6 +25,9 @@ public final class ConfigTranslationKeys {
                     "create_oddities.config.modules.train_track_editing_experience.aligned_track_count_hud";
             case "Keep Start Chunk Loaded" ->
                     "create_oddities.config.modules.train_track_editing_experience.keep_start_chunk_loaded";
+            case "Max Bogeys per Carriage", "Max Bogeys Per Carriage", "Max Bogey Count per Carriage",
+                    "Max Carriage Bogeys" ->
+                    "create_oddities.config.modules.train_track_editing_experience.max_bogeys_per_carriage";
             case "Wrench Batch Removal", "Wrench Batch Track Removal" ->
                     "create_oddities.config.modules.train_track_editing_experience.wrench_batch_removal";
             case "Max Removed Blocks", "Max Removed Blocks per Removal", "Max Removed Blocks Per Removal" ->

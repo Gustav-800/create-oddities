@@ -154,5 +154,7 @@
   "screen.create_oddities.track_planning_blueprint.ramp.slope.down": "下坡 -%s‰",
   "screen.create_oddities.track_planning_blueprint.ramp.slope.level": "平坡 0‰",
   "screen.create_oddities.track_planning_blueprint.err.curve_too_steep": "坡道过陡，Create 无法放置",
-  "screen.create_oddities.track_planning_blueprint.err.ascending_s_curve": "S 型弯道不能带高差"
+  "screen.create_oddities.track_planning_blueprint.err.ascending_s_curve": "S 型弯道不能带高差",
+  "create_oddities.config.modules.train_track_editing_experience.max_bogeys_per_carriage": "每节车厢转向架数量上限",
+  "create_oddities.configuration.modules.train_track_editing_experience.max_bogeys_per_carriage": "每节车厢转向架数量上限"
 }

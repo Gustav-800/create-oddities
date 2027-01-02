@@ -151,5 +151,7 @@
   "screen.create_oddities.track_planning_blueprint.ramp.slope.down": "down -%s‰",
   "screen.create_oddities.track_planning_blueprint.ramp.slope.level": "level 0‰",
   "screen.create_oddities.track_planning_blueprint.err.curve_too_steep": "Ramp too steep for Create",
-  "screen.create_oddities.track_planning_blueprint.err.ascending_s_curve": "An S-shaped curve cannot have a height difference"
+  "screen.create_oddities.track_planning_blueprint.err.ascending_s_curve": "An S-shaped curve cannot have a height difference",
+  "create_oddities.config.modules.train_track_editing_experience.max_bogeys_per_carriage": "Max Bogeys per Carriage",
+  "create_oddities.configuration.modules.train_track_editing_experience.max_bogeys_per_carriage": "Max Bogeys per Carriage"
 }

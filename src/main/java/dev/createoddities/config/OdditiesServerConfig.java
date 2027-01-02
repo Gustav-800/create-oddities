@@ -17,6 +17,7 @@ public final class OdditiesServerConfig {
     public static final ModConfigSpec.BooleanValue FENCE_ENCASED_SHAFT_ENABLED;
     public static final ModConfigSpec.BooleanValue CABLE_BLUEPRINT_ENABLED;
     public static final ModConfigSpec.BooleanValue KEEP_START_CHUNK_LOADED_ENABLED;
+    public static final ModConfigSpec.IntValue MAX_BOGEYS_PER_CARRIAGE;
     public static final ModConfigSpec.BooleanValue WRENCH_BATCH_REMOVAL_ENABLED;
     public static final ModConfigSpec.BooleanValue TRACK_PLANNING_BLUEPRINT_ENABLED;
     public static final ModConfigSpec.IntValue WRENCH_BATCH_REMOVAL_MAX_BLOCKS;
@@ -80,6 +81,14 @@ public final class OdditiesServerConfig {
                         "服务端区块票据；客户端预览也会在这些区块超出视距时使用回退处理。"
                 )
                 .define("keep_start_chunk_loaded", true);
+        MAX_BOGEYS_PER_CARRIAGE = builder
+                .comment(
+                        "Maximum number of bogey blocks a single Create train carriage may contain during assembly. Range 1-6, default 2 (Create's original hard-coded limit).",
+                        "机械动力列车单节车厢在组装时允许包含的转向架方块数量上限。范围 1~6，默认 2（机械动力原版硬编码限制）。",
+                        "Server-authoritative. Create's own train physics still only drives the leading and trailing bogey of each carriage.",
+                        "服务端权威判定。机械动力自身的列车物理仍只驱动每节车厢的首尾两个转向架。"
+                )
+                .defineInRange("max_bogeys_per_carriage", 2, 1, 6);
 
         builder.push("wrench_batch_removal");
         WRENCH_BATCH_REMOVAL_ENABLED = builder
@@ -160,6 +169,14 @@ public final class OdditiesServerConfig {
             return WRENCH_BATCH_REMOVAL_ENABLED.get();
         } catch (RuntimeException ignored) {
             return false;
+        }
+    }
+
+    public static int maxBogeysPerCarriage() {
+        try {
+            return MAX_BOGEYS_PER_CARRIAGE.get();
+        } catch (RuntimeException ignored) {
+            return 2;
         }
     }
 
